@@ -1,11 +1,11 @@
 """Ограниченный сквозной сценарий с явно обозначенными экспертными гипотезами."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from triz_dss.domain.models import ConstraintStatus, Rule
 from triz_dss.engine.constraints import ConstraintCheck, Requirement, check_constraints
-from triz_dss.engine.ranking import DEFAULT_WEIGHTS, Rating, rank
+from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED, Rating, rank
 from triz_dss.engine.rules import infer
 from triz_dss.engine.selection import PrincipleAssessment, assess_principles
 
@@ -118,6 +118,22 @@ def solve(
                        f"приём № {template.principle}. Оценка основана только на известных данных. "
                        "Ограничения и последствия требуют отдельной проверки.")
         result.append(Recommendation(template, rating, conditional, explanation, checks))
-    result.sort(key=lambda item: (-(item.rating.score or 0), item.template.id))
+    result.sort(key=lambda item: (item.rating.score is None, -(item.rating.score or 0), item.template.id))
     return WorkflowResult(tuple(result), tuple(assessments), inferred.fired_rule_ids,
                           matrix_principles is not None)
+
+
+def reweight(result: WorkflowResult, weights: dict[str, float]) -> WorkflowResult:
+    """Пересчитать имеющиеся оценки без повторного анализа задачи и вывода правил."""
+    if set(weights) != set(DEFAULT_WEIGHTS):
+        raise ValueError("Укажите веса всех критериев.")
+    # Проверяем даже тогда, когда список рекомендаций пуст.
+    rank({}, weights)
+    recommendations = []
+    for item in result.recommendations:
+        raw = {name: (1 - value if value is not None and name in MINIMIZED else value)
+               for name, value in item.rating.normalized.items()}
+        recommendations.append(replace(item, rating=rank(raw, weights)))
+    recommendations.sort(key=lambda item: (item.rating.score is None,
+                                             -(item.rating.score or 0), item.template.id))
+    return replace(result, recommendations=tuple(recommendations))

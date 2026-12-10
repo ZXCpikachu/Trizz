@@ -5,6 +5,7 @@ import sys
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QDoubleSpinBox,
     QFormLayout,
     QLabel,
     QLineEdit,
@@ -23,8 +24,9 @@ from sqlalchemy.orm import Session
 from triz_dss.domain.models import AnalysisSession
 from triz_dss.engine.facts import apply_overrides
 from triz_dss.engine.questions import missing_questions
+from triz_dss.engine.ranking import DEFAULT_WEIGHTS
 from triz_dss.engine.text import analyze
-from triz_dss.engine.workflow import solve
+from triz_dss.engine.workflow import WorkflowResult, reweight, solve
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
@@ -36,6 +38,8 @@ class MainWindow(QMainWindow):
     def __init__(self, engine: Engine | None = None) -> None:
         super().__init__()
         self.engine = engine
+        self.last_result: WorkflowResult | None = None
+        self.last_matrix_message = ""
         self.setWindowTitle("TRIZ DSS — начальная версия")
         self.resize(800, 600)
         self.input = QTextEdit()
@@ -73,6 +77,20 @@ class MainWindow(QMainWindow):
                 combo.addItem(f"{index}. {name}", index)
         form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
         form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
+        self.weight_fields: dict[str, QDoubleSpinBox] = {}
+        self.weight_names = {"goal": "Соответствие цели", "constraints": "Ограничения",
+                             "principle": "Применимость приёма", "feasibility": "Реализуемость",
+                             "effectiveness": "Эффективность", "resources": "Ресурсоёмкость",
+                             "complexity": "Сложность", "risks": "Риски"}
+        for key, label in self.weight_names.items():
+            weight_field = QDoubleSpinBox()
+            weight_field.setRange(0, 100)
+            weight_field.setDecimals(2)
+            weight_field.setValue(DEFAULT_WEIGHTS[key])
+            self.weight_fields[key] = weight_field
+            form.addRow(f"Вес: {label}", weight_field)
+        reset_weights = QPushButton("Восстановить стандартные веса")
+        reset_weights.clicked.connect(self.reset_weights)
         button = QPushButton("Проанализировать задачу")
         button.clicked.connect(self.run_analysis)
         solve_button = QPushButton("Сформировать условные рекомендации")
@@ -99,6 +117,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(button)
         layout.addLayout(form)
         layout.addLayout(self.custom_form)
+        layout.addWidget(reset_weights)
         layout.addWidget(solve_button)
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
@@ -113,9 +132,41 @@ class MainWindow(QMainWindow):
         scroll.setWidget(widget)
         self.setCentralWidget(scroll)
         self.input.textChanged.connect(self._input_changed)
+        for weight_field in self.weight_fields.values():
+            weight_field.valueChanged.connect(self._weights_changed)
+        for override_field in self.overrides.values():
+            override_field.textChanged.connect(self._invalidate_results)
+        for answer_field in (*self.answers.values(), self.improving, self.worsening):
+            answer_field.currentIndexChanged.connect(self._invalidate_results)
+
+    def _invalidate_results(self) -> None:
+        if self.last_result is not None:
+            self.last_result = None
+            self.output.setPlainText("Данные изменились. Сформируйте рекомендации заново.")
+
+    def _weights(self) -> dict[str, float]:
+        return {key: field.value() for key, field in self.weight_fields.items()}
+
+    def reset_weights(self) -> None:
+        for key, field in self.weight_fields.items():
+            previous = field.blockSignals(True)
+            field.setValue(DEFAULT_WEIGHTS[key])
+            field.blockSignals(previous)
+        self._weights_changed()
+
+    def _weights_changed(self) -> None:
+        if self.last_result is None:
+            return
+        try:
+            self.last_result = reweight(self.last_result, self._weights())
+        except ValueError:
+            self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
+            return
+        self._render_results(self.last_result)
 
     def _input_changed(self) -> None:
         """Не переносить уточнения и выбор матрицы между изменёнными задачами."""
+        self._invalidate_results()
         for field in self.overrides.values():
             field.clear()
         self._clear_custom_questions()
@@ -129,6 +180,7 @@ class MainWindow(QMainWindow):
         return apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
 
     def edit_domains(self) -> None:
+        self._invalidate_results()
         if self.engine is not None:
             from triz_dss.domain_dialog import DomainDialog
 
@@ -157,9 +209,11 @@ class MainWindow(QMainWindow):
             elif previous.get(key) is False:
                 combo.setCurrentIndex(2)
             self.custom_answers[key] = combo
+            combo.currentIndexChanged.connect(self._invalidate_results)
             self.custom_form.addRow(question, combo)
 
     def edit_principles(self) -> None:
+        self._invalidate_results()
         if self.engine is not None:
             from triz_dss.principle_dialog import PrincipleDialog
 
@@ -167,6 +221,7 @@ class MainWindow(QMainWindow):
             dialog.exec()
 
     def edit_rules(self) -> None:
+        self._invalidate_results()
         if self.engine is not None:
             from triz_dss.rule_dialog import RuleDialog
 
@@ -174,6 +229,7 @@ class MainWindow(QMainWindow):
             dialog.exec()
 
     def edit_templates(self) -> None:
+        self._invalidate_results()
         if self.engine is not None:
             from triz_dss.template_dialog import TemplateDialog
 
@@ -200,6 +256,7 @@ class MainWindow(QMainWindow):
         return analyze(self.input.toPlainText(), terms)
 
     def run_analysis(self) -> None:
+        self._invalidate_results()
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
@@ -247,19 +304,30 @@ class MainWindow(QMainWindow):
         if self.engine is not None:
             with Session(self.engine) as db:
                 rules, templates = load_expert_knowledge(db)
+        if not any(self._weights().values()):
+            self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
+            return
         result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints or facts.get("limits")),
-                       rules=rules, templates=templates)
-        matrix_message = ("Использована выбранная ячейка матрицы." if result.matrix_available
-                          else "Ячейка матрицы не выбрана или отсутствует в базе.")
+                       rules=rules, templates=templates, weights=self._weights())
+        self.last_result = result
+        self.last_matrix_message = ("Использована выбранная ячейка матрицы." if result.matrix_available
+                                    else "Ячейка матрицы не выбрана или отсутствует в базе.")
+        self._render_results(result)
+
+    def _render_results(self, result: WorkflowResult) -> None:
         lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
-                 matrix_message]
+                 "Рейтинг не является вероятностью успеха.", self.last_matrix_message]
         if not result.recommendations:
             lines.append("Недостаточно подтверждённых фактов или подходящих правил в базе.")
         for item in result.recommendations:
+            score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
             lines.extend([f"\n{item.template.title} — условно применимо",
                           item.template.recommendation, item.explanation,
                           f"Риски: {item.template.risks}",
-                          f"Рейтинг: {item.rating.score:.1f}; полнота оценки: {item.rating.completeness:.0%}"])
+                          f"Рейтинг: {score}; полнота оценки: {item.rating.completeness:.0%}"])
+            for key, value in item.rating.normalized.items():
+                label = "нет данных" if value is None else f"{value:.2f}"
+                lines.append(f"  {self.weight_names.get(key, key)}: {label}")
         self.output.setPlainText("\n".join(lines))
 
 
