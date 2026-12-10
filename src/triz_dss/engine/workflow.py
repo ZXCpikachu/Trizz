@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from typing import Any
 
-from triz_dss.domain.models import Rule
+from triz_dss.domain.models import ConstraintStatus, Rule
+from triz_dss.engine.constraints import ConstraintCheck, Requirement, check_constraints
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, Rating, rank
 from triz_dss.engine.rules import infer
 from triz_dss.engine.selection import PrincipleAssessment, assess_principles
@@ -52,6 +53,7 @@ class Recommendation:
     rating: Rating
     conditional: bool
     explanation: str
+    constraint_checks: tuple[ConstraintCheck, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,8 @@ def solve(
     *,
     mandatory_constraints_present: bool = True,
     weights: dict[str, float] | None = None,
+    requirements: tuple[Requirement, ...] = (),
+    solution_facts: dict[str, dict[str, Any]] | None = None,
 ) -> WorkflowResult:
     """Срабатывание правил требует подтверждённых фактов; ограничения неизвестны.
 
@@ -87,12 +91,23 @@ def solve(
     result = []
     for template in matched:
         assessment = assessments[template.principle - 1]
-        rating = rank({"principle": assessment.score}, DEFAULT_WEIGHTS if weights is None else weights)
-        conditional = mandatory_constraints_present or bool(assessment.missing)
+        checks = check_constraints(requirements, (solution_facts or {}).get(template.id, {}))
+        if any(check.requirement.mandatory and check.status is ConstraintStatus.VIOLATED
+               for check in checks):
+            continue
+        optional = [check for check in checks if not check.requirement.mandatory]
+        known_optional = [check for check in optional if check.status is not ConstraintStatus.UNKNOWN]
+        optional_score = (sum(check.status is ConstraintStatus.SATISFIED for check in known_optional)
+                          / len(known_optional) if known_optional and len(known_optional) == len(optional) else None)
+        rating = rank({"principle": assessment.score, "constraints": optional_score},
+                      DEFAULT_WEIGHTS if weights is None else weights)
+        conditional = (mandatory_constraints_present or bool(assessment.missing)
+                       or any(check.requirement.mandatory and check.status is ConstraintStatus.UNKNOWN
+                              for check in checks))
         explanation = (f"Сработало авторское правило {template.rule_id}; "
                        f"приём № {template.principle}. Оценка основана только на известных данных. "
                        "Ограничения и последствия требуют отдельной проверки.")
-        result.append(Recommendation(template, rating, conditional, explanation))
+        result.append(Recommendation(template, rating, conditional, explanation, checks))
     result.sort(key=lambda item: (-(item.rating.score or 0), item.template.id))
     return WorkflowResult(tuple(result), tuple(assessments), inferred.fired_rule_ids,
                           matrix_principles is not None)
