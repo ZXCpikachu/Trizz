@@ -7,6 +7,7 @@ from functools import lru_cache
 import pymorphy3  # type: ignore[import-untyped]
 
 from triz_dss.domain.models import AnalysisSession, Constraint, Contradiction
+from triz_dss.engine.domains import classify_domains
 from triz_dss.engine.quantities import extract_quantities
 
 
@@ -40,8 +41,10 @@ def analyze(text: str) -> AnalysisSession:
     session = AnalysisSession(text=text)
     session.facts["tokens"] = tokenize(text)
     session.facts["quantities"] = extract_quantities(text)
-    if re.search(r"\b(сервер\w*|вычислен\w*|программ\w*)", normalized):
-        session.facts["domain"] = "информационные технологии"
+    candidates = classify_domains(token.lemma for token in session.facts["tokens"])
+    session.facts["domain_candidates"] = candidates
+    if candidates and (len(candidates) == 1 or len(candidates[0].matched_terms) > len(candidates[1].matched_terms)):
+        session.facts["domain"] = candidates[0].name
     if re.search(r"\bсервер\w*", normalized):
         session.facts["object"] = "сервер"
     # Предполагаем цель только при явном глаголе повышения. Простое упоминание

@@ -161,6 +161,9 @@ class MainWindow(QMainWindow):
                  "resources": "Ресурсы", "limits": "Ограничения"}
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
         lines.extend(f"{names[key]}: {facts[key]}" for key in names if facts.get(key))
+        candidates = facts.get("domain_candidates", ())
+        if isinstance(candidates, tuple) and candidates and not facts.get("domain"):
+            lines.append("Возможные области: " + ", ".join(item.name for item in candidates))
         lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
                      for item in session.facts["quantities"])
         lines.extend(f"Ограничение: {item.description}" for item in session.constraints)

@@ -93,3 +93,17 @@ def test_changing_task_clears_previous_answers(qtbot):
     assert window.answers["repeated_operations"].currentData() is None
     assert window.improving.currentData() is None
     assert not window.output.toPlainText()
+
+
+def test_ambiguous_domain_is_shown_for_user_selection(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Улучшить работу сервера в клинике")
+    window.run_analysis()
+    assert "Возможные области:" in window.output.toPlainText()
+    assert "медицина" in window.output.toPlainText()
+    assert "информационные технологии" in window.output.toPlainText()
+    window.overrides["domain"].setText("медицина")
+    window.run_analysis()
+    assert "Область: медицина" in window.output.toPlainText()
+    assert "Возможные области:" not in window.output.toPlainText()
