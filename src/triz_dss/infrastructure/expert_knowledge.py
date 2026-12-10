@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from triz_dss.domain.models import Rule
 from triz_dss.engine.workflow import RULES, TEMPLATES, Template
-from triz_dss.infrastructure.models import ProductionRule, SolutionTemplate
+from triz_dss.infrastructure.models import Principle, ProductionRule, SolutionTemplate
 
 PROVENANCE = "Авторская экспертная гипотеза; требует проверки"
 
@@ -29,8 +29,9 @@ def seed_expert_knowledge(session: Session) -> None:
 
 def load_expert_knowledge(session: Session) -> tuple[tuple[Rule, ...], tuple[Template, ...]]:
     stored_rules = session.scalars(select(ProductionRule).order_by(ProductionRule.id)).all()
-    stored_templates = session.scalars(select(SolutionTemplate).where(
-        SolutionTemplate.enabled.is_(True)).order_by(SolutionTemplate.id)).all()
+    stored_templates = session.scalars(select(SolutionTemplate).join(
+        Principle, SolutionTemplate.principle_id == Principle.id).where(
+        SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True)).order_by(SolutionTemplate.id)).all()
     rules = tuple(Rule(id=item.id, conditions=item.conditions, conclusion=item.conclusion,
                        priority=item.priority, enabled=item.enabled) for item in stored_rules)
     templates = tuple(Template(id=item.id, title=item.title, principle=item.principle_id,

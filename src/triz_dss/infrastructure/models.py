@@ -70,3 +70,10 @@ class SolutionTemplate(Base):
     risks: Mapped[str] = mapped_column(Text, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class PrincipleReference(Base):
+    __tablename__ = "principle_reference_descriptions"
+    principle_id: Mapped[int] = mapped_column(ForeignKey("triz_principles.id"), primary_key=True)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    source_id: Mapped[int] = mapped_column(ForeignKey("knowledge_sources.id"), nullable=False)

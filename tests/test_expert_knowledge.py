@@ -65,3 +65,20 @@ def test_upgrade_from_original_schema_preserves_existing_data(tmp_path):
     with Session(engine) as session:
         assert session.get(Principle, 1).description == "Не изменять"
         assert load_expert_knowledge(session) == ((), ())
+
+
+def test_disabled_principle_removes_linked_recommendation(tmp_path):
+    from triz_dss.infrastructure.models import Principle
+
+    engine = create_database_engine(tmp_path / "disabled.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_expert_knowledge(session)
+        principle = session.get(Principle, 10)
+        assert principle is not None
+        principle.enabled = False
+        session.commit()
+        rules, templates = load_expert_knowledge(session)
+        facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+        assert not solve(facts, rules=rules, templates=templates).recommendations

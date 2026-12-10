@@ -65,6 +65,9 @@ class MainWindow(QMainWindow):
         rules_button = QPushButton("Редактировать правила")
         rules_button.setEnabled(self.engine is not None)
         rules_button.clicked.connect(self.edit_rules)
+        principles_button = QPushButton("Приёмы ТРИЗ")
+        principles_button.setEnabled(self.engine is not None)
+        principles_button.clicked.connect(self.edit_principles)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Прототип: база знаний и формирование решений ещё не реализованы."))
         layout.addWidget(self.input)
@@ -74,10 +77,18 @@ class MainWindow(QMainWindow):
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
         layout.addWidget(rules_button)
+        layout.addWidget(principles_button)
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
         self.setCentralWidget(widget)
+
+    def edit_principles(self) -> None:
+        if self.engine is not None:
+            from triz_dss.principle_dialog import PrincipleDialog
+
+            dialog = PrincipleDialog(self.engine)
+            dialog.exec()
 
     def edit_rules(self) -> None:
         if self.engine is not None:
@@ -161,6 +172,7 @@ def main() -> int:
 
     from triz_dss.infrastructure.database import create_database_engine, data_directory, migrate
     from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
+    from triz_dss.infrastructure.principle_reference import seed_principle_references
     from triz_dss.infrastructure.seed import (
         seed_agreed_matrix_cells,
         seed_parameters,
@@ -173,6 +185,7 @@ def main() -> int:
         migrate(engine)
         with Session(engine) as session:
             seed_principles(session)
+            seed_principle_references(session)
             seed_parameters(session)
             seed_verified_matrix_cells(session)
             seed_agreed_matrix_cells(session)
