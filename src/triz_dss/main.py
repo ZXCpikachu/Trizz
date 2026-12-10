@@ -56,16 +56,28 @@ class MainWindow(QMainWindow):
         button.clicked.connect(self.run_analysis)
         solve_button = QPushButton("Сформировать условные рекомендации")
         solve_button.clicked.connect(self.run_solutions)
+        reset_button = QPushButton("Новая задача")
+        reset_button.clicked.connect(self.reset_task)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Прототип: база знаний и формирование решений ещё не реализованы."))
         layout.addWidget(self.input)
         layout.addWidget(button)
         layout.addLayout(form)
         layout.addWidget(solve_button)
+        layout.addWidget(reset_button)
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
         self.setCentralWidget(widget)
+
+    def reset_task(self) -> None:
+        """Очистить только текущую сессию, не изменяя базу знаний."""
+        self.input.clear()
+        self.output.clear()
+        for widget in self.answers.values():
+            widget.setCurrentIndex(0)
+        self.improving.setCurrentIndex(0)
+        self.worsening.setCurrentIndex(0)
 
     def run_analysis(self) -> None:
         try:

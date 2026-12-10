@@ -42,13 +42,26 @@ def analyze(text: str) -> AnalysisSession:
         session.facts["domain"] = "информационные технологии"
     if re.search(r"\bсервер\w*", normalized):
         session.facts["object"] = "сервер"
-    if re.search(r"\b(производительност\w*|быстродействи\w*)", normalized):
-        session.facts["goal"] = "повысить производительность"
-    match = re.search(r"\bбез\s+([^,.!?;]+)", normalized)
-    if match:
+    # Предполагаем цель только при явном глаголе повышения. Простое упоминание
+    # характеристики и отрицание не подтверждают намерение пользователя.
+    target = r"(?:производительност\w*|быстродействи\w*)"
+    increase = r"(?:увелич\w*|повыс\w*|повыш\w*|улучш\w*|нараст\w*)"
+    goal_pattern = rf"\b(?P<verb>{increase})\s+(?:\w+\s+){{0,3}}{target}"
+    for candidate in re.finditer(goal_pattern, normalized):
+        prefix = normalized[max(0, candidate.start() - 40):candidate.start()]
+        prefix = re.split(r"[,.!?;:]", prefix)[-1]
+        preceding = re.findall(r"[а-я]+", prefix)[-3:]
+        forbidden = {"не", "без", "нельзя", "запрещено", "недопустимо"}
+        parsed_verb = _morphology().parse(candidate.group("verb"))[0]
+        if not (forbidden & set(preceding)) and parsed_verb.tag.POS in {"VERB", "INFN"}:
+            session.facts["goal"] = "повысить производительность"
+            break
+    matches = list(re.finditer(r"\bбез\s+([^,.!?;]+)", normalized))
+    for match in matches:
         session.constraints.append(Constraint(description=match.group(1).strip()))
-    if session.facts.get("goal") and match:
-        session.contradictions.append(Contradiction(
-            kind="потенциальное техническое", improving="производительность",
-            worsening=match.group(1).strip(), evidence=match.group(0)))
+    if session.facts.get("goal"):
+        for match in matches:
+            session.contradictions.append(Contradiction(
+                kind="потенциальное техническое", improving="производительность",
+                worsening=match.group(1).strip(), evidence=match.group(0)))
     return session

@@ -48,6 +48,15 @@ class TextTests(unittest.TestCase):
         self.assertEqual(session.contradictions[0].kind, "потенциальное техническое")
         self.assertIn("энергопотребления", session.constraints[0].description)
 
+    def test_goal_requires_positive_direction(self):
+        for problem in ("Не увеличивать производительность сервера",
+                        "Нельзя повысить производительность сервера",
+                        "Нужно работать без увеличения производительности сервера",
+                        "Необходимо измерить производительность сервера"):
+            with self.subTest(problem=problem):
+                self.assertNotIn("goal", analyze(problem).facts)
+        self.assertIn("goal", analyze("Необходимо повысить производительность сервера").facts)
+
     def test_short_input(self):
         with self.assertRaises(ValueError):
             analyze("тест")

@@ -45,3 +45,19 @@ def test_selected_matrix_cell_used(qtbot, tmp_path):
     window.worsening.setCurrentIndex(3)
     window.run_solutions()
     assert "Использована выбранная ячейка" in window.output.toPlainText()
+
+
+def test_new_task_clears_previous_answers(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.improving.setCurrentIndex(1)
+    window.worsening.setCurrentIndex(3)
+    window.run_solutions()
+    window.reset_task()
+    assert not window.input.toPlainText()
+    assert not window.output.toPlainText()
+    assert window.answers["repeated_operations"].currentData() is None
+    assert window.improving.currentData() is None
+    assert window.worsening.currentData() is None
