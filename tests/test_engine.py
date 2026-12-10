@@ -1,0 +1,78 @@
+import unittest
+
+from triz_dss.domain.models import Rule, Truth
+from triz_dss.engine.questions import missing_questions
+from triz_dss.engine.ranking import rank
+from triz_dss.engine.rules import evaluate, infer
+from triz_dss.engine.selection import assess_principles
+from triz_dss.engine.text import analyze, tokenize
+
+
+class RuleTests(unittest.TestCase):
+    def test_three_valued_logic(self):
+        unknown = {"fact": "x", "operator": "equals", "value": 1}
+        false = {"fact": "y", "operator": "equals", "value": 2}
+        self.assertEqual(evaluate({"not": unknown}, {}), Truth.UNKNOWN)
+        self.assertEqual(evaluate({"all": [unknown, false]}, {"y": 1}), Truth.FALSE)
+        self.assertEqual(evaluate({"any": [unknown, false]}, {"y": 1}), Truth.UNKNOWN)
+
+    def test_forward_chaining_cycles_and_conflicts(self):
+        rules = [Rule("a", {"fact": "start", "operator": "equals", "value": True}, {"b": 1}),
+                 Rule("b", {"fact": "b", "operator": "equals", "value": 1}, {"start": False})]
+        result = infer(rules, {"start": True})
+        self.assertEqual(result.fired_rule_ids, ("a", "b"))
+        self.assertTrue(result.facts["start"])
+        self.assertEqual(result.conflicts, ("b:start",))
+
+    def test_unknown_operator_rejected(self):
+        with self.assertRaises(ValueError):
+            evaluate({"fact": "x", "operator": "execute", "value": "code"}, {})
+
+
+class RankingTests(unittest.TestCase):
+    def test_missing_and_minimized_scores(self):
+        rating = rank({"goal": 0.8, "risks": 0.2}, {"goal": 2, "risks": 1, "other": 1})
+        self.assertAlmostEqual(rating.score, 80)
+        self.assertAlmostEqual(rating.completeness, 0.75)
+        self.assertIsNone(rating.normalized["other"])
+
+    def test_zero_weights_rejected(self):
+        with self.assertRaises(ValueError):
+            rank({}, {"goal": 0})
+
+
+class TextTests(unittest.TestCase):
+    def test_server_example_is_marked_potential(self):
+        session = analyze("Необходимо увеличить производительность сервера без увеличения энергопотребления")
+        self.assertEqual(session.facts["object"], "сервер")
+        self.assertEqual(session.contradictions[0].kind, "потенциальное техническое")
+        self.assertIn("энергопотребления", session.constraints[0].description)
+
+    def test_short_input(self):
+        with self.assertRaises(ValueError):
+            analyze("тест")
+
+    def test_morphology_preserves_negation(self):
+        tokens = tokenize("Серверы не потребляют 10 кВт")
+        self.assertEqual(tokens[0].lemma, "сервер")
+        self.assertIn("не", [token.original for token in tokens])
+        self.assertIn("10", [token.original for token in tokens])
+
+
+class SelectionTests(unittest.TestCase):
+    def test_all_principles_and_unknown_matrix(self):
+        results = assess_principles({1: {"rules": 1.0, "domain": 0.0, "facts": 1.0}})
+        self.assertEqual(len(results), 40)
+        self.assertAlmostEqual(results[0].score, 0.55 / 0.70)
+        self.assertIn("matrix", results[0].missing)
+        self.assertTrue(results[0].accepted)
+        self.assertIsNone(results[1].score)
+        self.assertFalse(results[1].accepted)
+
+    def test_missing_questions_do_not_repeat(self):
+        questions = missing_questions({"object": "сервер"}, {"resources"})
+        self.assertEqual([question.id for question in questions], ["goal", "limits"])
+
+
+if __name__ == "__main__":
+    unittest.main()
