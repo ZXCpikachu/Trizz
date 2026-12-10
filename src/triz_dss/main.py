@@ -62,6 +62,9 @@ class MainWindow(QMainWindow):
         edit_button = QPushButton("Редактировать шаблоны решений")
         edit_button.setEnabled(self.engine is not None)
         edit_button.clicked.connect(self.edit_templates)
+        rules_button = QPushButton("Редактировать правила")
+        rules_button.setEnabled(self.engine is not None)
+        rules_button.clicked.connect(self.edit_rules)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Прототип: база знаний и формирование решений ещё не реализованы."))
         layout.addWidget(self.input)
@@ -70,10 +73,18 @@ class MainWindow(QMainWindow):
         layout.addWidget(solve_button)
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
+        layout.addWidget(rules_button)
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
         self.setCentralWidget(widget)
+
+    def edit_rules(self) -> None:
+        if self.engine is not None:
+            from triz_dss.rule_dialog import RuleDialog
+
+            dialog = RuleDialog(self.engine)
+            dialog.exec()
 
     def edit_templates(self) -> None:
         if self.engine is not None:
