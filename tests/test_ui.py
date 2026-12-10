@@ -61,3 +61,35 @@ def test_new_task_clears_previous_answers(qtbot):
     assert window.answers["repeated_operations"].currentData() is None
     assert window.improving.currentData() is None
     assert window.worsening.currentData() is None
+
+
+def test_manual_correction_changes_recommendations_and_missing_questions(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.run_analysis()
+    assert "Какие ресурсы доступны?" in window.output.toPlainText()
+    window.overrides["resources"].setText("Память")
+    window.run_analysis()
+    assert "Какие ресурсы доступны?" not in window.output.toPlainText()
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Кеширование" in window.output.toPlainText()
+    window.overrides["object"].setText("насос")
+    window.run_solutions()
+    assert "Кеширование" not in window.output.toPlainText()
+
+
+def test_changing_task_clears_previous_answers(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.overrides["object"].setText("другой объект")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.improving.setCurrentIndex(1)
+    window.output.setPlainText("устаревший результат")
+    window.input.setPlainText("Другая задача на производительность сервера")
+    assert not window.overrides["object"].text()
+    assert window.answers["repeated_operations"].currentData() is None
+    assert window.improving.currentData() is None
+    assert not window.output.toPlainText()

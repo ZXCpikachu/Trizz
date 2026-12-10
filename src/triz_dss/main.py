@@ -7,9 +7,11 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFormLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -17,6 +19,8 @@ from PySide6.QtWidgets import (
 from sqlalchemy import Engine
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.facts import apply_overrides
+from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
@@ -36,6 +40,14 @@ class MainWindow(QMainWindow):
         self.output.setReadOnly(True)
         self.answers: dict[str, QComboBox] = {}
         form = QFormLayout()
+        self.overrides: dict[str, QLineEdit] = {}
+        for key, label in (("domain", "Предметная область"), ("object", "Объект"),
+                           ("goal", "Цель"), ("resources", "Доступные ресурсы"),
+                           ("limits", "Недопустимые изменения")):
+            field = QLineEdit()
+            field.setPlaceholderText("Необязательно: уточните или исправьте предположение")
+            self.overrides[key] = field
+            form.addRow(label, field)
         for key, label in (("repeated_operations", "Есть повторяющиеся вычисления?"),
                            ("variable_load", "Нагрузка меняется во времени?"),
                            ("independent_operations", "Есть независимые операции?"),
@@ -71,7 +83,9 @@ class MainWindow(QMainWindow):
         principles_button.setEnabled(self.engine is not None)
         principles_button.clicked.connect(self.edit_principles)
         layout = QVBoxLayout()
-        layout.addWidget(QLabel("Прототип: база знаний и формирование решений ещё не реализованы."))
+        notice = QLabel("Прототип: поддерживается ограниченный круг задач. При изменении текста ответы сбрасываются.")
+        notice.setWordWrap(True)
+        layout.addWidget(notice)
         layout.addWidget(self.input)
         layout.addWidget(button)
         layout.addLayout(form)
@@ -83,7 +97,24 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
-        self.setCentralWidget(widget)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(widget)
+        self.setCentralWidget(scroll)
+        self.input.textChanged.connect(self._input_changed)
+
+    def _input_changed(self) -> None:
+        """Не переносить уточнения и выбор матрицы между изменёнными задачами."""
+        for field in self.overrides.values():
+            field.clear()
+        for widget in self.answers.values():
+            widget.setCurrentIndex(0)
+        self.improving.setCurrentIndex(0)
+        self.worsening.setCurrentIndex(0)
+        self.output.clear()
+
+    def _facts_for(self, facts: dict[str, object]) -> dict[str, object]:
+        return apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
 
     def edit_principles(self) -> None:
         if self.engine is not None:
@@ -110,6 +141,8 @@ class MainWindow(QMainWindow):
         """Очистить только текущую сессию, не изменяя базу знаний."""
         self.input.clear()
         self.output.clear()
+        for field in self.overrides.values():
+            field.clear()
         for widget in self.answers.values():
             widget.setCurrentIndex(0)
         self.improving.setCurrentIndex(0)
@@ -121,16 +154,22 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, "Ошибка ввода", str(exc))
             return
-        lines = ["Предположения, требующие проверки:"]
-        lines.extend(f"{key}: {value}" for key, value in session.facts.items()
-                     if key not in {"tokens", "quantities"})
+        facts = self._facts_for(session.facts)
+        if session.constraints and not facts.get("limits"):
+            facts["limits"] = "; ".join(item.description for item in session.constraints)
+        names = {"domain": "Область", "object": "Объект", "goal": "Цель",
+                 "resources": "Ресурсы", "limits": "Ограничения"}
+        lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
+        lines.extend(f"{names[key]}: {facts[key]}" for key in names if facts.get(key))
         lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
                      for item in session.facts["quantities"])
         lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
         lines.extend(f"Противоречие: {item.kind} — {item.improving} / {item.worsening}"
                      for item in session.contradictions)
-        if len(lines) == 1:
-            lines.append("Недостаточно данных для распознавания.")
+        questions = missing_questions(facts, set())
+        if questions:
+            lines.append("\nЧто ещё можно уточнить:")
+            lines.extend(f"• {question.text}" for question in questions)
         self.output.setPlainText("\n".join(lines))
 
     def run_solutions(self) -> None:
@@ -139,7 +178,7 @@ class MainWindow(QMainWindow):
         except ValueError as exc:
             QMessageBox.warning(self, "Ошибка ввода", str(exc))
             return
-        facts = dict(session.facts)
+        facts = self._facts_for(session.facts)
         facts.update({key: widget.currentData() for key, widget in self.answers.items()})
         matrix = None
         improving = self.improving.currentData()
@@ -151,7 +190,7 @@ class MainWindow(QMainWindow):
         if self.engine is not None:
             with Session(self.engine) as db:
                 rules, templates = load_expert_knowledge(db)
-        result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints),
+        result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints or facts.get("limits")),
                        rules=rules, templates=templates)
         matrix_message = ("Использована выбранная ячейка матрицы." if result.matrix_available
                           else "Ячейка матрицы не выбрана или отсутствует в базе.")
