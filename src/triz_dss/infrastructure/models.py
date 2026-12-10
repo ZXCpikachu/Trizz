@@ -77,3 +77,20 @@ class PrincipleReference(Base):
     principle_id: Mapped[int] = mapped_column(ForeignKey("triz_principles.id"), primary_key=True)
     description: Mapped[str] = mapped_column(Text, nullable=False)
     source_id: Mapped[int] = mapped_column(ForeignKey("knowledge_sources.id"), nullable=False)
+
+
+class Domain(Base):
+    __tablename__ = "domains"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), unique=True, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    keywords: Mapped[list["DomainKeyword"]] = relationship(cascade="all, delete-orphan")
+
+
+class DomainKeyword(Base):
+    __tablename__ = "domain_keywords"
+    __table_args__ = (UniqueConstraint("domain_id", "term"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), nullable=False, index=True)
+    term: Mapped[str] = mapped_column(String(100), nullable=False)

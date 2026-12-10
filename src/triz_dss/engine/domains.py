@@ -29,11 +29,11 @@ class DomainCandidate:
     matched_terms: tuple[str, ...]
 
 
-def classify_domains(lemmas: Iterable[str]) -> tuple[DomainCandidate, ...]:
+def classify_domains(lemmas: Iterable[str], domain_terms: dict[str, frozenset[str]] | None = None) -> tuple[DomainCandidate, ...]:
     """Вернуть всех кандидатов по числу разных совпадений; ничьи не разрешать наугад."""
     terms = {lemma.casefold().replace("ё", "е") for lemma in lemmas}
     candidates = []
-    for domain, keywords in DOMAIN_TERMS.items():
+    for domain, keywords in (DOMAIN_TERMS if domain_terms is None else domain_terms).items():
         matched = tuple(sorted(keyword for keyword in keywords if keyword.replace("ё", "е") in terms))
         if matched:
             candidates.append(DomainCandidate(domain, matched))

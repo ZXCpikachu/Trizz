@@ -17,12 +17,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from sqlalchemy import Engine
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from triz_dss.domain.models import AnalysisSession
 from triz_dss.engine.facts import apply_overrides
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import solve
+from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.seed import PARAMETERS
@@ -82,6 +85,9 @@ class MainWindow(QMainWindow):
         principles_button = QPushButton("Приёмы ТРИЗ")
         principles_button.setEnabled(self.engine is not None)
         principles_button.clicked.connect(self.edit_principles)
+        domains_button = QPushButton("Предметные области")
+        domains_button.setEnabled(self.engine is not None)
+        domains_button.clicked.connect(self.edit_domains)
         layout = QVBoxLayout()
         notice = QLabel("Прототип: поддерживается ограниченный круг задач. При изменении текста ответы сбрасываются.")
         notice.setWordWrap(True)
@@ -94,6 +100,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(edit_button)
         layout.addWidget(rules_button)
         layout.addWidget(principles_button)
+        layout.addWidget(domains_button)
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
@@ -115,6 +122,13 @@ class MainWindow(QMainWindow):
 
     def _facts_for(self, facts: dict[str, object]) -> dict[str, object]:
         return apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
+
+    def edit_domains(self) -> None:
+        if self.engine is not None:
+            from triz_dss.domain_dialog import DomainDialog
+
+            dialog = DomainDialog(self.engine)
+            dialog.exec()
 
     def edit_principles(self) -> None:
         if self.engine is not None:
@@ -148,11 +162,18 @@ class MainWindow(QMainWindow):
         self.improving.setCurrentIndex(0)
         self.worsening.setCurrentIndex(0)
 
+    def _analyze(self) -> AnalysisSession:
+        if self.engine is None:
+            return analyze(self.input.toPlainText())
+        with Session(self.engine) as db:
+            terms = load_domain_terms(db)
+        return analyze(self.input.toPlainText(), terms)
+
     def run_analysis(self) -> None:
         try:
-            session = analyze(self.input.toPlainText())
-        except ValueError as exc:
-            QMessageBox.warning(self, "Ошибка ввода", str(exc))
+            session = self._analyze()
+        except (ValueError, SQLAlchemyError) as exc:
+            QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         facts = self._facts_for(session.facts)
         if session.constraints and not facts.get("limits"):
@@ -177,9 +198,9 @@ class MainWindow(QMainWindow):
 
     def run_solutions(self) -> None:
         try:
-            session = analyze(self.input.toPlainText())
-        except ValueError as exc:
-            QMessageBox.warning(self, "Ошибка ввода", str(exc))
+            session = self._analyze()
+        except (ValueError, SQLAlchemyError) as exc:
+            QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         facts = self._facts_for(session.facts)
         facts.update({key: widget.currentData() for key, widget in self.answers.items()})
@@ -214,10 +235,10 @@ def main() -> int:
     # Инициализация запускается только в реальном сценарии приложения, не при
     # создании окна в тестах. База хранит знания, но не введённые пользователем задачи.
     from alembic.util.exc import CommandError
-    from sqlalchemy.exc import SQLAlchemyError
     from sqlalchemy.orm import Session
 
     from triz_dss.infrastructure.database import create_database_engine, data_directory, migrate
+    from triz_dss.infrastructure.domain_repository import seed_domains
     from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
     from triz_dss.infrastructure.principle_reference import seed_principle_references
     from triz_dss.infrastructure.seed import (
@@ -234,6 +255,7 @@ def main() -> int:
             seed_principles(session)
             seed_principle_references(session)
             seed_parameters(session)
+            seed_domains(session)
             seed_verified_matrix_cells(session)
             seed_agreed_matrix_cells(session)
             seed_expert_knowledge(session)

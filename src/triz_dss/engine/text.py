@@ -33,7 +33,7 @@ def tokenize(text: str) -> list[Token]:
     return tokens
 
 
-def analyze(text: str) -> AnalysisSession:
+def analyze(text: str, domain_terms: dict[str, frozenset[str]] | None = None) -> AnalysisSession:
     text = text.strip()
     if len(text) < 10:
         raise ValueError("Опишите задачу подробнее: не менее 10 символов.")
@@ -41,7 +41,7 @@ def analyze(text: str) -> AnalysisSession:
     session = AnalysisSession(text=text)
     session.facts["tokens"] = tokenize(text)
     session.facts["quantities"] = extract_quantities(text)
-    candidates = classify_domains(token.lemma for token in session.facts["tokens"])
+    candidates = classify_domains((token.lemma for token in session.facts["tokens"]), domain_terms)
     session.facts["domain_candidates"] = candidates
     if candidates and (len(candidates) == 1 or len(candidates[0].matched_terms) > len(candidates[1].matched_terms)):
         session.facts["domain"] = candidates[0].name
