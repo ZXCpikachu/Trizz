@@ -12,6 +12,8 @@ FACTS = {
     "repeated_operations": "Повторяющиеся вычисления",
     "variable_load": "Переменная нагрузка",
     "independent_operations": "Независимые операции",
+    "redundant_operations": "Выявленные избыточные операции",
+    "precomputation_possible": "Допустимый предварительный расчёт стабильных данных",
 }
 
 

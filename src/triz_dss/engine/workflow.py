@@ -32,6 +32,12 @@ TEMPLATES = (
     Template("parallel", "Разделение независимых операций", 1, "IT_INDEPENDENT",
              "Исследовать параллельное выполнение независимых операций сервера.",
              "Накладные расходы синхронизации и возможное увеличение энергопотребления."),
+    Template("eliminate", "Исключение избыточных операций", 2, "IT_REDUNDANT",
+             "Проверить выявленные избыточные операции сервера и исключить те, которые не нужны результату.",
+             "Удаление операции может нарушить скрытую зависимость или требования к результату."),
+    Template("precompute", "Предварительная подготовка данных", 10, "IT_PRECOMPUTE",
+             "Проверить возможность заранее вычислять и обновлять стабильные данные для сервера.",
+             "Подготовка требует ресурсов и может использовать устаревшие данные."),
 )
 
 
@@ -44,7 +50,8 @@ def _rule(rule_id: str, fact: str) -> Rule:
 
 
 RULES = (_rule("IT_REPEAT", "repeated_operations"), _rule("IT_VARIABLE", "variable_load"),
-         _rule("IT_INDEPENDENT", "independent_operations"))
+         _rule("IT_INDEPENDENT", "independent_operations"), _rule("IT_REDUNDANT", "redundant_operations"),
+         _rule("IT_PRECOMPUTE", "precomputation_possible"))
 
 
 @dataclass(frozen=True)

@@ -18,3 +18,13 @@ def test_no_recommendations_without_confirmation():
     assert not result.recommendations
     assert not result.matrix_available
     assert all(assessment.score is None for assessment in result.assessments)
+
+
+def test_new_expert_hypotheses_require_individual_confirmation():
+    base = {"domain": "информационные технологии", "object": "сервер"}
+    assert not solve(base).recommendations
+    result = solve({**base, "redundant_operations": True, "precomputation_possible": False})
+    assert [item.template.id for item in result.recommendations] == ["eliminate"]
+    result = solve({**base, "redundant_operations": False, "precomputation_possible": True})
+    assert [item.template.id for item in result.recommendations] == ["precompute"]
+    assert result.recommendations[0].conditional

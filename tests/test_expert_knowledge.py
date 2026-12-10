@@ -82,3 +82,19 @@ def test_disabled_principle_removes_linked_recommendation(tmp_path):
         rules, templates = load_expert_knowledge(session)
         facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
         assert not solve(facts, rules=rules, templates=templates).recommendations
+
+
+def test_seed_adds_new_hypotheses_without_overwriting_existing_data(tmp_path):
+    engine = create_database_engine(tmp_path / "seed.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_expert_knowledge(session)
+        session.commit()
+        item = session.get(SolutionTemplate, "eliminate")
+        assert item is not None
+        item.title = "Изменено пользователем"
+        session.commit()
+        seed_expert_knowledge(session)
+        assert session.get(SolutionTemplate, "eliminate").title == "Изменено пользователем"
+        assert session.get(ProductionRule, "IT_PRECOMPUTE") is not None

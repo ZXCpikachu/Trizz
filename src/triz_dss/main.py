@@ -38,7 +38,9 @@ class MainWindow(QMainWindow):
         form = QFormLayout()
         for key, label in (("repeated_operations", "Есть повторяющиеся вычисления?"),
                            ("variable_load", "Нагрузка меняется во времени?"),
-                           ("independent_operations", "Есть независимые операции?")):
+                           ("independent_operations", "Есть независимые операции?"),
+                           ("redundant_operations", "Выявлены избыточные операции?"),
+                           ("precomputation_possible", "Допустим предварительный расчёт стабильных данных?")):
             combo = QComboBox()
             combo.addItem("Неизвестно", None)
             combo.addItem("Да", True)
