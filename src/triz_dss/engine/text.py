@@ -7,6 +7,7 @@ from functools import lru_cache
 import pymorphy3  # type: ignore[import-untyped]
 
 from triz_dss.domain.models import AnalysisSession, Constraint, Contradiction
+from triz_dss.engine.quantities import extract_quantities
 
 
 @dataclass(frozen=True)
@@ -38,6 +39,7 @@ def analyze(text: str) -> AnalysisSession:
     normalized = re.sub(r"\s+", " ", text.lower().replace("ё", "е"))
     session = AnalysisSession(text=text)
     session.facts["tokens"] = tokenize(text)
+    session.facts["quantities"] = extract_quantities(text)
     if re.search(r"\b(сервер\w*|вычислен\w*|программ\w*)", normalized):
         session.facts["domain"] = "информационные технологии"
     if re.search(r"\bсервер\w*", normalized):

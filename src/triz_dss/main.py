@@ -122,7 +122,10 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Ошибка ввода", str(exc))
             return
         lines = ["Предположения, требующие проверки:"]
-        lines.extend(f"{key}: {value}" for key, value in session.facts.items() if key != "tokens")
+        lines.extend(f"{key}: {value}" for key, value in session.facts.items()
+                     if key not in {"tokens", "quantities"})
+        lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
+                     for item in session.facts["quantities"])
         lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
         lines.extend(f"Противоречие: {item.kind} — {item.improving} / {item.worsening}"
                      for item in session.contradictions)
