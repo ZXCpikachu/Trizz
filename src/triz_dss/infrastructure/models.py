@@ -58,6 +58,7 @@ class ProductionRule(Base):
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    question: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class SolutionTemplate(Base):

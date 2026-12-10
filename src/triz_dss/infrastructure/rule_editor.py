@@ -1,4 +1,4 @@
-"""Ограниченный безопасный конструктор правил для серверных фактов."""
+"""Безопасный конструктор ограниченного набора условий правил."""
 
 import re
 
@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from triz_dss.engine.workflow import RULES
-from triz_dss.infrastructure.models import ProductionRule, SolutionTemplate
+from triz_dss.infrastructure.models import Domain, Principle, ProductionRule, SolutionTemplate
 
 FACTS = {
     "repeated_operations": "Повторяющиеся вычисления",
@@ -14,10 +14,13 @@ FACTS = {
     "independent_operations": "Независимые операции",
     "redundant_operations": "Выявленные избыточные операции",
     "precomputation_possible": "Допустимый предварительный расчёт стабильных данных",
+    "custom_condition": "Собственный вопрос",
 }
 
 
-def create_rule(session: Session, rule_id: str, fact: str, value: bool) -> None:
+def create_rule(session: Session, rule_id: str, fact: str, value: bool, *,
+                domain: str = "информационные технологии", object_name: str = "сервер",
+                question: str = "") -> None:
     rule_id = rule_id.strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", rule_id):
         raise ValueError("Идентификатор: до 100 латинских букв, цифр, дефисов и подчёркиваний.")
@@ -25,14 +28,26 @@ def create_rule(session: Session, rule_id: str, fact: str, value: bool) -> None:
         raise ValueError("Правило с таким идентификатором уже существует.")
     if fact not in FACTS or not isinstance(value, bool):
         raise ValueError("Выберите допустимый факт и его значение.")
+    domain, object_name, question = domain.strip(), object_name.strip(), question.strip()
+    if not domain or not object_name or len(object_name) > 200:
+        raise ValueError("Укажите предметную область и объект длиной до 200 символов.")
+    if session.scalar(select(Domain.id).where(Domain.name == domain, Domain.enabled.is_(True))) is None:
+        raise ValueError("Выберите включённую предметную область из базы знаний.")
+    if fact == "custom_condition":
+        if not question or len(question) > 500:
+            raise ValueError("Укажите вопрос для пользовательского условия (до 500 символов).")
+        fact = f"custom_rule_{rule_id}"
+    else:
+        question = ""
     conditions = {"all": [
-        {"fact": "domain", "operator": "equals", "value": "информационные технологии"},
-        {"fact": "object", "operator": "equals", "value": "сервер"},
+        {"fact": "domain", "operator": "equals", "value": domain},
+        {"fact": "object", "operator": "equals", "value": object_name},
         {"fact": fact, "operator": "equals", "value": value},
     ]}
     session.add(ProductionRule(id=rule_id, conditions=conditions,
                                conclusion={f"matched_{rule_id}": True}, priority=0,
-                               enabled=True, provenance="Пользовательская экспертная гипотеза; требует проверки"))
+                               enabled=True, provenance="Пользовательская экспертная гипотеза; требует проверки",
+                               question=question or None))
     session.flush()
 
 
@@ -54,3 +69,29 @@ def delete_rule(session: Session, rule_id: str) -> None:
         raise ValueError("Сначала удалите или измените связанные шаблоны.")
     session.delete(rule)
     session.flush()
+
+
+def applicable_questions(session: Session, facts: dict[str, object]) -> list[tuple[str, str]]:
+    """Вопрос задаётся только для подходящих области и объекта; ответ не угадывается."""
+    from triz_dss.domain.models import Truth
+    from triz_dss.engine.rules import evaluate
+
+    result = []
+    query = (select(ProductionRule)
+             .join(SolutionTemplate, SolutionTemplate.rule_id == ProductionRule.id)
+             .join(Principle, Principle.id == SolutionTemplate.principle_id)
+             .where(ProductionRule.enabled.is_(True), ProductionRule.question.is_not(None),
+                    SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True))
+             .distinct().order_by(ProductionRule.id))
+    for rule in session.scalars(query):
+        children = rule.conditions.get("all", [])
+        if not isinstance(children, list):
+            continue
+        custom = [item for item in children if isinstance(item, dict)
+                  and item.get("fact") == f"custom_rule_{rule.id}"]
+        preconditions = [item for item in children if item not in custom]
+        if len(custom) != 1 or not preconditions or not all(isinstance(item, dict) for item in preconditions):
+            continue
+        if rule.question is not None and all(evaluate(item, facts) is Truth.TRUE for item in preconditions):
+            result.append((f"custom_rule_{rule.id}", rule.question))
+    return result

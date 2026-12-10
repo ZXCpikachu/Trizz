@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMessageBox,
     QPushButton,
     QVBoxLayout,
@@ -15,7 +16,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from triz_dss.infrastructure.models import ProductionRule
+from triz_dss.infrastructure.models import Domain, ProductionRule
 from triz_dss.infrastructure.rule_editor import FACTS, create_rule, delete_rule, set_rule_enabled
 
 
@@ -23,11 +24,15 @@ class RuleDialog(QDialog):
     def __init__(self, engine: Engine) -> None:
         super().__init__()
         self.engine = engine
-        self.setWindowTitle("Правила сервера")
+        self.setWindowTitle("Правила")
         self.resize(600, 300)
         self.selector = QComboBox()
         self.fact = QComboBox()
         self.value = QComboBox()
+        self.domain = QComboBox()
+        self.object_name = QLineEdit("сервер")
+        self.question = QLineEdit()
+        self.question.setPlaceholderText("Вопрос да/нет для собственного условия")
         self.enabled = QCheckBox("Правило включено")
         self.source = QLabel()
         self.source.setWordWrap(True)
@@ -39,10 +44,13 @@ class RuleDialog(QDialog):
         form.addRow("Существующее правило", self.selector)
         form.addRow(self.enabled)
         form.addRow("Происхождение", self.source)
+        form.addRow("Область нового правила", self.domain)
+        form.addRow("Объект нового правила", self.object_name)
         form.addRow("Факт для нового правила", self.fact)
+        form.addRow("Вопрос для собственного условия", self.question)
         form.addRow("Требуемое значение", self.value)
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Новые правила применяются только к задачам об ИТ-сервере."))
+        layout.addWidget(QLabel("Для нового правила укажите область, объект и условие."))
         layout.addLayout(form)
         for label, slot in (("Создать правило", self.add_rule), ("Сохранить состояние", self.save),
                             ("Удалить правило", self.remove_rule)):
@@ -50,6 +58,11 @@ class RuleDialog(QDialog):
             button.clicked.connect(slot)
             layout.addWidget(button)
         with Session(self.engine) as session:
+            for item in session.scalars(select(Domain).where(Domain.enabled.is_(True)).order_by(Domain.name)):
+                self.domain.addItem(item.name, item.name)
+            default_index = self.domain.findData("информационные технологии")
+            if default_index >= 0:
+                self.domain.setCurrentIndex(default_index)
             for rule in session.scalars(select(ProductionRule).order_by(ProductionRule.id)):
                 self.selector.addItem(rule.id, rule.id)
         self.selector.currentIndexChanged.connect(self.load_selected)
@@ -71,7 +84,9 @@ class RuleDialog(QDialog):
             return
         try:
             with Session(self.engine) as session:
-                create_rule(session, rule_id, self.fact.currentData(), self.value.currentData())
+                create_rule(session, rule_id, self.fact.currentData(), self.value.currentData(),
+                            domain=self.domain.currentData() or "", object_name=self.object_name.text(),
+                            question=self.question.text())
                 session.commit()
         except (ValueError, SQLAlchemyError) as exc:
             QMessageBox.warning(self, "Ошибка создания", str(exc))

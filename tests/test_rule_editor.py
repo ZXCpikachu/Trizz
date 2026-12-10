@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 
 from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.database import create_database_engine, migrate
+from triz_dss.infrastructure.domain_repository import seed_domains
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge, seed_expert_knowledge
 from triz_dss.infrastructure.rule_editor import create_rule, delete_rule, set_rule_enabled
 from triz_dss.infrastructure.seed import seed_principles
@@ -16,6 +17,7 @@ def test_rule_creation_and_linked_template(qtbot, tmp_path):
     migrate(engine)
     with Session(engine) as session:
         seed_principles(session)
+        seed_domains(session)
         seed_expert_knowledge(session)
         session.commit()
         with pytest.raises(ValueError):
@@ -47,6 +49,7 @@ def test_create_and_delete_rule_through_dialog(qtbot, tmp_path, monkeypatch):
     migrate(engine)
     with Session(engine) as session:
         seed_principles(session)
+        seed_domains(session)
         seed_expert_knowledge(session)
         session.commit()
     dialog = RuleDialog(engine)
@@ -58,3 +61,89 @@ def test_create_and_delete_rule_through_dialog(qtbot, tmp_path, monkeypatch):
     dialog.remove_rule()
     with Session(engine) as session:
         assert session.get(ProductionRule, "UI_RULE") is None
+
+
+def test_custom_rule_question_supports_another_domain(qtbot, tmp_path):
+    from triz_dss.main import MainWindow
+
+    engine = create_database_engine(tmp_path / "custom-domain.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_domains(session)
+        seed_expert_knowledge(session)
+        create_rule(session, "MED_1", "custom_condition", True, domain="медицина",
+                    object_name="пациент", question="Доступна удалённая консультация?")
+        create_template(session, "med_template", "Проверить консультацию", 1, "MED_1",
+                        "Исследовать удалённую консультацию", "Требует проверки")
+        session.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText("Нужно сократить ожидание пациента")
+    window.overrides["object"].setText("пациент")
+    window.run_analysis()
+    assert "custom_rule_MED_1" in window.custom_answers
+    window.run_solutions()
+    assert "Проверить консультацию" not in window.output.toPlainText()
+    window.custom_answers["custom_rule_MED_1"].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Проверить консультацию" in window.output.toPlainText()
+    window.input.setPlainText("Нужно сократить ожидание пациента в клинике")
+    assert not window.custom_answers
+
+
+def test_custom_rule_created_using_form(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+
+    from triz_dss.infrastructure.models import ProductionRule
+    from triz_dss.rule_dialog import RuleDialog
+
+    engine = create_database_engine(tmp_path / "custom-form.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_domains(session)
+        seed_expert_knowledge(session)
+        session.commit()
+    dialog = RuleDialog(engine)
+    qtbot.addWidget(dialog)
+    dialog.domain.setCurrentIndex(dialog.domain.findData("медицина"))
+    dialog.object_name.setText("пациент")
+    dialog.fact.setCurrentIndex(dialog.fact.findData("custom_condition"))
+    dialog.question.setText("Нужна ли консультация?")
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args: ("FORM_RULE", True))
+    dialog.add_rule()
+    with Session(engine) as session:
+        rule = session.get(ProductionRule, "FORM_RULE")
+        assert rule is not None
+        assert rule.question == "Нужна ли консультация?"
+        assert rule.conditions["all"][0]["value"] == "медицина"
+        assert rule.conditions["all"][2]["fact"] == "custom_rule_FORM_RULE"
+
+
+def test_question_requires_enabled_template_and_principle(tmp_path):
+    from triz_dss.infrastructure.models import Principle, SolutionTemplate
+    from triz_dss.infrastructure.rule_editor import applicable_questions
+
+    engine = create_database_engine(tmp_path / "necessary.sqlite")
+    migrate(engine)
+    facts = {"domain": "медицина", "object": "пациент"}
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_domains(session)
+        create_rule(session, "Q1", "custom_condition", True, domain="медицина",
+                    object_name="пациент", question="Доступно?")
+        assert applicable_questions(session, facts) == []
+        create_template(session, "q_template", "Гипотеза", 1, "Q1", "Исследовать", "Риск")
+        assert applicable_questions(session, facts) == [("custom_rule_Q1", "Доступно?")]
+        template = session.get(SolutionTemplate, "q_template")
+        assert template is not None
+        template.enabled = False
+        session.flush()
+        assert applicable_questions(session, facts) == []
+        template.enabled = True
+        principle = session.get(Principle, 1)
+        assert principle is not None
+        principle.enabled = False
+        session.flush()
+        assert applicable_questions(session, facts) == []

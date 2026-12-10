@@ -28,6 +28,7 @@ from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
+from triz_dss.infrastructure.rule_editor import applicable_questions
 from triz_dss.infrastructure.seed import PARAMETERS
 
 
@@ -44,6 +45,8 @@ class MainWindow(QMainWindow):
         self.answers: dict[str, QComboBox] = {}
         form = QFormLayout()
         self.overrides: dict[str, QLineEdit] = {}
+        self.custom_answers: dict[str, QComboBox] = {}
+        self.custom_form = QFormLayout()
         for key, label in (("domain", "Предметная область"), ("object", "Объект"),
                            ("goal", "Цель"), ("resources", "Доступные ресурсы"),
                            ("limits", "Недопустимые изменения")):
@@ -95,6 +98,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.input)
         layout.addWidget(button)
         layout.addLayout(form)
+        layout.addLayout(self.custom_form)
         layout.addWidget(solve_button)
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
@@ -114,6 +118,7 @@ class MainWindow(QMainWindow):
         """Не переносить уточнения и выбор матрицы между изменёнными задачами."""
         for field in self.overrides.values():
             field.clear()
+        self._clear_custom_questions()
         for widget in self.answers.values():
             widget.setCurrentIndex(0)
         self.improving.setCurrentIndex(0)
@@ -129,6 +134,30 @@ class MainWindow(QMainWindow):
 
             dialog = DomainDialog(self.engine)
             dialog.exec()
+
+    def _clear_custom_questions(self) -> None:
+        while self.custom_form.rowCount():
+            self.custom_form.removeRow(0)
+        self.custom_answers.clear()
+
+    def _sync_custom_questions(self, facts: dict[str, object]) -> None:
+        if self.engine is None:
+            return
+        with Session(self.engine) as db:
+            questions = applicable_questions(db, facts)
+        previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
+        self._clear_custom_questions()
+        for key, question in questions:
+            combo = QComboBox()
+            combo.addItem("Неизвестно", None)
+            combo.addItem("Да", True)
+            combo.addItem("Нет", False)
+            if previous.get(key) is True:
+                combo.setCurrentIndex(1)
+            elif previous.get(key) is False:
+                combo.setCurrentIndex(2)
+            self.custom_answers[key] = combo
+            self.custom_form.addRow(question, combo)
 
     def edit_principles(self) -> None:
         if self.engine is not None:
@@ -155,6 +184,7 @@ class MainWindow(QMainWindow):
         """Очистить только текущую сессию, не изменяя базу знаний."""
         self.input.clear()
         self.output.clear()
+        self._clear_custom_questions()
         for field in self.overrides.values():
             field.clear()
         for widget in self.answers.values():
@@ -176,6 +206,7 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         facts = self._facts_for(session.facts)
+        self._sync_custom_questions(facts)
         if session.constraints and not facts.get("limits"):
             facts["limits"] = "; ".join(item.description for item in session.constraints)
         names = {"domain": "Область", "object": "Объект", "goal": "Цель",
@@ -203,7 +234,9 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         facts = self._facts_for(session.facts)
+        self._sync_custom_questions(facts)
         facts.update({key: widget.currentData() for key, widget in self.answers.items()})
+        facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
         matrix = None
         improving = self.improving.currentData()
         worsening = self.worsening.currentData()
