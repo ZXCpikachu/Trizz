@@ -1,6 +1,8 @@
 """Начальная схема базы знаний; она намеренно не содержит истории задач."""
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
+from typing import Any
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -46,3 +48,25 @@ class MatrixPrinciple(Base):
     __tablename__ = "matrix_principles"
     cell_id: Mapped[int] = mapped_column(ForeignKey("contradiction_matrix.id"), primary_key=True)
     principle_id: Mapped[int] = mapped_column(ForeignKey("triz_principles.id"), primary_key=True)
+
+
+class ProductionRule(Base):
+    __tablename__ = "production_rules"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    conditions: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    conclusion: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class SolutionTemplate(Base):
+    __tablename__ = "solution_templates"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    principle_id: Mapped[int] = mapped_column(ForeignKey("triz_principles.id"), nullable=False)
+    rule_id: Mapped[str] = mapped_column(ForeignKey("production_rules.id"), nullable=False)
+    recommendation: Mapped[str] = mapped_column(Text, nullable=False)
+    risks: Mapped[str] = mapped_column(Text, nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")

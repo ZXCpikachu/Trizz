@@ -72,6 +72,8 @@ def solve(
     weights: dict[str, float] | None = None,
     requirements: tuple[Requirement, ...] = (),
     solution_facts: dict[str, dict[str, Any]] | None = None,
+    rules: tuple[Rule, ...] | None = None,
+    templates: tuple[Template, ...] | None = None,
 ) -> WorkflowResult:
     """Срабатывание правил требует подтверждённых фактов; ограничения неизвестны.
 
@@ -80,8 +82,9 @@ def solve(
     """
     if matrix_principles is not None and any(not 1 <= p <= 40 for p in matrix_principles):
         raise ValueError("Неверный номер приёма в матрице")
-    inferred = infer(list(RULES), facts)
-    matched = [template for template in TEMPLATES if template.rule_id in inferred.fired_rule_ids]
+    inferred = infer(list(RULES if rules is None else rules), facts)
+    available = TEMPLATES if templates is None else templates
+    matched = [template for template in available if template.rule_id in inferred.fired_rule_ids]
     evidence: dict[int, dict[str, float | None]] = {}
     if matrix_principles is not None:
         evidence = {number: {"matrix": float(number in matrix_principles)} for number in range(1, 41)}

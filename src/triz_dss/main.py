@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import solve
+from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.seed import PARAMETERS
 
@@ -58,6 +59,9 @@ class MainWindow(QMainWindow):
         solve_button.clicked.connect(self.run_solutions)
         reset_button = QPushButton("Новая задача")
         reset_button.clicked.connect(self.reset_task)
+        edit_button = QPushButton("Редактировать шаблоны решений")
+        edit_button.setEnabled(self.engine is not None)
+        edit_button.clicked.connect(self.edit_templates)
         layout = QVBoxLayout()
         layout.addWidget(QLabel("Прототип: база знаний и формирование решений ещё не реализованы."))
         layout.addWidget(self.input)
@@ -65,10 +69,18 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
         layout.addWidget(solve_button)
         layout.addWidget(reset_button)
+        layout.addWidget(edit_button)
         layout.addWidget(self.output)
         widget = QWidget()
         widget.setLayout(layout)
         self.setCentralWidget(widget)
+
+    def edit_templates(self) -> None:
+        if self.engine is not None:
+            from triz_dss.template_dialog import TemplateDialog
+
+            dialog = TemplateDialog(self.engine)
+            dialog.exec()
 
     def reset_task(self) -> None:
         """Очистить только текущую сессию, не изменяя базу знаний."""
@@ -108,7 +120,12 @@ class MainWindow(QMainWindow):
         if self.engine is not None and improving is not None and worsening is not None:
             with Session(self.engine) as db:
                 matrix = lookup_matrix(db, improving, worsening)
-        result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints))
+        rules = templates = None
+        if self.engine is not None:
+            with Session(self.engine) as db:
+                rules, templates = load_expert_knowledge(db)
+        result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints),
+                       rules=rules, templates=templates)
         matrix_message = ("Использована выбранная ячейка матрицы." if result.matrix_available
                           else "Ячейка матрицы не выбрана или отсутствует в базе.")
         lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
@@ -132,6 +149,7 @@ def main() -> int:
     from sqlalchemy.orm import Session
 
     from triz_dss.infrastructure.database import create_database_engine, data_directory, migrate
+    from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
     from triz_dss.infrastructure.seed import (
         seed_agreed_matrix_cells,
         seed_parameters,
@@ -147,6 +165,7 @@ def main() -> int:
             seed_parameters(session)
             seed_verified_matrix_cells(session)
             seed_agreed_matrix_cells(session)
+            seed_expert_knowledge(session)
             session.commit()
     except (OSError, SQLAlchemyError, CommandError, ValueError) as exc:
         QMessageBox.critical(None, "Ошибка базы знаний", str(exc))
