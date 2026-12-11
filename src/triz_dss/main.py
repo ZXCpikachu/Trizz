@@ -340,8 +340,14 @@ class MainWindow(QMainWindow):
         result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints or facts.get("limits")),
                        rules=rules, templates=templates, weights=self._weights())
         self.last_result = result
-        self.last_matrix_message = ("Использована выбранная ячейка матрицы." if result.matrix_available
-                                    else "Ячейка матрицы не выбрана или отсутствует в базе.")
+        if improving is None or worsening is None:
+            self.last_matrix_message = "Ячейка матрицы не выбрана."
+        elif matrix is None:
+            self.last_matrix_message = "Для выбранной ячейки матрицы нет подтверждённых данных."
+        elif not matrix:
+            self.last_matrix_message = "Выбранная ячейка матрицы пуста. Приёмы подбираются по другим данным."
+        else:
+            self.last_matrix_message = "Использована выбранная ячейка матрицы."
         self._render_results(result)
 
     def _render_results(self, result: WorkflowResult) -> None:
@@ -371,14 +377,9 @@ def main() -> int:
     from triz_dss.infrastructure.database import create_database_engine, data_directory, migrate
     from triz_dss.infrastructure.domain_repository import seed_domains
     from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
+    from triz_dss.infrastructure.matrix_review import seed_classical_matrix
     from triz_dss.infrastructure.principle_reference import seed_principle_references
-    from triz_dss.infrastructure.seed import (
-        seed_agreed_matrix_cells,
-        seed_corroborated_matrix_cells,
-        seed_parameters,
-        seed_principles,
-        seed_verified_matrix_cells,
-    )
+    from triz_dss.infrastructure.seed import seed_parameters, seed_principles
 
     try:
         engine = create_database_engine(data_directory() / "knowledge.sqlite3")
@@ -388,9 +389,7 @@ def main() -> int:
             seed_principle_references(session)
             seed_parameters(session)
             seed_domains(session)
-            seed_verified_matrix_cells(session)
-            seed_agreed_matrix_cells(session)
-            seed_corroborated_matrix_cells(session)
+            seed_classical_matrix(session)
             seed_expert_knowledge(session)
             session.commit()
     except (OSError, SQLAlchemyError, CommandError, ValueError) as exc:

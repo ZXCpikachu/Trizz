@@ -94,7 +94,7 @@ def solve(
     available = TEMPLATES if templates is None else templates
     matched = [template for template in available if template.rule_id in inferred.fired_rule_ids]
     evidence: dict[int, dict[str, float | None]] = {}
-    if matrix_principles is not None:
+    if matrix_principles:
         evidence = {number: {"matrix": float(number in matrix_principles)} for number in range(1, 41)}
     for template in matched:
         evidence.setdefault(template.principle, {})["rules"] = 1.0

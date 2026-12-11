@@ -35,3 +35,17 @@ def test_server_optimizations_require_matching_goal():
     assert not solve(base).recommendations
     assert not solve({**base, "goal": "снизить стоимость"}).recommendations
     assert solve({**base, "goal": "повысить производительность"}).recommendations
+
+
+def test_confirmed_empty_cell_does_not_change_rule_assessments():
+    facts = {
+        "domain": "информационные технологии", "object": "сервер",
+        "goal": "повысить производительность", "repeated_operations": True,
+    }
+    without_matrix = solve(facts)
+    with_empty = solve(facts, ())
+    assert without_matrix.recommendations
+    assert with_empty.recommendations == without_matrix.recommendations
+    assert with_empty.assessments == without_matrix.assessments
+    assert with_empty.matrix_available
+    assert not without_matrix.matrix_available

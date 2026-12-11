@@ -40,3 +40,6 @@ raise SystemExit(main())
         assert session.scalar(select(func.count()).select_from(ProductionRule)) == 5
         assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 5
         assert lookup_matrix(session, 39, 34) == (1, 10, 25, 32)
+        assert lookup_matrix(session, 4, 16) == (1, 35, 40)
+        assert lookup_matrix(session, 1, 4) == ()
+        assert lookup_matrix(session, 26, 28) is None

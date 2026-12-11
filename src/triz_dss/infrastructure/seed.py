@@ -10,6 +10,8 @@ from triz_dss.infrastructure.models import (
     Principle,
 )
 
+AGREED_MATRIX_SOURCE = "Совпадающие ячейки двух транскрипций классической матрицы"
+
 PRINCIPLES = (
     "Дробление", "Вынесение", "Местное качество", "Асимметрия", "Объединение",
     "Универсальность", "Матрёшка", "Антивес", "Предварительное антидействие",
@@ -103,7 +105,9 @@ def seed_verified_matrix_cells(session: Session) -> None:
     session.flush()
 
 
-def seed_agreed_matrix_cells(session: Session) -> None:
+def seed_agreed_matrix_cells(
+    session: Session, *, skip: frozenset[tuple[int, int]] = frozenset()
+) -> None:
     """Загрузить совпавшие непустые ячейки двух транскрипций без замены данных.
 
     Отсутствие ячейки не означает подтверждённую пустоту. Сверка источников
@@ -111,9 +115,10 @@ def seed_agreed_matrix_cells(session: Session) -> None:
     """
     _seed_matrix_resource(
         session, "matrix_agreed.json", 1185,
-        "Совпадающие ячейки двух транскрипций классической матрицы",
+        AGREED_MATRIX_SOURCE,
         "https://github.com/Antropocosmist/triz-engineering-solver/blob/main/resources/contradiction_matrix.json"
         " ; https://github.com/sorunokoe/TRIZ-Skills/blob/main/matrix.md",
+        skip=skip,
     )
 
 
@@ -131,7 +136,8 @@ def seed_corroborated_matrix_cells(session: Session) -> None:
 
 
 def _seed_matrix_resource(
-    session: Session, filename: str, expected_cells: int, title: str, reference: str
+    session: Session, filename: str, expected_cells: int, title: str, reference: str,
+    *, skip: frozenset[tuple[int, int]] = frozenset(),
 ) -> None:
     import json
     from importlib.resources import files
@@ -166,7 +172,7 @@ def _seed_matrix_resource(
         session.flush()
     existing = set(session.execute(select(MatrixCell.improving_id, MatrixCell.worsening_id)).all())
     for row, col, principles in parsed:
-        if (row, col) not in existing:
+        if (row, col) not in existing and (row, col) not in skip:
             session.add(MatrixCell(improving_id=row, worsening_id=col, source_id=source.id,
                                    principles=[MatrixPrinciple(principle_id=p) for p in principles]))
     session.flush()

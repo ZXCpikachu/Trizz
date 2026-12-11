@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from triz_dss.infrastructure.database import create_database_engine, migrate
+from triz_dss.infrastructure.matrix_review import seed_classical_matrix
 from triz_dss.infrastructure.seed import (
     seed_parameters,
     seed_principles,
@@ -119,3 +120,24 @@ def test_server_optimization_requires_explicit_goal(qtbot):
     window.overrides["goal"].setText("повысить производительность")
     window.run_solutions()
     assert "Кеширование" in window.output.toPlainText()
+
+
+def test_matrix_status_distinguishes_empty_from_unknown(qtbot, tmp_path):
+    engine = create_database_engine(tmp_path / "kb.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_parameters(session)
+        seed_classical_matrix(session)
+        session.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.improving.setCurrentIndex(window.improving.findData(1))
+    window.worsening.setCurrentIndex(window.worsening.findData(4))
+    window.run_solutions()
+    assert "Выбранная ячейка матрицы пуста" in window.output.toPlainText()
+    window.improving.setCurrentIndex(window.improving.findData(26))
+    window.worsening.setCurrentIndex(window.worsening.findData(28))
+    window.run_solutions()
+    assert "нет подтверждённых данных" in window.output.toPlainText()

@@ -1,8 +1,9 @@
-"""Verify the bundled matrix supplement against locally downloaded references."""
+"""Verify the bundled matrix data against locally downloaded references."""
 
 import argparse
 import json
 import re
+from collections import Counter
 from pathlib import Path
 
 import openpyxl
@@ -98,10 +99,44 @@ def read_tpu(path: Path, keys: list[str]) -> dict[str, list[int] | None]:
     return result
 
 
+def verify_review(
+    previous: dict[str, list[int]], sources: tuple[dict[str, list[int] | None], ...]
+) -> None:
+    """Reconstruct the shipped revisions using agreement among at least three publications."""
+    empty = []
+    revisions = {}
+    unresolved = []
+    populated = 0
+    for i in PARAMETERS:
+        for j in PARAMETERS:
+            key = f"{i},{j}"
+            values = [source[key] for source in sources]
+            tallies = Counter(tuple(value) for value in values if value is not None)
+            winner, votes = tallies.most_common(1)[0] if tallies else ((), 0)
+            verified = list(winner) if votes >= 3 else None
+            old = sorted(set(previous[key])) if key in previous else None
+            if verified is None:
+                unresolved.append(key)
+            elif verified:
+                populated += 1
+                if old is None:
+                    raise SystemExit(f"New populated coordinate requires a seed record: {key}")
+            else:
+                empty.append(key)
+            if old is not None and old != verified:
+                revisions[key] = {"previous": old, "verified": verified}
+                print(f"{key}: {old} -> {verified}; Akademie, Kaplan, Foundation, TPU: {values}")
+    expected = json.loads((DATA / "matrix_review.json").read_text(encoding="utf-8"))
+    if expected != {"revisions": revisions, "empty": empty}:
+        raise SystemExit("The bundled review differs from the verified coordinates")
+    print(f"Full grid: {populated} populated, {len(empty)} empty, {len(unresolved)} unresolved")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("academy_xlsx", "kaplan_pdf", "foundation_html", "tpu_pdf"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--full", action="store_true", help="verify all 1,521 coordinates")
     args = parser.parse_args()
     original = json.loads((DATA / "matrix_agreed.json").read_text(encoding="utf-8"))
     supplement = json.loads((DATA / "matrix_corroborated.json").read_text(encoding="utf-8"))
@@ -127,6 +162,9 @@ def main() -> None:
     if verified != supplement:
         raise SystemExit("The bundled supplement differs from the verified entries")
     print(f"Verified the bundled supplement: {len(verified)} of {len(missing)} candidate cells")
+    if args.full:
+        keys = [f"{i},{j}" for i in PARAMETERS for j in PARAMETERS]
+        verify_review(original | supplement, (academy, kaplan, foundation, read_tpu(args.tpu_pdf, keys)))
 
 
 if __name__ == "__main__":
