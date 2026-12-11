@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.database import create_database_engine, migrate
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
-from triz_dss.infrastructure.models import ProductionRule
+from triz_dss.infrastructure.models import ProductionRule, SolutionTemplate
 from triz_dss.infrastructure.seed import seed_principles
 from triz_dss.infrastructure.xlsx_dictionary import apply_dictionary, preview_dictionary
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
@@ -42,8 +42,11 @@ def write_case(path, invalid=False):
           ["R1", "D1", "SCN1", "O1", "G1", 17,
            conditions("scenario_SCN1", "applicable_R1", "resource_R1"),
            json.dumps({"matched_R1": not invalid}), 80, True])
-    table("SolutionTemplates", "rule_id template_id scenario_id principle_id title recommendation risks",
-          ["R1", "TPL1", "SCN1", 17, "Площадь", "Проверить зазоры", "Шум"])
+    table("Resources", "resource_id resource_name", ["RES1", "Радиатор"])
+    table("SolutionTemplates", "rule_id template_id scenario_id principle_id title recommendation "
+          "risks implementation_steps required_resources expected_effect",
+          ["R1", "TPL1", "SCN1", 17, "Площадь", "Проверить зазоры", "Шум",
+           '["Измерить"]', '["RES1"]', "Охлаждение"])
     table("SolutionConstraints", "template_id required_fact verification_question compatibility",
           ["TPL1", "constraint_verified_TPL1_C1", "Q3", "conditional"])
     table("Questions", "question_id scenario_id fact_key question_text answer_type ask_condition_json",
@@ -70,7 +73,15 @@ def test_confirmations_and_reimport(tmp_path):
         assert len(plan.aliases) == len(plan.pairs) == 1
         apply_dictionary(plan, db)
         db.commit()
-        assert not preview_dictionary(path, db).pairs
+        stored = db.get(SolutionTemplate, "XL_TPL1")
+        assert stored.evaluation["details"]["resources"] == "Радиатор"
+        stored.evaluation = None
+        db.commit()
+        update = preview_dictionary(path, db)
+        assert not update.pairs and update.enrich["XL_TPL1"]["steps"] == "1. Измерить"
+        apply_dictionary(update, db)
+        db.commit()
+        assert not preview_dictionary(path, db).enrich
         rules, templates = load_expert_knowledge(db)
         facts = {"object": "процессор"}
 
@@ -81,10 +92,17 @@ def test_confirmations_and_reimport(tmp_path):
             assert scenario_prompts(db, facts)[-1][0] == key
             assert not results()
             facts[key] = True
-        assert results()[0].conditional
+        item = results()[0]
+        assert item.conditional
+        assert item.rating.completeness == 3 / 8
+        assert item.rating.normalized["constraints"] is None
+        assert item.rating.normalized["feasibility"] == 1
+        assert item.rating.normalized["resources"] is None
         facts["xlsx_constraint_verified_TPL1_C1"] = False
         assert not results()
         facts["xlsx_constraint_verified_TPL1_C1"] = True
+        assert results()[0].rating.completeness == 4 / 8
+        assert results()[0].rating.normalized["constraints"] == 1
         assert results()[0].template.id == "XL_TPL1"
         facts["xlsx_scenario_SCN1"] = False
         assert not results()

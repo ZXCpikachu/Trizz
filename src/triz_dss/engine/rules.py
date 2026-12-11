@@ -1,9 +1,20 @@
 """Безопасное вычисление условий и прямой логический вывод."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
 from triz_dss.domain.models import Rule, Truth
+
+
+def leaves(condition: dict[str, Any]) -> Iterator[dict[str, Any]]:
+    if "fact" in condition:
+        yield condition
+    elif "not" in condition:
+        yield from leaves(condition["not"])
+    else:
+        for child in condition.get("all", condition.get("any", [])):
+            yield from leaves(child)
 
 
 def invert(value: Truth) -> Truth:
@@ -61,10 +72,15 @@ class InferenceResult:
     facts: dict[str, Any]
     fired_rule_ids: tuple[str, ...]
     conflicts: tuple[str, ...]
+    inputs: dict[str, dict[str, Any]]
+    dependencies: dict[str, set[str]]
 
 
 def infer(rules: list[Rule], initial_facts: dict[str, Any]) -> InferenceResult:
     """Каждое правило срабатывает не более раза, исходные факты не перезаписываются."""
+    inputs: dict[str, dict[str, Any]] = {}
+    dependencies: dict[str, set[str]] = {}
+    producers: dict[str, str] = {}
     ids = [rule.id for rule in rules]
     if len(ids) != len(set(ids)):
         raise ValueError("Rule IDs must be unique")
@@ -78,12 +94,17 @@ def infer(rules: list[Rule], initial_facts: dict[str, Any]) -> InferenceResult:
             if rule.id in fired or evaluate(rule.conditions, facts) is not Truth.TRUE:
                 continue
             fired.append(rule.id)
+            keys = dict.fromkeys(c["fact"] for c in leaves(rule.conditions))
+            inputs[rule.id] = {k: facts[k] for k in keys if facts.get(k) is not None}
+            deps = {producers[k] for k in keys if k in producers}
+            dependencies[rule.id] = deps.union(*(dependencies[d] for d in deps))
             for name, value in rule.conclusion.items():
                 if name in facts and facts[name] is not None and facts[name] != value:
                     conflicts.append(f"{rule.id}:{name}")
                 elif name not in facts or facts[name] is None:
                     facts[name] = value
+                    producers[name] = rule.id
                     changed = True
         if not changed:
             break
-    return InferenceResult(facts, tuple(fired), tuple(conflicts))
+    return InferenceResult(facts, tuple(fired), tuple(conflicts), inputs, dependencies)

@@ -192,7 +192,11 @@ def load_expert_knowledge(session: Session) -> tuple[tuple[Rule, ...], tuple[Tem
         SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True)).order_by(SolutionTemplate.id)).all()
     rules = tuple(Rule(id=item.id, conditions=item.conditions, conclusion=item.conclusion,
                        priority=item.priority, enabled=item.enabled) for item in stored_rules)
+    flows = {rule.id: rule.flow or {} for rule in stored_rules}
     templates = tuple(Template(id=item.id, title=item.title, principle=item.principle_id,
                                rule_id=item.rule_id, recommendation=item.recommendation,
-                               risks=item.risks) for item in stored_templates)
+                               risks=item.risks, flow=flows.get(item.rule_id, {}),
+                               expert=(item.evaluation or {}).get("scores", {}),
+                               details=(item.evaluation or {}).get("details", {}))
+                      for item in stored_templates)
     return rules, templates

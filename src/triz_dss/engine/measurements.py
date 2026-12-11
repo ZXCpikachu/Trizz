@@ -1,12 +1,13 @@
 """Явные числовые ограничения и измерения конкретного варианта."""
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal
 from typing import Final
 
-from triz_dss.engine.constraints import Requirement
-from triz_dss.engine.quantities import Bound, Quantity
+from triz_dss.domain.models import AnalysisSession
+from triz_dss.engine.constraints import Requirement, textual_requirements
+from triz_dss.engine.quantities import Bound, Quantity, extract_quantities
 
 
 @dataclass(frozen=True)
@@ -16,6 +17,8 @@ class Measure:
     unit: str
 
 MEASURES: Final = {
+    "noise_db": Measure("noise_db", "Уровень шума", "дБ"),
+    "temperature_c": Measure("temperature_c", "Температура", "°C"),
     "power_w": Measure("power_w", "Мощность", "Вт"),
     "cost_rub": Measure("cost_rub", "Стоимость", "руб."),
     "duration_s": Measure("duration_s", "Время", "с"),
@@ -25,6 +28,8 @@ MEASURES: Final = {
 }
 
 _NAMES = {
+    "noise_db": re.compile(r"\b(?:уровень шума|шум)\s+(?:должен быть\s+)?$", re.IGNORECASE),
+    "temperature_c": re.compile(r"\bтемпература(?: процессора)?\s+(?:должна быть\s+)?$", re.IGNORECASE),
     "power_w": re.compile(r"\b(?:мощность|мощности)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
     "cost_rub": re.compile(r"\b(?:стоимость|стоимости|затраты|затрат)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
     "duration_s": re.compile(r"\b(?:время|времени|длительность|длительности)\s+(?:должно\s+быть\s+)?$", re.IGNORECASE),
@@ -33,6 +38,7 @@ _NAMES = {
     "mass_kg": re.compile(r"\b(?:масса|массы|вес|веса)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
 }
 _UNITS = {
+    "noise_db": {"дБ": Decimal(1)}, "temperature_c": {"°C": Decimal(1)},
     "power_w": {"Вт": Decimal(1), "кВт": Decimal(1000)},
     "cost_rub": {"руб.": Decimal(1)},
     "duration_s": {"мс": Decimal("0.001"), "с": Decimal(1), "мин": Decimal(60), "ч": Decimal(3600)},
@@ -79,3 +85,33 @@ def quantitative_requirements(text: str, quantities: list[Quantity]) -> tuple[Re
             ))
             break
     return tuple(result)
+
+
+def task_requirements(session: AnalysisSession, manual: str = "") -> tuple[Requirement, ...]:
+    """Одна проверка на каждое распознанное условие, включая ручные ограничения."""
+    quantities = session.facts["quantities"]
+    numeric = list(quantitative_requirements(session.text, quantities))
+    represented = {
+        f"{quantities[int(item.id.split('_')[1]) - 1].bound.value} "
+        f"{quantities[int(item.id.split('_')[1]) - 1].original}" for item in numeric
+    }
+    descriptions = []
+    normalized = session.text.casefold().replace("ё", "е")
+    for item in session.constraints:
+        if item.description in represented:
+            continue
+        description = item.description
+        if "без " + description in normalized:
+            description = "без " + description
+        descriptions.append(("" if item.mandatory else "Желательно ") + description)
+    for index, clause in enumerate(manual.split(";")):
+        clause = clause.strip()
+        if not clause:
+            continue
+        parsed = quantitative_requirements(clause, extract_quantities(clause))
+        if not parsed:
+            descriptions.append(clause)
+        else:
+            for req in parsed:
+                numeric.append(replace(req, id=f"numeric_manual_{index}_{req.id}"))
+    return textual_requirements(tuple(dict.fromkeys(descriptions))) + tuple(numeric)

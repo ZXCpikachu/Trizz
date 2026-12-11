@@ -25,7 +25,7 @@ def _verify(raw: str, expected: object, key: str) -> None:
 
 
 def parse_scenarios(sheets: dict[str, Any], domains: dict[str, str | None],
-                    db: Session) -> list[Pair]:
+                    db: Session, enrich: dict[str, dict[str, str]]) -> list[Pair]:
     from triz_dss.infrastructure.xlsx_dictionary import _rows
 
     def indexed(name: str, fields: str) -> dict[str, dict[str, str]]:
@@ -37,6 +37,7 @@ def parse_scenarios(sheets: dict[str, Any], domains: dict[str, str | None],
             result[key] = row
         return result
 
+    resources = indexed("resources", "resource_id resource_name") if "resources" in sheets else {}
     scenes = indexed("scenarios", "scenario_id domain_id object_id goal_id scenario_fact scenario_name")
     objects = indexed("objects", "object_id object_name domain_id")
     goals = indexed("goals", "goal_id goal_name domain_id")
@@ -110,6 +111,20 @@ def parse_scenarios(sheets: dict[str, Any], domains: dict[str, str | None],
                                     recommendation=template["recommendation"] + " "
                                     + template.get("verification_method", ""),
                                     enabled=True, provenance=source)
+        details = {key: template[column] for key, column in (
+            ("benefit", "expected_effect"), ("limitations", "limitations"),
+            ("rationale", "rationale"), ("success", "success_criterion")) if template.get(column)}
+        for column, key in (("implementation_steps", "steps"), ("required_resources", "resources")):
+            if not template.get(column):
+                continue
+            values = json.loads(template[column])
+            if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
+                raise ValueError(f"{tid}: требуется список строк в {column}")
+            if key == "steps":
+                details[key] = " ".join(f"{i}. {v}" for i, v in enumerate(values, 1))
+            elif resources:
+                details[key] = ", ".join(resources[v]["resource_name"] for v in values)
+        solution.evaluation = {"details": details}
         if stored_id in known or template_id in saved:
             if (stored_id not in known or template_id not in saved or known[stored_id].flow != flow
                     or known[stored_id].conditions != new.conditions
@@ -117,6 +132,8 @@ def parse_scenarios(sheets: dict[str, Any], domains: dict[str, str | None],
                     or any(getattr(solution, k) != getattr(saved[template_id], k) for k in
                            ("title", "principle_id", "rule_id", "recommendation", "risks"))):
                 raise ValueError(f"{rid}: конфликт с локальными данными")
+            if details and not saved[template_id].evaluation:
+                enrich[template_id] = details
             continue
         pending.append((new, solution))
     return pending

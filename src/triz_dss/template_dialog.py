@@ -17,6 +17,8 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from triz_dss.evaluation_dialog import EvaluationDialog
+from triz_dss.infrastructure.models import SolutionTemplate
 from triz_dss.infrastructure.template_editor import (
     create_template,
     delete_template,
@@ -53,6 +55,9 @@ class TemplateDialog(QDialog):
         save.clicked.connect(self.save)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
+        expert = QPushButton("Экспертные оценки и обоснование выбранного шаблона")
+        expert.clicked.connect(self.edit_evaluation)
+        layout.addWidget(expert)
         layout.addWidget(save)
         add = QPushButton("Создать по введённым данным")
         add.clicked.connect(self.create_template)
@@ -74,11 +79,29 @@ class TemplateDialog(QDialog):
         self.selector.currentIndexChanged.connect(self.load_selected)
         self.load_selected()
 
+    def edit_evaluation(self) -> None:
+        key = self.selector.currentData()
+        if key is None:
+            return
+        try:
+            with Session(self.engine) as db:
+                item = db.get(SolutionTemplate, key)
+                if item is None:
+                    return
+                values = item.evaluation or {}
+                dialog = EvaluationDialog(self, item.title, values.get("scores", {}),
+                                          details=values.get("details", {}))
+                if dialog.exec():
+                    details = {k: v.text().strip() for k, v in dialog.texts.items() if v.text().strip()}
+                    item.evaluation = {"scores": dialog.scores(), "details": details}
+                    db.commit()
+        except SQLAlchemyError as exc:
+            QMessageBox.warning(self, "Ошибка сохранения", str(exc))
+
     def load_selected(self) -> None:
         template_id = self.selector.currentData()
         if template_id is None:
             return
-        from triz_dss.infrastructure.models import SolutionTemplate
 
         with Session(self.engine) as session:
             item = session.get(SolutionTemplate, template_id)

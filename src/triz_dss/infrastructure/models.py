@@ -69,6 +69,7 @@ class SolutionTemplate(Base):
     principle_id: Mapped[int] = mapped_column(ForeignKey("triz_principles.id"), nullable=False)
     rule_id: Mapped[str] = mapped_column(ForeignKey("production_rules.id"), nullable=False)
     recommendation: Mapped[str] = mapped_column(Text, nullable=False)
+    evaluation: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     risks: Mapped[str] = mapped_column(Text, nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")

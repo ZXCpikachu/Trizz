@@ -25,6 +25,7 @@ class DictionaryPlan:
     aliases: dict[AliasKey, str]
     skipped: int
     other_sheets: list[str]
+    enrich: dict[str, dict[str, str]] = field(default_factory=dict)
     pairs: list[Pair] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -37,7 +38,7 @@ class DictionaryPlan:
             f"Пропущено строк словаря: {self.skipped} "
             "(дубли, отключённые области, контекстные и неподдерживаемые термины).\n"
             "Веса не применяются.\n"
-            f"Новых правил с шаблонами: {len(self.pairs)}. Гипотезы требуют проверки.\n"
+            f"Дополнений описаний: {len(self.enrich)}. Новых правил с шаблонами: {len(self.pairs)}. Гипотезы требуют проверки.\n"
             "Необработанные листы: " + (", ".join(self.other_sheets) or "нет")
             + ("\n\nПримеры добавлений:\n" + "\n".join(examples[:4]) if examples else "")
         )
@@ -149,7 +150,7 @@ def preview_dictionary(path: Path, db: Session) -> DictionaryPlan:
                 plan.domains.add(domain)
         if PROFILE <= sheets.keys():
             try:
-                plan.pairs = parse_scenarios(sheets, domains, db)
+                plan.pairs = parse_scenarios(sheets, domains, db, plan.enrich)
             except KeyError as exc:
                 raise ValueError(f"Отсутствует связанная запись {exc}") from exc
             plan.other_sheets = [s for s in plan.other_sheets if s.strip().casefold() not in PROFILE]
@@ -161,6 +162,12 @@ def preview_dictionary(path: Path, db: Session) -> DictionaryPlan:
 
 
 def apply_dictionary(plan: DictionaryPlan, db: Session) -> None:
+    from triz_dss.infrastructure.models import SolutionTemplate
+
+    for key, details in plan.enrich.items():
+        template = db.get(SolutionTemplate, key)
+        if template is not None and not template.evaluation:
+            template.evaluation = {"details": details}
     db.add_all([rule for rule, _ in plan.pairs])
     db.flush()
     db.add_all([template for _, template in plan.pairs])

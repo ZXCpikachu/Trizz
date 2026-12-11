@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QLayout,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -34,17 +35,19 @@ from sqlalchemy.orm import Session
 
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
-from triz_dss.engine.constraints import Requirement, check_constraints, textual_requirements
+from triz_dss.engine.constraints import Requirement
 from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.facts import apply_overrides
-from triz_dss.engine.measurements import MEASURES, quantitative_requirements
+from triz_dss.engine.measurements import MEASURES, task_requirements
 from triz_dss.engine.questions import missing_questions
-from triz_dss.engine.ranking import DEFAULT_WEIGHTS
+from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
 from triz_dss.engine.text import analyze
-from triz_dss.engine.workflow import WorkflowResult, reweight, solve
+from triz_dss.engine.workflow import TEMPLATES, WorkflowResult, reweight, solve
+from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
+from triz_dss.infrastructure.models import Principle
 from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
 from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import load_weights, save_weights
@@ -59,6 +62,12 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.engine = engine
         self.last_result: WorkflowResult | None = None
+        self.scores: dict[str, dict[str, float]] = {}
+        self.effects: dict[str, tuple[float, float, float]] = {}
+        self.confirmations: dict[str, dict[str, bool]] = {}
+        self.requirements: tuple[Requirement, ...] = ()
+        self.conflicts = ""
+        self.principle_names = dict(enumerate(PRINCIPLES, 1))
         self.last_matrix_message = ""
         self.solution_measurements: dict[str, dict[str, Decimal]] = {}
         self.solution_choices: dict[str, str] = {}
@@ -88,6 +97,9 @@ class MainWindow(QMainWindow):
             if key == "domain":
                 self.domain_choice = QComboBox()
                 self.domain_choice.setEditable(True)
+                self.domain_choice.setSizeAdjustPolicy(
+                    QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+                )
                 self.domain_choice.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
                 self.domain_choice.setLineEdit(field)
                 completer = QCompleter(self.domain_choice.model(), self.domain_choice)
@@ -125,6 +137,10 @@ class MainWindow(QMainWindow):
                 settings_notice = "Загружены локальные настройки весов"
             except (ValueError, TypeError, SQLAlchemyError):
                 settings_notice = "Не удалось загрузить веса; используются стандартные"
+        self.mode = QComboBox()
+        self.mode.addItems(["Автоматический · стандартные веса", "Пользовательский"])
+        self.mode.setCurrentIndex(int(initial_weights != DEFAULT_WEIGHTS))
+        settings_form.addRow("Режим оценки", self.mode)
         self.weight_fields: dict[str, QDoubleSpinBox] = {}
         self.weight_names = {"goal": "Соответствие цели", "constraints": "Ограничения",
                              "principle": "Применимость приёма", "feasibility": "Реализуемость",
@@ -137,6 +153,8 @@ class MainWindow(QMainWindow):
             weight_field.setValue(initial_weights[key])
             self.weight_fields[key] = weight_field
             settings_form.addRow(f"Вес: {label}", weight_field)
+        self.custom_weights = dict(initial_weights)
+        self.mode.activated.connect(self._select_mode)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
         save_weights_button = QPushButton("Сохранить веса")
@@ -184,6 +202,7 @@ class MainWindow(QMainWindow):
         questions_layout.addWidget(hint)
         for rows in (self.server_form, self.custom_form):
             rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        self.custom_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         questions_layout.addLayout(form)
         questions_layout.addLayout(self.server_form)
         questions_layout.addLayout(self.custom_form)
@@ -216,6 +235,7 @@ class MainWindow(QMainWindow):
         body.addLayout(left, 9)
         task_page = QWidget()
         stack = QVBoxLayout(task_page)
+        stack.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(12)
         stack.addWidget(task_group)
@@ -242,16 +262,24 @@ class MainWindow(QMainWindow):
         )
         self.output.document().setDocumentMargin(12)
         results_layout.addWidget(self.output)
-        results_layout.addWidget(measurement_button)
-        self.table = QTableWidget(0, 7)
+        rating_actions = QHBoxLayout()
+        self.evaluate_button = QPushButton("Оценить решение")
+        self.evaluate_button.setEnabled(False)
+        self.evaluate_button.clicked.connect(self.evaluate_solution)
+        measurement_button.setText("Внести измерение")
+        rating_actions.addWidget(self.evaluate_button)
+        rating_actions.addWidget(measurement_button)
+        results_layout.addLayout(rating_actions)
+        self.table = QTableWidget(0, 8)
         self.table.setHorizontalHeaderLabels(
-            ["Приём", "Оценка", "Отбор", "Матрица", "Правила", "Область", "Факты"]
+            ["Приём", "Оценка", "Отбор", "Матрица", "Правила", "Область", "Факты", "Основание отбора"]
         )
         self.table.verticalHeader().hide()
         self.table.setAlternatingRowColors(True)
         self.table.setShowGrid(False)
+        self.table.cellDoubleClicked.connect(self.show_reason)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setToolTip("Прочерк означает отсутствие данных для оценки.")
+        self.table.setToolTip("Прочерк означает отсутствие данных. Двойной щелчок открывает причины отбора.")
 
         settings_page = QWidget()
         settings_layout = QVBoxLayout(settings_page)
@@ -294,13 +322,23 @@ class MainWindow(QMainWindow):
         for key in ("domain", "object"):
             self.overrides[key].textChanged.connect(self._hide_server_questions)
         for answer_field in (*self.answers.values(), self.improving, self.worsening):
-            answer_field.currentIndexChanged.connect(self._invalidate_results)
+            answer_field.currentIndexChanged.connect(self._invalidate_display)
+        self.overrides["limits"].setToolTip(
+            "Разделяйте условия точкой с запятой. Для пожелания начните с «Желательно»."
+        )
 
     def _invalidate_results(self) -> None:
+        self.scores.clear()
+        self.effects.clear()
+        self.confirmations.clear()
+        self.solution_measurements.clear()
+        self._invalidate_display()
+
+    def _invalidate_display(self) -> None:
         self.table.setRowCount(0)
         self.tabs.setTabEnabled(1, False)
         self.notice.setText("Запустите анализ или сформируйте решения.")
-        self.solution_measurements.clear()
+        self.evaluate_button.setEnabled(False)
         self.solution_choices.clear()
         self.numeric_requirements = ()
         self.excluded_solution_messages.clear()
@@ -311,12 +349,24 @@ class MainWindow(QMainWindow):
     def _weights(self) -> dict[str, float]:
         return {key: field.value() for key, field in self.weight_fields.items()}
 
+    def _select_mode(self, index: int) -> None:
+        if index == 0:
+            self.reset_weights()
+        else:
+            for key, field in self.weight_fields.items():
+                with QSignalBlocker(field):
+                    field.setValue(self.custom_weights[key])
+            self._weights_changed()
+            self.mode.setCurrentIndex(1)
+            self.weights_status.setText("Укажите собственные веса критериев.")
+
     def reset_weights(self) -> None:
         for key, field in self.weight_fields.items():
             previous = field.blockSignals(True)
             field.setValue(DEFAULT_WEIGHTS[key])
             field.blockSignals(previous)
         self._weights_changed()
+        self.mode.setCurrentIndex(0)
 
     def save_weights(self) -> None:
         if self.engine is None:
@@ -331,7 +381,11 @@ class MainWindow(QMainWindow):
         self.weights_status.setText("Веса сохранены")
 
     def _weights_changed(self) -> None:
-        self.weights_status.setText("Веса изменены; для сохранения нажмите «Сохранить веса»")
+        if self._weights() != DEFAULT_WEIGHTS and any(self._weights().values()):
+            self.custom_weights = self._weights()
+        self.mode.setCurrentIndex(int(self._weights() != DEFAULT_WEIGHTS))
+        self.weights_status.setText("Веса изменены. Для сохранения нажмите «Сохранить веса»."
+                                    if any(self._weights().values()) else "Все веса равны нулю.")
         if self.last_result is None:
             return
         try:
@@ -437,11 +491,13 @@ class MainWindow(QMainWindow):
             elif previous.get(key) is False:
                 combo.setCurrentIndex(2)
             self.custom_answers[key] = combo
-            combo.currentIndexChanged.connect(self._invalidate_results)
+            combo.currentIndexChanged.connect(self._invalidate_display)
             prompt = QLabel()
             prompt.setTextFormat(Qt.TextFormat.PlainText)
             prompt.setText(question)
             prompt.setWordWrap(True)
+            prompt.setFixedWidth(238)
+            prompt.setMinimumHeight(prompt.heightForWidth(238))
             self.custom_form.addRow(prompt, combo)
 
     def edit_principles(self) -> None:
@@ -491,7 +547,7 @@ class MainWindow(QMainWindow):
         return analyze(self.input.toPlainText(), terms, [*load_workbook_lexicon(), *aliases])
 
     def run_analysis(self) -> None:
-        self._invalidate_results()
+        self._invalidate_display()
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
@@ -545,6 +601,34 @@ class MainWindow(QMainWindow):
             self.notice.setText("Проверьте характеристики и ответьте на вопросы слева.")
         self.output.setPlainText("\n".join(lines))
 
+    def evaluate_solution(self) -> None:
+        if not self.solution_choices:
+            return
+        labels = [f"{k} — {v}" for k, v in self.solution_choices.items()]
+        selected, ok = QInputDialog.getItem(self, "Оценка", "Выберите вариант", labels, 0, False)
+        if not ok:
+            return
+        key = list(self.solution_choices)[labels.index(selected)]
+        requirements = self.requirements
+        if self.last_result:
+            for item in self.last_result.recommendations:
+                if item.template.id == key:
+                    requirements = tuple(c.requirement for c in item.constraint_checks)
+                    break
+        dialog = EvaluationDialog(self, self.solution_choices[key], self.scores.get(key, {}),
+                                  requirements=requirements, confirmations=self.confirmations.get(key),
+                                  effect=self.effects.get(key))
+        if not dialog.exec():
+            return
+        self.scores[key] = dialog.scores()
+        self.confirmations[key] = {k: box.currentData() for k, box in dialog.checks.items()
+                                   if box.currentData() is not None}
+        if dialog.effect is None:
+            self.effects.pop(key, None)
+        else:
+            self.effects[key] = dialog.effect
+        self.run_solutions()
+
     def enter_solution_measurement(self) -> None:
         """Пользователь указывает измерение именно для выбранного варианта."""
         if not self.solution_choices or not self.numeric_requirements:
@@ -578,10 +662,10 @@ class MainWindow(QMainWindow):
         else:
             try:
                 value = Decimal(raw.strip().replace(",", "."))
-                if not value.is_finite() or value < 0:
+                if not value.is_finite() or (value < 0 and key not in ('temperature_c', 'noise_db')):
                     raise ValueError
             except (InvalidOperation, ValueError):
-                QMessageBox.warning(self, "Ошибка", "Укажите конечное неотрицательное число.")
+                QMessageBox.warning(self, "Ошибка", "Укажите допустимое конечное значение показателя.")
                 return
             self.solution_measurements.setdefault(template_id, {})[key] = value
         self.run_solutions()
@@ -608,33 +692,41 @@ class MainWindow(QMainWindow):
         if self.engine is not None:
             with Session(self.engine) as db:
                 rules, templates = load_expert_knowledge(db)
+                self.principle_names.update({p.id: p.name for p in db.query(Principle)})
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
-        descriptions = [item.description for item in session.constraints]
-        manual_limits = facts.get("limits")
-        if isinstance(manual_limits, str) and manual_limits.strip():
-            descriptions.append(manual_limits.strip())
-        numeric = quantitative_requirements(session.text, session.facts["quantities"])
-        represented = {f"{session.facts['quantities'][int(item.id.split('_')[1]) - 1].bound.value} "
-                       f"{session.facts['quantities'][int(item.id.split('_')[1]) - 1].original}"
-                       for item in numeric}
-        descriptions = [description for description in descriptions if description not in represented]
-        requirements = textual_requirements(tuple(dict.fromkeys(descriptions))) + numeric
-        result = solve(facts, matrix, mandatory_constraints_present=False,
-                       requirements=requirements, solution_facts=self.solution_measurements,
-                       rules=rules, templates=templates, weights=self._weights())
+        requirements = task_requirements(session, self.overrides["limits"].text())
+        numeric = tuple(req for req in requirements if req.id.startswith("numeric_"))
+        self.requirements = requirements
+        self.conflicts = " · ".join(f"{c.kind}: {c.improving or '?'} / {c.worsening or '?'}"
+                                    for c in session.contradictions)
+        labels = {"domain": "Область", "object": "Объект", "goal": "Цель"}
+        for form, boxes in ((self.server_form, self.answers), (self.custom_form, self.custom_answers)):
+            for key, box in boxes.items():
+                prompt = form.labelForField(box)
+                if isinstance(prompt, QLabel):
+                    labels[key] = prompt.text()
+        local = {key: {**self.confirmations.get(key, {}), **self.solution_measurements.get(key, {})}
+                 for key in self.confirmations.keys() | self.solution_measurements.keys()}
+        try:
+            result = solve(facts, matrix, mandatory_constraints_present=False,
+                           requirements=requirements, solution_facts=local,
+                           rules=rules, templates=templates, weights=self._weights(),
+                           answers=self.scores, effects=self.effects, fact_labels=labels)
+        except (ValueError, TypeError) as exc:
+            self.output.setPlainText(f"Ошибка расчёта: {exc}")
+            return
         self.numeric_requirements = numeric
-        self.excluded_solution_messages = []
-        for template_id, measurements in self.solution_measurements.items():
-            for check in check_constraints(numeric, measurements):
-                if check.requirement.mandatory and check.status is ConstraintStatus.VIOLATED:
-                    title = self.solution_choices.get(template_id, template_id)
-                    self.excluded_solution_messages.append(
-                        f"Исключено: {title} — ограничение «{check.requirement.description}» "
-                        "нарушено по указанному вами значению."
-                    )
-        self.solution_choices.update({item.template.id: item.template.title for item in result.recommendations})
+        titles = {t.id: t.title for t in (TEMPLATES if templates is None else templates)}
+        self.excluded_solution_messages = [
+            f"Исключено: {titles[key]} — {reason}" for key, reason in result.exclusions.items()
+        ]
+        self.solution_choices = {item.template.id: item.template.title for item in result.recommendations}
+        for key in result.exclusions:
+            if key in self.solution_measurements or key in self.confirmations:
+                self.solution_choices[key] = titles[key]
+        self.evaluate_button.setEnabled(bool(self.solution_choices))
         self.last_result = result
         if improving is None or worsening is None:
             self.last_matrix_message = "Ячейка матрицы не выбрана."
@@ -644,11 +736,24 @@ class MainWindow(QMainWindow):
             self.last_matrix_message = "Выбранная ячейка матрицы пуста. Приёмы подбираются по другим данным."
         else:
             self.last_matrix_message = "Использована выбранная ячейка матрицы."
+        if matrix:
+            self.last_matrix_message += " " + ", ".join(f"№ {i} {self.principle_names[i]}" for i in matrix)
         self._render_results(result)
+
+    def show_reason(self, row: int, column: int) -> None:
+        cell = self.table.item(row, column)
+        if cell:
+            dialog = QMessageBox(self)
+            dialog.setWindowTitle(self.principle_names[row + 1])
+            dialog.setTextFormat(Qt.TextFormat.PlainText)
+            dialog.setText("Причины отбора. Разверните подробности для просмотра правил.")
+            dialog.setDetailedText(cell.toolTip())
+            dialog.setInformativeText(cell.toolTip().splitlines()[0])
+            dialog.exec()
 
     def _render_results(self, result: WorkflowResult) -> None:
         self.notice.setText(
-            f"Условных решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
+            f"Решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
         )
         self.table.setRowCount(len(result.assessments))
         for row, item_score in enumerate(result.assessments):
@@ -659,9 +764,21 @@ class MainWindow(QMainWindow):
                       for key in ("matrix", "rules", "domain", "facts"))]
             scores = ["—" if value is None else f"{value:.1%}" for value in values]
             number = item_score.number
-            cells = [f"{number}. {PRINCIPLES[number - 1]}", scores[0], decision, *scores[1:]]
+            reasons = result.rejected.get(number, [])
+            if any(r.template.principle == number for r in result.recommendations):
+                reason = "Есть решение по сработавшему правилу"
+            elif reasons:
+                reason = "Нет подходящих вариантов"
+            else:
+                reason = "Нет активного шаблона"
+            cells = [f"{number}. {self.principle_names[number]}", scores[0], decision, *scores[1:], reason]
+            reason = f"{decision}. {reason}. Порог применимости: 50%."
+            if item_score.score is None:
+                reason += " Ни матрица, ни сработавшие правила не дали оценки."
             for column, cell_text in enumerate(cells):
-                self.table.setItem(row, column, QTableWidgetItem(cell_text))
+                cell = QTableWidgetItem(cell_text)
+                cell.setToolTip(reason + "\n" + "\n".join(reasons))
+                self.table.setItem(row, column, cell)
         self.table.resizeColumnsToContents()
         self.tabs.setTabEnabled(1, True)
         lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
@@ -679,24 +796,72 @@ class MainWindow(QMainWindow):
                              if isinstance(prompt, QLabel))
         for item in result.recommendations:
             score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
+            known = sum(v is not None for v in item.rating.normalized.values())
+            status_text = "условно применимо" if item.conditional else "применимо"
+            number = item.template.principle
             parts.extend([
-                f'<h3 style="color:#00796e">{escape(item.template.title)} — условно применимо</h3>',
-                f"<b>Рейтинг: {score}</b>; полнота оценки: {item.rating.completeness:.0%}",
-                f"<p>{escape(item.template.recommendation)}</p>",
+                f'<h3 style="color:#00796e">{escape(item.template.title)} — {status_text}</h3>',
+                (f"<b>Рейтинг: {score}</b> · полнота оценки: {item.rating.completeness:.1%} "
+                f"({known} из 8) · охват весов: {item.rating.coverage:.1%}"),
+                f"<p><b>№ {number} · {escape(self.principle_names[number])}</b></p>",
+                f"<p>{escape(item.template.recommendation).replace(chr(10), '<br>')}</p>",
                 f"<p><b>Риски:</b> {escape(item.template.risks)}</p>",
-                f'<p style="color:#465f77">{escape(item.explanation)}</p>',
             ])
-            details: list[str] = []
+            details = dict(item.template.details)
+            if item.template.flow and not details.get("resources"):
+                prompt = item.template.flow["prompts"][item.template.flow["resource"]]
+                details["resources"] = prompt.partition(":")[2].strip().rstrip("?")
+            if not details.get("steps"):
+                details["steps"] = ("1. Зафиксировать исходные показатели и ограничения. "
+                                    f"2. На пробном варианте проверить предложение «{item.template.title}». "
+                                    "3. Сравнить показатели и проверить ограничения при тех же условиях.")
+            for key, title in DETAIL_FIELDS.items():
+                detail = details.get(key)
+                if detail or key not in ("rationale", "success"):
+                    parts.append(f"<p><b>{title}:</b> {escape(detail or 'нет данных')}</p>")
+            parts.append(f"<p><b>Противоречия:</b> {escape(self.conflicts or 'не выявлены')}</p>")
+            parts.append(f'<p style="color:#465f77">{escape(item.explanation)}</p>')
+            if item.conditional:
+                assessment = result.assessments[number - 1]
+                absent = [title for key, title in (("domain", "оценка области"), ("facts", "оценка фактов"),
+                          ("matrix", "данные матрицы"), ("rules", "оценка правил"))
+                          if key in assessment.missing]
+                if absent:
+                    parts.append("<p>В расчёте применимости отсутствуют: " + ", ".join(absent) + ".</p>")
+                parts.append("<p><b>Допущение:</b> вариант требует проверки. "
+                             "Неизвестные данные не подтверждают соблюдение ограничений.</p>")
+            if item.constraint_checks:
+                parts.append("<h4>Проверка ограничений</h4>")
             for check in item.constraint_checks:
+                req = check.requirement
                 status = {"unknown": "не проверено", "satisfied": "соблюдено",
                           "violated": "нарушено"}[check.status.value]
-                if check.requirement.id.startswith("numeric_") and check.status is not ConstraintStatus.UNKNOWN:
-                    status += " по введённому значению"
-                details.append(f"  Ограничение «{check.requirement.description}»: {status}")
+                if req.id.startswith("numeric_") and check.status is not ConstraintStatus.UNKNOWN:
+                    key = req.condition["fact"]
+                    measured = self.solution_measurements[item.template.id][key]
+                    status += f" по введённому значению {measured} {MEASURES[key].unit}"
+                level = "Обязательно" if req.mandatory else "Желательно"
+                parts.append(f"{level} · {escape(req.description)} — <b>{status}</b><br>")
+            weights = self._weights()
+            denominator = sum(weights[k] for k, v in item.rating.normalized.items() if v is not None)
+            parts.append("<h4>Расчёт рейтинга</h4>"
+                         "<table width='100%' cellpadding='4'><tr bgcolor='#e4eef6'>"
+                         "<th>Критерий</th><th>Вес</th><th>Оценка</th><th>Баллы</th></tr>")
             for key, value in item.rating.normalized.items():
                 label = "нет данных" if value is None else f"{value:.2f}"
-                details.append(f"  {self.weight_names.get(key, key)}: {label}")
-            parts.append("<br>".join(escape(line) for line in details))
+                points = "—" if value is None or not denominator else f"{100*weights[key]*value/denominator:.2f}"
+                source = item.sources.get(key, "")
+                if value is not None and key in MINIMIZED:
+                    source += f" · 1 − {1-value:.2f}"
+                parts.append(f"<tr><td>{self.weight_names[key]}<br><small>{escape(source)}</small></td>"
+                             f"<td>{weights[key]:g}</td><td>{label}</td><td>{points}</td></tr>")
+            parts.append("</table>")
+            missing = [self.weight_names[k] for k, v in item.rating.normalized.items() if v is None]
+            if missing:
+                parts.append("<p>Не хватает данных: " + ", ".join(missing) + ".</p>")
+            if not denominator:
+                parts.append("<p>Нет оценённых критериев с положительным весом.</p>")
+            parts.append("<hr>")
         self.output.setHtml("".join(parts))
 
 

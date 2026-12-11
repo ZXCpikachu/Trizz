@@ -14,14 +14,15 @@ class Rating:
     score: float | None
     completeness: float
     normalized: dict[str, float | None]
+    coverage: float = 0.0
 
 
 def rank(scores: dict[str, float | None], weights: dict[str, float]) -> Rating:
-    """Неизвестные критерии исключаются из суммы; полнота отражает вес известных."""
+    """Неизвестные критерии исключаются из суммы; полнота по числу критериев, охват по весам."""
     if not weights or any(not isfinite(w) or w < 0 for w in weights.values()):
         raise ValueError("Weights must be finite and non-negative")
     total = sum(weights.values())
-    if total <= 0:
+    if not isfinite(total) or total <= 0:
         raise ValueError("At least one weight must be positive")
     normalized: dict[str, float | None] = {}
     weighted = known_weight = 0.0
@@ -37,4 +38,4 @@ def rank(scores: dict[str, float | None], weights: dict[str, float]) -> Rating:
         weighted += weight * value
         known_weight += weight
     return Rating(100 * weighted / known_weight if known_weight else None,
-                  known_weight / total, normalized)
+                  sum(v is not None for v in normalized.values()) / len(weights), normalized, known_weight / total)

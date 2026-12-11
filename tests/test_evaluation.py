@@ -1,0 +1,151 @@
+from decimal import Decimal
+
+import pytest
+from PySide6.QtWidgets import QInputDialog
+from sqlalchemy.orm import Session
+
+from triz_dss.domain.models import Rule
+from triz_dss.engine.assessment import QUESTIONS
+from triz_dss.engine.constraints import textual_requirements
+from triz_dss.engine.measurements import task_requirements
+from triz_dss.engine.ranking import DEFAULT_WEIGHTS
+from triz_dss.engine.text import analyze
+from triz_dss.engine.workflow import Template, reweight, solve
+from triz_dss.evaluation_dialog import EvaluationDialog
+from triz_dss.infrastructure.database import create_database_engine, migrate
+from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge, seed_expert_knowledge
+from triz_dss.infrastructure.seed import seed_principles
+from triz_dss.main import MainWindow
+from triz_dss.template_dialog import TemplateDialog
+
+SERVER = {"domain": "информационные технологии", "object": "сервер",
+          "goal": "повысить производительность", "repeated_operations": True}
+
+
+def test_eight_scores_are_local_and_reweightable():
+    result = solve(
+        {**SERVER, "variable_load": True},
+        requirements=textual_requirements(("без увеличения шума",)),
+        solution_facts={"cache": {"constraint_text_1": True}},
+        answers={"cache": {"feasibility": 1, "resources": .6, "complexity": .5, "risks": .4}},
+        effects={"cache": (90, 70, 75)},
+    )
+    by_id = {r.template.id: r for r in result.recommendations}
+    item = by_id["cache"]
+    assert item.rating.completeness == item.rating.coverage == 1
+    assert item.rating.score == pytest.approx(90)
+    assert item.rating.normalized["effectiveness"] == .75
+    assert item.rating.normalized["resources"] == .4
+    assert by_id["distribute"].rating.completeness == .25
+    assert by_id["distribute"].rating.coverage == .40
+    custom = reweight(result, {k: float(k == "risks") for k in DEFAULT_WEIGHTS})
+    assert custom.recommendations[0].rating.score == pytest.approx(60)
+    assert custom.recommendations[1].rating.score is None
+    assert custom.recommendations[1].rating.completeness == .25
+
+
+@pytest.mark.parametrize(("actual", "expected"), [(10, 0), (15, .5), (23, 1)])
+def test_measured_effect_has_priority(actual, expected):
+    result = solve(SERVER, effects={"cache": (10, 20, actual)},
+                   answers={"cache": {"effectiveness": .9}})
+    assert result.recommendations[0].rating.normalized["effectiveness"] == expected
+
+
+def test_bad_inputs_and_unscored_options():
+    for invalid in (-.1, 1.01, float("nan"), True):
+        with pytest.raises(ValueError):
+            solve(SERVER, answers={"cache": {"risks": invalid}})
+    with pytest.raises(ValueError):
+        solve(SERVER, effects={"cache": (10, 10, 20)})
+    with pytest.raises(ValueError):
+        solve({}, weights=dict.fromkeys(DEFAULT_WEIGHTS, 0.0))
+    with pytest.raises(ValueError):
+        solve(SERVER, answers={"cache": {"principle": 1}})
+
+
+def test_trace_only_contains_producers_and_used_facts():
+    rules = (
+        Rule("A", {"fact": "confirmed", "operator": "equals", "value": True}, {"ready": True}),
+        Rule("B", {"fact": "ready", "operator": "equals", "value": True}, {"match": True}),
+        Rule("C", {"fact": "unused", "operator": "exists"}, {"ignored": True}),
+    )
+    template = Template("demo", "Пример", 1, "B", "Разделить", "Шум")
+    result = solve({"confirmed": True, "unused": "секрет"}, rules=rules, templates=(template,))
+    trace = result.recommendations[0].explanation
+    assert "A (confirmed = да) → B (ready = да)" in trace
+    assert "секрет" not in trace
+
+
+def test_hard_soft_and_numeric_requirements():
+    session = analyze("Улучшить охлаждение. Уровень шума не более 35 дБ. Желательно без замены корпуса.")
+    reqs = task_requirements(session, "Желательно температура не выше 70 °C")
+    assert len(reqs) == 3
+    assert [r.mandatory for r in reqs] == [False, True, False]
+    local = {"noise_db": Decimal(35), "temperature_c": Decimal(68), "constraint_text_1": False}
+    good = solve(SERVER, requirements=reqs, solution_facts={"cache": local})
+    assert good.recommendations[0].rating.normalized["constraints"] == .5
+    local["noise_db"] = Decimal("35.1")
+    bad = solve(SERVER, requirements=reqs, solution_facts={"cache": local})
+    assert not bad.recommendations
+    assert "35 дБ" in bad.exclusions["cache"]
+
+
+def test_expert_persistence_and_session_priority(qtbot, tmp_path, monkeypatch):
+    engine = create_database_engine(tmp_path / "test.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_expert_knowledge(db)
+        db.commit()
+    editor = TemplateDialog(engine)
+    qtbot.addWidget(editor)
+    editor.selector.setCurrentIndex(editor.selector.findData("cache"))
+
+    def edit(dialog):
+        dialog.fields["complexity"].setValue(80)
+        dialog.texts["steps"].setText("Проверить срок хранения")
+        return 1
+
+    monkeypatch.setattr(EvaluationDialog, "exec", edit)
+    editor.edit_evaluation()
+    with Session(engine) as db:
+        rules, templates = load_expert_knowledge(db)
+    item = solve(SERVER, rules=rules, templates=templates).recommendations[0]
+    assert item.template.details["steps"] == "Проверить срок хранения"
+    assert item.rating.normalized["complexity"] == pytest.approx(.2)
+    item = solve(SERVER, rules=rules, templates=templates,
+                 answers={"cache": {"complexity": .4}}).recommendations[0]
+    assert item.rating.normalized["complexity"] == pytest.approx(.6)
+    engine.dispose()
+
+
+def test_dialog_filters_then_restores_and_resets(qtbot, monkeypatch):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера без роста затрат")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: (args[3][0], True))
+    choices = iter([2, 1])
+
+    def edit(dialog):
+        for key in QUESTIONS:
+            dialog.fields[key].setValue(50)
+        dialog.checks["constraint_text_1"].setCurrentIndex(next(choices))
+        dialog.use_effect.setChecked(True)
+        for field, value in zip(dialog.measures, ("90", "70", "75"), strict=True):
+            field.setText(value)
+        dialog.accept()
+        return 1
+
+    monkeypatch.setattr(EvaluationDialog, "exec", edit)
+    window.evaluate_button.click()
+    assert "Исключено: Кеширование" in window.output.toPlainText()
+    window.evaluate_button.click()
+    assert "8 из 8" in window.output.toPlainText()
+    assert window.last_result.recommendations[0].rating.normalized["effectiveness"] == .75
+    window.answers["variable_load"].setCurrentIndex(1)
+    window.run_solutions()
+    assert window.effects["cache"] == (90, 70, 75)
+    window.reset_task()
+    assert not (window.effects or window.scores or window.confirmations)

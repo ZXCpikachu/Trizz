@@ -58,7 +58,7 @@ class DictionaryButton(QPushButton):
         if plan is None:
             QMessageBox.warning(self, "Ошибка чтения", self.job.error)
             return
-        if not (plan.aliases or plan.keywords or plan.pairs or plan.domains):
+        if not (plan.aliases or plan.keywords or plan.pairs or plan.domains or plan.enrich):
             QMessageBox.information(self, "Нет новых терминов", plan.summary())
             return
         dialog = QMessageBox(self)

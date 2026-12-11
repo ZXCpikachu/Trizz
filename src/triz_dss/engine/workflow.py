@@ -1,12 +1,13 @@
 """Ограниченный сквозной сценарий с явно обозначенными экспертными гипотезами."""
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
-from triz_dss.domain.models import ConstraintStatus, Rule
-from triz_dss.engine.constraints import ConstraintCheck, Requirement, check_constraints
+from triz_dss.domain.models import ConstraintStatus, Rule, Truth
+from triz_dss.engine.assessment import scores_for, verified_checks
+from triz_dss.engine.constraints import ConstraintCheck, Requirement
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED, Rating, rank
-from triz_dss.engine.rules import infer
+from triz_dss.engine.rules import evaluate, infer
 from triz_dss.engine.selection import PrincipleAssessment, assess_principles
 
 
@@ -18,6 +19,9 @@ class Template:
     rule_id: str
     recommendation: str
     risks: str
+    expert: dict[str, float] = field(default_factory=dict)
+    details: dict[str, str] = field(default_factory=dict)
+    flow: dict[str, Any] = field(default_factory=dict)
 
 
 # Авторские гипотезы, не классические данные ТРИЗ. Не являются готовыми
@@ -62,6 +66,7 @@ class Recommendation:
     conditional: bool
     explanation: str
     constraint_checks: tuple[ConstraintCheck, ...] = ()
+    sources: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -70,6 +75,8 @@ class WorkflowResult:
     assessments: tuple[PrincipleAssessment, ...]
     fired_rules: tuple[str, ...]
     matrix_available: bool
+    exclusions: dict[str, str] = field(default_factory=dict)
+    rejected: dict[int, list[str]] = field(default_factory=dict)
 
 
 def solve(
@@ -80,6 +87,9 @@ def solve(
     weights: dict[str, float] | None = None,
     requirements: tuple[Requirement, ...] = (),
     solution_facts: dict[str, dict[str, Any]] | None = None,
+    answers: dict[str, dict[str, float]] | None = None,
+    effects: dict[str, tuple[float, float, float]] | None = None,
+    fact_labels: dict[str, str] | None = None,
     rules: tuple[Rule, ...] | None = None,
     templates: tuple[Template, ...] | None = None,
 ) -> WorkflowResult:
@@ -90,31 +100,58 @@ def solve(
     """
     if matrix_principles is not None and any(not 1 <= p <= 40 for p in matrix_principles):
         raise ValueError("Неверный номер приёма в матрице")
-    inferred = infer(list(RULES if rules is None else rules), facts)
+    active = RULES if rules is None else rules
+    weights = DEFAULT_WEIGHTS if weights is None else weights
+    if set(weights) != set(DEFAULT_WEIGHTS):
+        raise ValueError("Укажите веса всех критериев.")
+    rank({}, weights)
+    inferred = infer(list(active), facts)
+    by_id = {r.id: r for r in active}
     available = TEMPLATES if templates is None else templates
-    matched = [template for template in available if template.rule_id in inferred.fired_rule_ids]
+    matched = [t for t in available if t.rule_id in inferred.fired_rule_ids]
     evidence: dict[int, dict[str, float | None]] = {}
     if matrix_principles:
-        evidence = {number: {"matrix": float(number in matrix_principles)} for number in range(1, 41)}
+        evidence = {n: {"matrix": float(n in matrix_principles)} for n in range(1, 41)}
     for template in matched:
         evidence.setdefault(template.principle, {})["rules"] = 1.0
     assessments = assess_principles(evidence)
-    result = []
-    for template in matched:
-        assessment = assessments[template.principle - 1]
-        checks = check_constraints(requirements, (solution_facts or {}).get(template.id, {}))
-        if any(check.requirement.mandatory and check.status is ConstraintStatus.VIOLATED
-               for check in checks):
+    result: list[Recommendation] = []
+    exclusions: dict[str, str] = {}
+    rejected: dict[int, list[str]] = {}
+    labels = fact_labels or {}
+    for template in available:
+        rule = by_id.get(template.rule_id)
+        if not rule or not rule.enabled:
+            rejected.setdefault(template.principle, []).append(f"{template.rule_id}: правило отключено или отсутствует")
             continue
-        optional = [check for check in checks if not check.requirement.mandatory]
-        known_optional = [check for check in optional if check.status is not ConstraintStatus.UNKNOWN]
-        optional_score = (sum(check.status is ConstraintStatus.SATISFIED for check in known_optional)
-                          / len(known_optional) if known_optional and len(known_optional) == len(optional) else None)
-        rating = rank({"principle": assessment.score, "constraints": optional_score},
-                      DEFAULT_WEIGHTS if weights is None else weights)
+        if rule.id not in inferred.fired_rule_ids:
+            state = evaluate(rule.conditions, inferred.facts)
+            why = "недостаточно фактов" if state is Truth.UNKNOWN else "условия не выполнены"
+            if "all" in rule.conditions:
+                unmet = [labels.get(c["fact"], c["fact"]) for c in rule.conditions["all"]
+                         if "fact" in c and evaluate(c, inferred.facts) is not Truth.TRUE]
+                if unmet:
+                    why += " — " + ", ".join(unmet)
+            rejected.setdefault(template.principle, []).append(f"{template.title} ({rule.id}): {why}")
+            for key in template.flow.get("checks", []):
+                if facts.get("xlsx_" + key) is False:
+                    exclusions[template.id] = template.flow["prompts"][key] + " — ответ «Нет»"
+            continue
+        assessment = assessments[template.principle - 1]
+        local = (solution_facts or {}).get(template.id, {})
+        checks = verified_checks(requirements, local, template.flow, facts)
+        violations = [c.requirement.description for c in checks
+                      if c.requirement.mandatory and c.status is ConstraintStatus.VIOLATED]
+        if violations:
+            exclusions[template.id] = "Нарушено обязательное условие: " + ", ".join(violations)
+            rejected.setdefault(template.principle, []).append(f"{rule.id}: {exclusions[template.id]}")
+            continue
+        raw, sources = scores_for(rule, inferred.facts, assessment.score, checks, template.expert,
+                                  (answers or {}).get(template.id, {}), template.flow,
+                                  (effects or {}).get(template.id))
+        rating = rank(raw, weights)
         conditional = (mandatory_constraints_present or bool(assessment.missing)
-                       or any(check.requirement.mandatory and check.status is ConstraintStatus.UNKNOWN
-                              for check in checks))
+                       or any(c.status is ConstraintStatus.UNKNOWN for c in checks))
         context = []
         for key, label in (("domain", "область"), ("object", "объект"), ("goal", "цель")):
             value = facts.get(key)
@@ -125,15 +162,23 @@ def solve(
             matrix_text = "Матрица не использована."
         elif not matrix_principles:
             matrix_text = "Выбранная ячейка матрицы пуста."
-        elif template.principle in matrix_principles:
-            matrix_text = "Выбранная ячейка матрицы содержит этот приём."
         else:
-            matrix_text = "Выбранная ячейка матрицы не содержит этот приём."
+            verb = "содержит" if template.principle in matrix_principles else "не содержит"
+            matrix_text = f"Матрица {verb} этот приём. Рекомендованы № " + ", ".join(map(str, matrix_principles))
+        trace = []
+        for step in inferred.fired_rule_ids:
+            if step not in inferred.dependencies[rule.id] and step != rule.id:
+                continue
+            used = []
+            for key, value in inferred.inputs[step].items():
+                label = labels.get(key, key)
+                display = ("да" if value else "нет") if isinstance(value, bool) else str(value)
+                used.append(f"{label} = {display}")
+            trace.append(f"{step} ({'; '.join(used) or 'проверка отсутствия факта'})")
         explanation = (f"Сработало авторское правило {template.rule_id}; "
                        f"приём № {template.principle}. {context_text}. {matrix_text} "
-                       "Оценка основана только на известных данных. "
-                       "Ограничения и последствия требуют отдельной проверки.")
-        result.append(Recommendation(template, rating, conditional, explanation, checks))
+                       "Вывод: " + " → ".join(trace))
+        result.append(Recommendation(template, rating, conditional, explanation, checks, sources))
     result.sort(key=lambda item: (item.rating.score is None, -(item.rating.score or 0), item.template.id))
     unique: list[Recommendation] = []
     for item in result:
@@ -145,6 +190,8 @@ def solve(
                           and normalized(previous.template.title) == normalized(item.template.title)
                           and normalized(previous.template.recommendation) == normalized(item.template.recommendation)
                           and normalized(previous.template.risks) == normalized(item.template.risks)
+                          and previous.template.details == item.template.details
+                          and previous.sources == item.sources
                           and previous.rating == item.rating and previous.conditional == item.conditional
                           and previous.constraint_checks == item.constraint_checks), None)
         if duplicate is None:
@@ -153,10 +200,10 @@ def solve(
             previous = unique[duplicate]
             unique[duplicate] = replace(
                 previous, explanation=previous.explanation
-                + f" Также сработало правило {item.template.rule_id}.",
+                + " " + item.explanation,
             )
     return WorkflowResult(tuple(unique), tuple(assessments), inferred.fired_rule_ids,
-                          matrix_principles is not None)
+                          matrix_principles is not None, exclusions, rejected)
 
 
 def reweight(result: WorkflowResult, weights: dict[str, float]) -> WorkflowResult:

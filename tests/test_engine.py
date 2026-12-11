@@ -33,7 +33,8 @@ class RankingTests(unittest.TestCase):
     def test_missing_and_minimized_scores(self):
         rating = rank({"goal": 0.8, "risks": 0.2}, {"goal": 2, "risks": 1, "other": 1})
         self.assertAlmostEqual(rating.score, 80)
-        self.assertAlmostEqual(rating.completeness, 0.75)
+        self.assertAlmostEqual(rating.completeness, 2 / 3)
+        self.assertAlmostEqual(rating.coverage, 0.75)
         self.assertIsNone(rating.normalized["other"])
 
     def test_zero_weights_rejected(self):

@@ -107,7 +107,8 @@ def analyze(
                 session.facts[kind] = values[0]
     matches = list(re.finditer(r"\bбез\s+([^,.!?;]+)", normalized))
     for match in matches:
-        session.constraints.append(Constraint(description=match.group(1).strip()))
+        optional = bool(re.search(r"\b(?:желательно|по возможности)\s*$", normalized[:match.start()]))
+        session.constraints.append(Constraint(description=match.group(1).strip(), mandatory=not optional))
     for pattern in (
         r"\bсохранив\s+([^,.!?;]+)",
         r"\bне\s+(?:ухудшить|изменять|изменить|превышать)\s+([^,.!?;]+)",

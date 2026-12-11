@@ -35,6 +35,7 @@ def textual_requirements(descriptions: tuple[str, ...]) -> tuple[Requirement, ..
     return tuple(
         Requirement(
             id=f"text_{index}", description=description,
+            mandatory=not description.casefold().startswith(("желательно ", "по возможности ", "желательно:")),
             condition={"fact": f"constraint_text_{index}", "operator": "equals", "value": True},
         )
         for index, description in enumerate(descriptions, start=1) if description.strip()

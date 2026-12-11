@@ -30,9 +30,16 @@ def test_weight_changes_do_not_reanalyze(qtbot, monkeypatch):
     assert window.last_result is not None
     monkeypatch.setattr(window, "_analyze", lambda: (_ for _ in ()).throw(AssertionError("повторный анализ")))
     window.weight_fields["principle"].setValue(0)
+    assert window.last_result.recommendations[0].rating.normalized['goal'] == 1
+    window.weight_fields['goal'].setValue(0)
     assert "Рейтинг: не определён" in window.output.toPlainText()
     window.reset_weights()
     assert "Кеширование" in window.output.toPlainText()
+    window.weight_fields["goal"].setValue(50)
+    window.mode.activated.emit(0)
+    assert window._weights()["goal"] == 25
+    window.mode.activated.emit(1)
+    assert window._weights()["goal"] == 50
     window.overrides["object"].setText("насос")
     assert window.last_result is None
 
