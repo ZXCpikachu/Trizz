@@ -203,3 +203,61 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
     window.reset_task()
     assert not window.server_form.isRowVisible(answer)
     assert "Предположение" not in choice.lineEdit().placeholderText()
+
+
+def test_assessments_tab_tracks_current_task(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    assert not window.tabs.isTabEnabled(1)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    assert window.tabs.isTabEnabled(1)
+    assert window.table.rowCount() == 40
+    assert window.table.item(9, 4).text() == "100.0%"
+    window.tabs.setCurrentIndex(1)
+    window.reset_task()
+    assert window.tabs.currentIndex() == 0
+    assert window.table.rowCount() == 0
+    assert not window.tabs.isTabEnabled(1)
+
+
+def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
+    from triz_dss.infrastructure.domain_repository import seed_domains
+    from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
+
+    engine = create_database_engine(tmp_path / "cooling.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_domains(db)
+        seed_expert_knowledge(db)
+        db.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText(
+        "При высокой нагрузке процессор компьютера сильно нагревается. "
+        "Увеличение скорости вращения вентиляторов снижает температуру, "
+        "но приводит к повышению уровня шума. Необходимо улучшить охлаждение "
+        "процессора без увеличения шума."
+    )
+    window.run_analysis()
+    assert "Область: электроника" in window.output.toPlainText()
+    assert "Объект: процессор" in window.output.toPlainText()
+    assert "без увеличения шума" in window.output.toPlainText()
+    window.run_solutions()
+    assert not window.last_result.recommendations
+    assert "площадь радиатора" in window.output.toPlainText()
+    window.custom_answers["custom_rule_CPU_AREA"].setCurrentIndex(2)
+    window.custom_answers["custom_rule_CPU_FLOW"].setCurrentIndex(1)
+    window.run_solutions()
+    assert [r.template.principle for r in window.last_result.recommendations] == [2]
+    assert "не проверено" in window.output.toPlainText()
+    window.custom_answers["custom_rule_CPU_AREA"].setCurrentIndex(1)
+    window.run_solutions()
+    assert {r.template.principle for r in window.last_result.recommendations} == {2, 17}
+    window.overrides["goal"].setText("повысить производительность")
+    window.run_solutions()
+    assert not window.custom_answers
+    assert not window.last_result.recommendations

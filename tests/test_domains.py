@@ -6,6 +6,7 @@ from triz_dss.engine.text import analyze
 
 @pytest.mark.parametrize(("text", "domain"), [
     ("Нужно улучшить работу сервера", "информационные технологии"),
+    ("Нужно снизить температуру процессора", "электроника"),
     ("Нужно укрепить фундамент здания", "строительство"),
     ("Необходимо снизить износ станка", "производство"),
     ("Нужно сократить ожидание пациента", "медицина"),
@@ -35,5 +36,5 @@ def test_ambiguous_domains_are_not_resolved_by_sort_order():
 
 def test_repetition_does_not_inflate_evidence():
     candidates = classify_domains(["сервер", "сервер", "врач"])
-    assert len(DOMAIN_TERMS) == 15
+    assert len(DOMAIN_TERMS) == 16
     assert len(candidates[0].matched_terms) == len(candidates[1].matched_terms) == 1

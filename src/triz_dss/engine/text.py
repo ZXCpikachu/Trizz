@@ -52,6 +52,8 @@ def analyze(
         session.facts["domain"] = candidates[0].name
     if re.search(r"\bсервер\w*", normalized):
         session.facts["object"] = "сервер"
+    if any(token.lemma == "процессор" for token in session.facts["tokens"]):
+        session.facts["object"] = "процессор"
     # Предполагаем цель только при явном глаголе повышения. Простое упоминание
     # характеристики и отрицание не подтверждают намерение пользователя.
     target = r"(?:производительност\w*|быстродействи\w*)"

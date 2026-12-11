@@ -2,8 +2,9 @@
 
 import sys
 from decimal import Decimal, InvalidOperation
+from html import escape
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -19,6 +20,8 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QTableWidget,
+    QTableWidgetItem,
     QTabWidget,
     QTextEdit,
     QVBoxLayout,
@@ -41,9 +44,10 @@ from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
-from triz_dss.infrastructure.seed import PARAMETERS
+from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import load_weights, save_weights
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
+from triz_dss.style import STYLE
 
 
 class MainWindow(QMainWindow):
@@ -56,10 +60,11 @@ class MainWindow(QMainWindow):
         self.solution_choices: dict[str, str] = {}
         self.numeric_requirements: tuple[Requirement, ...] = ()
         self.excluded_solution_messages: list[str] = []
-        self.setWindowTitle("TRIZ DSS — начальная версия")
-        self.resize(960, 760)
+        self.setWindowTitle("TRIZ DSS — Анализ задачи")
+        self.resize(1240, 820)
         self.input = QTextEdit()
-        self.input.setFixedHeight(100)
+        self.input.setFixedHeight(108)
+        self.input.setAcceptRichText(False)
         self.input.setPlaceholderText("Опишите задачу на русском языке")
         self.output = QTextEdit()
         self.output.setReadOnly(True)
@@ -74,7 +79,7 @@ class MainWindow(QMainWindow):
                            ("goal", "Цель"), ("resources", "Доступные ресурсы"),
                            ("limits", "Недопустимые изменения")):
             field = QLineEdit()
-            field.setPlaceholderText("Необязательно: уточните или исправьте предположение")
+            field.setPlaceholderText("Уточните при необходимости")
             self.overrides[key] = field
             if key == "domain":
                 self.domain_choice = QComboBox()
@@ -101,6 +106,7 @@ class MainWindow(QMainWindow):
         self.improving = QComboBox()
         self.worsening = QComboBox()
         for combo in (self.improving, self.worsening):
+            combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
             combo.addItem("Не выбрано", None)
             for index, name in enumerate(PARAMETERS, 1):
                 combo.addItem(f"{index}. {name}", index)
@@ -136,7 +142,7 @@ class MainWindow(QMainWindow):
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
         button.clicked.connect(self.run_analysis)
-        solve_button = QPushButton("Сформировать условные рекомендации")
+        solve_button = QPushButton("Сформировать решения")
         solve_button.clicked.connect(self.run_solutions)
         measurement_button = QPushButton("Внести измерение для решения")
         measurement_button.clicked.connect(self.enter_solution_measurement)
@@ -159,38 +165,89 @@ class MainWindow(QMainWindow):
             "Необходимо увеличить производительность сервера без увеличения энергопотребления."
         ))
         example.setToolTip("Заменяет текст задачи примером. Для него подтвердите повторяющиеся вычисления.")
-        task_group = QGroupBox("1. Опишите задачу")
+        task_group = QGroupBox("01    Описание задачи")
         task_layout = QVBoxLayout(task_group)
         task_layout.addWidget(self.input)
         actions = QHBoxLayout()
-        for action in (button, example, reset_button):
+        for action in (button, example):
             actions.addWidget(action)
         task_layout.addLayout(actions)
 
-        questions_group = QGroupBox("2. Уточните условия")
+        questions_group = QGroupBox("02    Уточнения")
         questions_layout = QVBoxLayout(questions_group)
         hint = QLabel("Исправьте распознанные сведения при необходимости. Если ответа нет, оставьте «Неизвестно».")
         hint.setWordWrap(True)
         questions_layout.addWidget(hint)
+        for rows in (self.server_form, self.custom_form):
+            rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         questions_layout.addLayout(form)
         questions_layout.addLayout(self.server_form)
         questions_layout.addLayout(self.custom_form)
 
-        results_group = QGroupBox("3. Получите рекомендации")
-        results_layout = QVBoxLayout(results_group)
-        results_layout.addWidget(solve_button)
-        results_layout.addWidget(measurement_button)
-        self.output.setPlaceholderText("Здесь появятся результаты анализа и рекомендации.")
-        self.output.setMinimumHeight(220)
-        results_layout.addWidget(self.output)
-
+        root = QWidget()
+        root.setObjectName("root")
+        root.setStyleSheet(STYLE)
+        self.setCentralWidget(root)
+        layout = QVBoxLayout(root)
+        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setSpacing(14)
+        banner = QWidget()
+        banner.setObjectName("banner")
+        top = QHBoxLayout(banner)
+        top.setContentsMargins(20, 12, 16, 12)
+        top.setSpacing(20)
+        brand = QLabel("ТРИЗ  /  DSS")
+        brand.setObjectName("brand")
+        top.addWidget(brand)
+        subtitle = QLabel("Система поддержки принятия решений")
+        subtitle.setObjectName("subtitle")
+        top.addWidget(subtitle, 1)
+        top.addWidget(reset_button)
+        layout.addWidget(banner)
+        body = QHBoxLayout()
+        body.setSpacing(16)
+        layout.addLayout(body, 1)
+        left = QVBoxLayout()
+        left.setSpacing(10)
+        body.addLayout(left, 9)
         task_page = QWidget()
-        layout = QVBoxLayout(task_page)
-        for group in (task_group, questions_group, results_group):
-            layout.addWidget(group)
+        stack = QVBoxLayout(task_page)
+        stack.setContentsMargins(0, 0, 0, 0)
+        stack.setSpacing(12)
+        stack.addWidget(task_group)
+        stack.addWidget(questions_group)
+        stack.addStretch()
         scroll = QScrollArea()
+        scroll.setMinimumWidth(440)
         scroll.setWidgetResizable(True)
         scroll.setWidget(task_page)
+        left.addWidget(scroll)
+        solve_button.setObjectName("primary")
+        left.addWidget(solve_button)
+
+        results = QWidget()
+        results_layout = QVBoxLayout(results)
+        results_layout.setContentsMargins(16, 16, 16, 16)
+        results_layout.setSpacing(12)
+        self.notice = QLabel("Опишите задачу или подставьте пример для анализа.")
+        self.notice.setObjectName("status")
+        self.notice.setWordWrap(True)
+        results_layout.addWidget(self.notice)
+        self.output.setPlaceholderText(
+            "Здесь появятся характеристики задачи, противоречия и рекомендации."
+        )
+        self.output.document().setDocumentMargin(12)
+        results_layout.addWidget(self.output)
+        results_layout.addWidget(measurement_button)
+        self.table = QTableWidget(0, 7)
+        self.table.setHorizontalHeaderLabels(
+            ["Приём", "Оценка", "Отбор", "Матрица", "Правила", "Область", "Факты"]
+        )
+        self.table.verticalHeader().hide()
+        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setToolTip("Прочерк означает отсутствие данных для оценки.")
 
         settings_page = QWidget()
         settings_layout = QVBoxLayout(settings_page)
@@ -207,11 +264,16 @@ class MainWindow(QMainWindow):
             knowledge_layout.addWidget(action)
         knowledge_layout.addStretch()
 
-        tabs = QTabWidget()
-        tabs.addTab(scroll, "Задача")
-        tabs.addTab(settings_page, "Матрица и оценка")
-        tabs.addTab(knowledge_page, "База знаний")
-        self.setCentralWidget(tabs)
+        settings_scroll = QScrollArea()
+        settings_scroll.setWidgetResizable(True)
+        settings_scroll.setWidget(settings_page)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(results, "Результаты")
+        self.tabs.addTab(self.table, "40 приёмов")
+        self.tabs.setTabEnabled(1, False)
+        self.tabs.addTab(settings_scroll, "Матрица и оценка")
+        self.tabs.addTab(knowledge_page, "База знаний")
+        body.addWidget(self.tabs, 12)
         self._refresh_domains()
         self._hide_server_questions()
         self.domain_choice.activated.connect(self._domain_selected)
@@ -228,6 +290,9 @@ class MainWindow(QMainWindow):
             answer_field.currentIndexChanged.connect(self._invalidate_results)
 
     def _invalidate_results(self) -> None:
+        self.table.setRowCount(0)
+        self.tabs.setTabEnabled(1, False)
+        self.notice.setText("Запустите анализ или сформируйте решения.")
         self.solution_measurements.clear()
         self.solution_choices.clear()
         self.numeric_requirements = ()
@@ -352,7 +417,11 @@ class MainWindow(QMainWindow):
                 combo.setCurrentIndex(2)
             self.custom_answers[key] = combo
             combo.currentIndexChanged.connect(self._invalidate_results)
-            self.custom_form.addRow(question, combo)
+            prompt = QLabel()
+            prompt.setTextFormat(Qt.TextFormat.PlainText)
+            prompt.setText(question)
+            prompt.setWordWrap(True)
+            self.custom_form.addRow(prompt, combo)
 
     def edit_principles(self) -> None:
         self._invalidate_results()
@@ -380,7 +449,9 @@ class MainWindow(QMainWindow):
 
     def reset_task(self) -> None:
         """Очистить только текущую сессию, не изменяя базу знаний."""
+        self.tabs.setCurrentIndex(0)
         self.input.clear()
+        self.input.setFocus()
         self.output.clear()
         self._clear_custom_questions()
         for field in self.overrides.values():
@@ -410,8 +481,12 @@ class MainWindow(QMainWindow):
         self.overrides["domain"].setPlaceholderText(
             f"Предположение: {detected}" if detected else "Выберите область или введите свою"
         )
-        if session.constraints and not facts.get("limits"):
-            facts["limits"] = "; ".join(item.description for item in session.constraints)
+        inferred_limits = session.constraints and not facts.get("limits")
+        if inferred_limits:
+            facts["limits"] = "; ".join(
+                "без " + item.description if "без " + item.description in session.text.casefold()
+                else item.description for item in session.constraints
+            )
         names = {"domain": "Область", "object": "Объект", "goal": "Цель",
                  "resources": "Ресурсы", "limits": "Ограничения"}
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
@@ -430,13 +505,22 @@ class MainWindow(QMainWindow):
                 lines.append(f"Совпадения ({candidate.name}): " + ", ".join(candidate.matched_terms))
         lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
                      for item in session.facts["quantities"])
-        lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
+        if not inferred_limits:
+            lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
         lines.extend(f"Противоречие: {item.kind} — {item.improving} / {item.worsening}"
                      for item in session.contradictions)
         questions = missing_questions(facts, set())
         if questions:
             lines.append("\nЧто ещё можно уточнить:")
             lines.extend(f"• {question.text}" for question in questions)
+        self.tabs.setCurrentIndex(0)
+        if self.custom_answers:
+            self.notice.setText(
+                f"Дополнительные вопросы слева: {len(self.custom_answers)}. "
+                "Подтвердите только подходящие условия."
+            )
+        else:
+            self.notice.setText("Проверьте характеристики и ответьте на вопросы слева.")
         self.output.setPlainText("\n".join(lines))
 
     def enter_solution_measurement(self) -> None:
@@ -481,6 +565,7 @@ class MainWindow(QMainWindow):
         self.run_solutions()
 
     def run_solutions(self) -> None:
+        self.tabs.setCurrentIndex(0)
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
@@ -540,27 +625,58 @@ class MainWindow(QMainWindow):
         self._render_results(result)
 
     def _render_results(self, result: WorkflowResult) -> None:
+        self.notice.setText(
+            f"Условных решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
+        )
+        self.table.setRowCount(len(result.assessments))
+        for row, item_score in enumerate(result.assessments):
+            decision = "Прошёл" if item_score.accepted else (
+                "Нет оценки" if item_score.score is None else "Ниже порога"
+            )
+            values = [item_score.score, *(item_score.evidence.get(key)
+                      for key in ("matrix", "rules", "domain", "facts"))]
+            scores = ["—" if value is None else f"{value:.1%}" for value in values]
+            number = item_score.number
+            cells = [f"{number}. {PRINCIPLES[number - 1]}", scores[0], decision, *scores[1:]]
+            for column, cell_text in enumerate(cells):
+                self.table.setItem(row, column, QTableWidgetItem(cell_text))
+        self.table.resizeColumnsToContents()
+        self.tabs.setTabEnabled(1, True)
         lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
                  "Рейтинг не является вероятностью успеха.", self.last_matrix_message]
         lines.extend(self.excluded_solution_messages)
         if not result.recommendations and not self.excluded_solution_messages:
             lines.append("Недостаточно подтверждённых фактов или подходящих правил в базе.")
+        parts = ["<br>".join(escape(line) for line in lines)]
+        if not result.recommendations and self.custom_answers:
+            pending = [self.custom_form.labelForField(box) for box in self.custom_answers.values()
+                       if box.currentData() is None]
+            if pending:
+                parts.append("<h3>Уточните условия в левой панели</h3>")
+                parts.extend(f"<p>{escape(prompt.text())}</p>" for prompt in pending
+                             if isinstance(prompt, QLabel))
         for item in result.recommendations:
             score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
-            lines.extend([f"\n{item.template.title} — условно применимо",
-                          item.template.recommendation, item.explanation,
-                          f"Риски: {item.template.risks}",
-                          f"Рейтинг: {score}; полнота оценки: {item.rating.completeness:.0%}"])
+            parts.extend([
+                f'<h3 style="color:#00796e">{escape(item.template.title)} — условно применимо</h3>',
+                f"<b>Рейтинг: {score}</b>; полнота оценки: {item.rating.completeness:.0%}",
+                f"<p>{escape(item.template.recommendation)}</p>",
+                f"<p><b>Риски:</b> {escape(item.template.risks)}</p>",
+                f'<p style="color:#465f77">{escape(item.explanation)}</p>',
+            ])
+            details: list[str] = []
             for check in item.constraint_checks:
                 status = {"unknown": "не проверено", "satisfied": "соблюдено",
                           "violated": "нарушено"}[check.status.value]
                 if check.requirement.id.startswith("numeric_") and check.status is not ConstraintStatus.UNKNOWN:
                     status += " по введённому значению"
-                lines.append(f"  Ограничение «{check.requirement.description}»: {status}")
+                details.append(f"  Ограничение «{check.requirement.description}»: {status}")
             for key, value in item.rating.normalized.items():
                 label = "нет данных" if value is None else f"{value:.2f}"
-                lines.append(f"  {self.weight_names.get(key, key)}: {label}")
-        self.output.setPlainText("\n".join(lines))
+                details.append(f"  {self.weight_names.get(key, key)}: {label}")
+            parts.append("<br>".join(escape(line) for line in details))
+        self.output.setHtml("".join(parts))
+
 
 
 def main() -> int:

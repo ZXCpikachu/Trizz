@@ -20,7 +20,7 @@ def test_seed_edit_and_classification_preserve_user_changes(tmp_path):
         seed_domains(session)
         session.commit()
         domains = list_domains(session)
-        assert len(domains) == 15
+        assert len(domains) == 16
         medical = next(item for item in domains if item.name == "медицина")
         update_domain(session, medical.id, "стетоскоп", True)
         session.commit()

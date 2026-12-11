@@ -90,6 +90,28 @@ EXTRA = (
 )
 
 
+COOLING_GOALS = [
+    "улучшить охлаждение процессора", "улучшить охлаждение",
+    "снизить температуру процессора", "уменьшить нагрев процессора",
+    "улучшить отвод тепла от процессора", "снизить нагрев процессора",
+]
+COOLING = (
+    ("CPU_AREA", "электроника", "процессор",
+     "Можно ли увеличить площадь радиатора в пределах свободного места в корпусе?",
+     17, "Увеличение площади теплообмена",
+     ("Сравнить текущий радиатор с более высоким пакетом рёбер при одинаковой нагрузке "
+     "и частоте вращения вентилятора. Проверить температуру и шум в одинаковых условиях."),
+     "Слишком плотные рёбра могут затруднить поток воздуха. Проверить зазоры и крепления."),
+    ("CPU_FLOW", "электроника", "процессор",
+     "Можно ли отделить приток холодного воздуха от нагретого потока на выходе?",
+     2, "Разделение воздушных потоков",
+     ("Проверить, возвращается ли нагретый воздух на вход кулера. Сравнить вариант "
+     "с направляющей перегородкой и исходный корпус при той же нагрузке и оборотах. "
+     "Сопоставить температуру процессора и уровень шума."),
+     "Перегородка может вызвать свист или ухудшить охлаждение других компонентов."),
+)
+
+
 def seed_expert_knowledge(session: Session) -> None:
     """Вставить отсутствующие записи, не перезаписывая пользовательские изменения."""
     for rule in RULES:
@@ -105,7 +127,9 @@ def seed_expert_knowledge(session: Session) -> None:
                                          recommendation=template.recommendation, risks=template.risks,
                                          enabled=True, provenance=PROVENANCE))
 
-    for rule_id, domain, obj, question, principle, title, recommendation, risks in EXTRA:
+    for rule_id, domain, obj, question, principle, title, recommendation, risks in EXTRA + COOLING:
+        goal_checks = ([{"fact": "goal", "operator": "in", "value": COOLING_GOALS}]
+                       if rule_id.startswith("CPU_") else [])
         fact = f"custom_rule_{rule_id}"
         if session.get(ProductionRule, rule_id) is None:
             session.add(ProductionRule(
@@ -113,6 +137,7 @@ def seed_expert_knowledge(session: Session) -> None:
                 conditions={"all": [
                     {"fact": "domain", "operator": "equals", "value": domain},
                     {"fact": "object", "operator": "equals", "value": obj},
+                    *goal_checks,
                     {"fact": fact, "operator": "equals", "value": True},
                 ]},
                 conclusion={f"matched_{rule_id}": True}, priority=0,
