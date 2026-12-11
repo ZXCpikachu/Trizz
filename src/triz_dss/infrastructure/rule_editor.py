@@ -114,8 +114,30 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object]) -> l
         .where(ProductionRule.enabled.is_(True), SolutionTemplate.enabled.is_(True),
                Principle.enabled.is_(True))
     ))
+    matches = facts.get("workbook_matches")
+    matches = matches if isinstance(matches, dict) else {}
+
+    def evidence(kind: str) -> set[str]:
+        values = matches.get(kind, ())
+        result = {value.casefold().replace("ё", "е").strip()
+                  for value in values if isinstance(value, str)} if isinstance(values, tuple) else set()
+        explicit = facts.get(kind)
+        if isinstance(explicit, str) and explicit.strip():
+            result.add(explicit.casefold().replace("ё", "е").strip())
+        return result
+
+    objects, goals = evidence("object"), evidence("goal")
+    candidates = [entry for entry in entries
+                  if entry["domain"] == domain.casefold() and "WB_" + entry["id"] in available]
+
+    def priority(entry: dict[str, str]) -> tuple[int, str]:
+        object_match = entry["object"].casefold().replace("ё", "е").strip() in objects
+        goal_match = entry["goal"].casefold().replace("ё", "е").strip() in goals
+        return (-int(object_match) - int(goal_match), entry["id"])
+
+    candidates.sort(key=priority)
     return [
         (f"workbook_{entry['scenario_fact']}",
          f"Ваша задача касается «{entry['object']}» и цели «{entry['goal']}»?")
-        for entry in entries if entry["domain"] == domain.casefold() and "WB_" + entry["id"] in available
+        for entry in candidates
     ]

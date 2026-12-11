@@ -69,3 +69,27 @@ def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
     assert "WB_R-001" in window.output.toPlainText()
     window.overrides["goal"].setText("другая цель")
     assert not window.custom_answers
+
+
+
+def test_scenario_questions_prioritize_matching_object_and_goal_without_confirming(tmp_path):
+    engine = create_database_engine(tmp_path / "priority.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_expert_knowledge(db)
+        db.commit()
+        resource = files("triz_dss.infrastructure").joinpath("data", "workbook_knowledge.json")
+        entries = json.loads(resource.read_text(encoding="utf-8"))["rules"]
+        entry = next(item for item in entries if item["id"] == "R-121")
+        base = {"domain": entry["domain"]}
+        unsorted = workbook_scenario_questions(db, base)
+        key = "workbook_" + entry["scenario_fact"]
+        assert unsorted[0][0] != key
+        facts = {**base, "object": entry["object"], "goal": entry["goal"]}
+        prioritized = workbook_scenario_questions(db, facts)
+        assert prioritized[0][0] == key
+        assert set(prioritized) == set(unsorted)
+        assert not any(name.startswith("workbook_G-") for name in facts)
+        rules, templates = load_expert_knowledge(db)
+        assert "WB_R-121" not in solve(facts, rules=rules, templates=templates).fired_rules
