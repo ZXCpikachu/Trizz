@@ -45,7 +45,8 @@ def test_confirmed_empty_cell_does_not_change_rule_assessments():
     without_matrix = solve(facts)
     with_empty = solve(facts, ())
     assert without_matrix.recommendations
-    assert with_empty.recommendations == without_matrix.recommendations
+    assert [r.template for r in with_empty.recommendations] == [r.template for r in without_matrix.recommendations]
+    assert [r.rating for r in with_empty.recommendations] == [r.rating for r in without_matrix.recommendations]
     assert with_empty.assessments == without_matrix.assessments
     assert with_empty.matrix_available
     assert not without_matrix.matrix_available

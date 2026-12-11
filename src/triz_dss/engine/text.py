@@ -66,6 +66,22 @@ def analyze(
         if not (forbidden & set(preceding)) and parsed_verb.tag.POS in {"VERB", "INFN"}:
             session.facts["goal"] = "повысить производительность"
             break
+    # Явное требование с инфинитивом даёт предположение о цели.
+    # Не выбираем единственную цель, если сформулировано несколько разных.
+    explicit_goals = set()
+    goal_re = re.compile(
+        r"\b(?:нужно|требуется|необходимо)\s+"
+        r"(?P<goal>(?:увеличить|повысить|улучшить|снизить|уменьшить|сократить)\s+"
+        r"(?:(?!\b(?:без|сохранив|но|при)\b)[а-яё0-9-]+\s*){1,8})",
+        re.IGNORECASE,
+    )
+    for goal_match in goal_re.finditer(normalized):
+        prefix = re.split(r"[,.!?;:]", normalized[:goal_match.start()])[-1]
+        if set(re.findall(r"[а-яё]+", prefix)[-3:]) & {"не", "нельзя", "запрещено"}:
+            continue
+        explicit_goals.add(goal_match.group("goal").strip())
+    if "goal" not in session.facts and len(explicit_goals) == 1:
+        session.facts["goal"] = next(iter(explicit_goals))
     if workbook_lexicon:
         from triz_dss.engine.workbook_lexicon import match_workbook_lexicon
 
@@ -78,6 +94,21 @@ def analyze(
     matches = list(re.finditer(r"\bбез\s+([^,.!?;]+)", normalized))
     for match in matches:
         session.constraints.append(Constraint(description=match.group(1).strip()))
+    for pattern in (
+        r"\bсохранив\s+([^,.!?;]+)",
+        r"\bне\s+(?:ухудшить|изменять|изменить|превышать)\s+([^,.!?;]+)",
+    ):
+        for match in re.finditer(pattern, normalized):
+            description = match.group(0).strip()
+            if all(item.description != description for item in session.constraints):
+                session.constraints.append(Constraint(description=description))
+    for quantity in session.facts["quantities"]:
+        from triz_dss.engine.quantities import Bound
+
+        if quantity.bound is not Bound.UNSPECIFIED:
+            description = f"{quantity.bound.value} {quantity.original}"
+            if all(item.description != description for item in session.constraints):
+                session.constraints.append(Constraint(description=description))
     if session.facts.get("goal"):
         for match in matches:
             session.contradictions.append(Contradiction(

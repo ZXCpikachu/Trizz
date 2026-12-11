@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.domain.models import AnalysisSession
+from triz_dss.engine.constraints import textual_requirements
 from triz_dss.engine.facts import apply_overrides
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
@@ -350,8 +351,13 @@ class MainWindow(QMainWindow):
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
-        result = solve(facts, matrix, mandatory_constraints_present=bool(session.constraints or facts.get("limits")),
-                       rules=rules, templates=templates, weights=self._weights())
+        descriptions = [item.description for item in session.constraints]
+        manual_limits = facts.get("limits")
+        if isinstance(manual_limits, str) and manual_limits.strip():
+            descriptions.append(manual_limits.strip())
+        requirements = textual_requirements(tuple(dict.fromkeys(descriptions)))
+        result = solve(facts, matrix, mandatory_constraints_present=bool(requirements),
+                       requirements=requirements, rules=rules, templates=templates, weights=self._weights())
         self.last_result = result
         if improving is None or worsening is None:
             self.last_matrix_message = "Ячейка матрицы не выбрана."
@@ -374,6 +380,10 @@ class MainWindow(QMainWindow):
                           item.template.recommendation, item.explanation,
                           f"Риски: {item.template.risks}",
                           f"Рейтинг: {score}; полнота оценки: {item.rating.completeness:.0%}"])
+            for check in item.constraint_checks:
+                status = {"unknown": "не проверено", "satisfied": "соблюдено",
+                          "violated": "нарушено"}[check.status.value]
+                lines.append(f"  Ограничение «{check.requirement.description}»: {status}")
             for key, value in item.rating.normalized.items():
                 label = "нет данных" if value is None else f"{value:.2f}"
                 lines.append(f"  {self.weight_names.get(key, key)}: {label}")

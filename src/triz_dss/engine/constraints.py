@@ -28,3 +28,14 @@ def check_constraints(requirements: tuple[Requirement, ...], facts: dict[str, An
     status = {Truth.TRUE: ConstraintStatus.SATISFIED, Truth.FALSE: ConstraintStatus.VIOLATED,
               Truth.UNKNOWN: ConstraintStatus.UNKNOWN}
     return tuple(ConstraintCheck(item, status[evaluate(item.condition, facts)]) for item in requirements)
+
+
+def textual_requirements(descriptions: tuple[str, ...]) -> tuple[Requirement, ...]:
+    """Передать текстовые ограничения в вывод без выдуманной проверки решения."""
+    return tuple(
+        Requirement(
+            id=f"text_{index}", description=description,
+            condition={"fact": f"constraint_text_{index}", "operator": "equals", "value": True},
+        )
+        for index, description in enumerate(descriptions, start=1) if description.strip()
+    )

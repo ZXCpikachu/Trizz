@@ -115,12 +115,47 @@ def solve(
         conditional = (mandatory_constraints_present or bool(assessment.missing)
                        or any(check.requirement.mandatory and check.status is ConstraintStatus.UNKNOWN
                               for check in checks))
+        context = []
+        for key, label in (("domain", "область"), ("object", "объект"), ("goal", "цель")):
+            value = facts.get(key)
+            if isinstance(value, str) and value.strip():
+                context.append(f"{label}: {value.strip()}")
+        context_text = "; ".join(context) if context else "контекст не уточнён"
+        if matrix_principles is None:
+            matrix_text = "Матрица не использована."
+        elif not matrix_principles:
+            matrix_text = "Выбранная ячейка матрицы пуста."
+        elif template.principle in matrix_principles:
+            matrix_text = "Выбранная ячейка матрицы содержит этот приём."
+        else:
+            matrix_text = "Выбранная ячейка матрицы не содержит этот приём."
         explanation = (f"Сработало авторское правило {template.rule_id}; "
-                       f"приём № {template.principle}. Оценка основана только на известных данных. "
+                       f"приём № {template.principle}. {context_text}. {matrix_text} "
+                       "Оценка основана только на известных данных. "
                        "Ограничения и последствия требуют отдельной проверки.")
         result.append(Recommendation(template, rating, conditional, explanation, checks))
     result.sort(key=lambda item: (item.rating.score is None, -(item.rating.score or 0), item.template.id))
-    return WorkflowResult(tuple(result), tuple(assessments), inferred.fired_rule_ids,
+    unique: list[Recommendation] = []
+    for item in result:
+        def normalized(value: str) -> str:
+            return " ".join(value.casefold().split())
+
+        duplicate = next((index for index, previous in enumerate(unique)
+                          if previous.template.principle == item.template.principle
+                          and normalized(previous.template.title) == normalized(item.template.title)
+                          and normalized(previous.template.recommendation) == normalized(item.template.recommendation)
+                          and normalized(previous.template.risks) == normalized(item.template.risks)
+                          and previous.rating == item.rating and previous.conditional == item.conditional
+                          and previous.constraint_checks == item.constraint_checks), None)
+        if duplicate is None:
+            unique.append(item)
+        elif item.template.rule_id != unique[duplicate].template.rule_id:
+            previous = unique[duplicate]
+            unique[duplicate] = replace(
+                previous, explanation=previous.explanation
+                + f" Также сработало правило {item.template.rule_id}.",
+            )
+    return WorkflowResult(tuple(unique), tuple(assessments), inferred.fired_rule_ids,
                           matrix_principles is not None)
 
 
