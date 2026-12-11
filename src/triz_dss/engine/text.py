@@ -7,6 +7,7 @@ from functools import lru_cache
 import pymorphy3  # type: ignore[import-untyped]
 
 from triz_dss.domain.models import AnalysisSession, Constraint, Contradiction
+from triz_dss.engine.contradictions import detect_general, detect_physical
 from triz_dss.engine.domains import classify_domains
 from triz_dss.engine.quantities import extract_quantities
 
@@ -69,4 +70,12 @@ def analyze(text: str, domain_terms: dict[str, frozenset[str]] | None = None) ->
             session.contradictions.append(Contradiction(
                 kind="потенциальное техническое", improving="производительность",
                 worsening=match.group(1).strip(), evidence=match.group(0)))
+    session.contradictions.extend(detect_physical(text, lambda part: (token.lemma for token in tokenize(part))))
+    general = detect_general(text)
+    if session.facts.get("goal") == "повысить производительность":
+        general = [item for item in general if "производительност" not in (item.improving or "").casefold()]
+    session.contradictions.extend(general)
+    goals = {item.improving for item in general if item.improving}
+    if "goal" not in session.facts and len(goals) == 1:
+        session.facts["goal"] = next(iter(goals))
     return session
