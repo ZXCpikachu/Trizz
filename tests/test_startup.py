@@ -37,8 +37,8 @@ raise SystemExit(main())
     engine = create_engine(f"sqlite:///{database.as_posix()}")
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(PrincipleReference)) == 40
-        assert session.scalar(select(func.count()).select_from(ProductionRule)) == 8
-        assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 8
+        assert session.scalar(select(func.count()).select_from(ProductionRule)) == 14
+        assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 14
         assert lookup_matrix(session, 39, 34) == (1, 10, 25, 32)
         assert lookup_matrix(session, 4, 16) == (1, 35, 40)
         assert lookup_matrix(session, 1, 4) == ()
