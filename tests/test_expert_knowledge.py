@@ -98,3 +98,33 @@ def test_seed_adds_new_hypotheses_without_overwriting_existing_data(tmp_path):
         seed_expert_knowledge(session)
         assert session.get(SolutionTemplate, "eliminate").title == "Изменено пользователем"
         assert session.get(ProductionRule, "IT_PRECOMPUTE") is not None
+
+
+def test_non_server_scenarios_require_answers_and_preserve_edits(tmp_path):
+    from triz_dss.infrastructure.expert_knowledge import EXTRA
+    from triz_dss.infrastructure.rule_editor import applicable_questions
+
+    engine = create_database_engine(tmp_path / "scenarios.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_expert_knowledge(session)
+        session.commit()
+        for rule_id, domain, obj, question, _, title, _, _ in EXTRA:
+            facts = {"domain": domain, "object": obj}
+            questions = applicable_questions(session, facts)
+            assert (f"custom_rule_{rule_id}", question) in questions
+            rules, templates = load_expert_knowledge(session)
+            assert not solve(facts, rules=rules, templates=templates).recommendations
+            facts[f"custom_rule_{rule_id}"] = False
+            assert not solve(facts, rules=rules, templates=templates).recommendations
+            facts[f"custom_rule_{rule_id}"] = True
+            assert [r.template.title for r in solve(facts, rules=rules, templates=templates).recommendations] == [title]
+            facts["object"] = "другой объект"
+            assert not solve(facts, rules=rules, templates=templates).recommendations
+        rule = session.get(ProductionRule, "MFG_BATCH")
+        assert rule is not None
+        rule.question = "Изменённый вопрос"
+        session.commit()
+        seed_expert_knowledge(session)
+        assert session.get(ProductionRule, "MFG_BATCH").question == "Изменённый вопрос"

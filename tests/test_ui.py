@@ -141,3 +141,33 @@ def test_matrix_status_distinguishes_empty_from_unknown(qtbot, tmp_path):
     window.worsening.setCurrentIndex(window.worsening.findData(28))
     window.run_solutions()
     assert "нет подтверждённых данных" in window.output.toPlainText()
+
+
+def test_non_server_knowledge_scenarios_in_window(qtbot, tmp_path):
+    from triz_dss.infrastructure.expert_knowledge import EXTRA, seed_expert_knowledge
+
+    engine = create_database_engine(tmp_path / "scenarios.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_parameters(session)
+        seed_expert_knowledge(session)
+        session.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    for rule_id, domain, obj, _, _, title, _, _ in EXTRA:
+        window.reset_task()
+        window.input.setPlainText(f"Требуется улучшить работу: {obj}")
+        window.overrides["domain"].setText(domain)
+        window.overrides["object"].setText(obj)
+        window.run_analysis()
+        key = f"custom_rule_{rule_id}"
+        assert key in window.custom_answers
+        window.run_solutions()
+        assert title not in window.output.toPlainText()
+        window.custom_answers[key].setCurrentIndex(2)
+        window.run_solutions()
+        assert title not in window.output.toPlainText()
+        window.custom_answers[key].setCurrentIndex(1)
+        window.run_solutions()
+        assert title in window.output.toPlainText()
