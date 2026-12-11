@@ -19,6 +19,8 @@ MEASURES: Final = {
     "power_w": Measure("power_w", "Мощность", "Вт"),
     "cost_rub": Measure("cost_rub", "Стоимость", "руб."),
     "duration_s": Measure("duration_s", "Время", "с"),
+    "length_m": Measure("length_m", "Длина", "м"),
+    "volume_l": Measure("volume_l", "Объём", "л"),
     "mass_kg": Measure("mass_kg", "Масса", "кг"),
 }
 
@@ -26,12 +28,16 @@ _NAMES = {
     "power_w": re.compile(r"\b(?:мощность|мощности)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
     "cost_rub": re.compile(r"\b(?:стоимость|стоимости|затраты|затрат)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
     "duration_s": re.compile(r"\b(?:время|времени|длительность|длительности)\s+(?:должно\s+быть\s+)?$", re.IGNORECASE),
+    "length_m": re.compile(r"\b(?:длина|длины)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
+    "volume_l": re.compile(r"\bобъ[её]м(?:а)?\s+(?:должен\s+быть\s+)?$", re.IGNORECASE),
     "mass_kg": re.compile(r"\b(?:масса|массы|вес|веса)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
 }
 _UNITS = {
     "power_w": {"Вт": Decimal(1), "кВт": Decimal(1000)},
     "cost_rub": {"руб.": Decimal(1)},
     "duration_s": {"мс": Decimal("0.001"), "с": Decimal(1), "мин": Decimal(60), "ч": Decimal(3600)},
+    "length_m": {"мм": Decimal("0.001"), "см": Decimal("0.01"), "м": Decimal(1)},
+    "volume_l": {"мл": Decimal("0.001"), "л": Decimal(1)},
     "mass_kg": {"г": Decimal("0.001"), "кг": Decimal(1)},
 }
 _OPERATORS = {Bound.UPPER_INCLUSIVE: "lte", Bound.UPPER_EXCLUSIVE: "lt",

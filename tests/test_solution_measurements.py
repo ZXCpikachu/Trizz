@@ -79,3 +79,14 @@ def test_explicit_preference_affects_rating_without_excluding_solution():
     assert good.recommendations and bad.recommendations
     assert good.recommendations[0].rating.score > bad.recommendations[0].rating.score
     assert bad.recommendations[0].constraint_checks[0].status is ConstraintStatus.VIOLATED
+
+
+def test_length_and_volume_use_distinct_units():
+    text = "Длина не более 150 см. Объём не менее 750 мл."
+    limits = quantitative_requirements(text, extract_quantities(text))
+    assert [(r.condition["fact"], r.condition["value"]) for r in limits] == [
+        ("length_m", Decimal("1.5")), ("volume_l", Decimal("0.75")),
+    ]
+    assert [c.status for c in check_constraints(limits, {"length_m": Decimal(2)})] == [
+        ConstraintStatus.VIOLATED, ConstraintStatus.UNKNOWN,
+    ]
