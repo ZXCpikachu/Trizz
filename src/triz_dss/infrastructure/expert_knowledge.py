@@ -1,5 +1,8 @@
 """Хранение начальных авторских гипотез и загрузка их в предметное ядро."""
 
+import json
+from importlib.resources import files
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -121,6 +124,38 @@ def seed_expert_knowledge(session: Session) -> None:
             session.add(SolutionTemplate(
                 id=template_id, title=title, principle_id=principle, rule_id=rule_id,
                 recommendation=recommendation, risks=risks, enabled=True, provenance=PROVENANCE,
+            ))
+
+    session.flush()
+    resource = files("triz_dss.infrastructure").joinpath("data", "workbook_knowledge.json")
+    records = json.loads(resource.read_text(encoding="utf-8"))["rules"]
+    for entry in records:
+        rule_id = "WB_" + entry["id"]
+        fact = f"custom_rule_{rule_id}"
+        scenario = f"workbook_{entry['scenario_fact']}"
+        if session.get(ProductionRule, rule_id) is None:
+            session.add(ProductionRule(
+                id=rule_id, conditions={"all": [
+                    {"fact": "domain", "operator": "equals", "value": entry["domain"]},
+                    {"fact": scenario, "operator": "equals", "value": True},
+                    {"fact": fact, "operator": "equals", "value": True},
+                ]}, conclusion={f"matched_{rule_id}": True}, priority=0, enabled=True,
+                provenance="Данные пользователя TRIZ-KB 1.0; авторская гипотеза; требует проверки",
+                question=entry["question"],
+            ))
+        session.flush()
+        template_id = "WB_" + entry["id"].replace("R-", "S-")
+        if session.get(SolutionTemplate, template_id) is None:
+            details = "\n".join(filter(None, [
+                entry["idea"], "Обоснование: " + entry["rationale"],
+                "Ожидаемое преимущество: " + entry["benefit"],
+                "Этапы: " + entry["steps"], "Показатель: " + entry["metric"],
+                "Критерий: " + entry["criterion"],
+            ]))
+            session.add(SolutionTemplate(
+                id=template_id, title=entry["idea"], principle_id=entry["principle"],
+                rule_id=rule_id, recommendation=details, risks=entry["risks"], enabled=True,
+                provenance="Данные пользователя TRIZ-KB 1.0; авторская гипотеза; требует проверки",
             ))
     session.flush()
 

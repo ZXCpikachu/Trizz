@@ -95,3 +95,27 @@ def applicable_questions(session: Session, facts: dict[str, object]) -> list[tup
         if rule.question is not None and all(evaluate(item, facts) is Truth.TRUE for item in preconditions):
             result.append((f"custom_rule_{rule.id}", rule.question))
     return result
+
+
+def workbook_scenario_questions(session: Session, facts: dict[str, object]) -> list[tuple[str, str]]:
+    """Явное подтверждение предмета и цели, без вывода по словам."""
+    import json
+    from importlib.resources import files
+
+    domain = facts.get("domain")
+    if not isinstance(domain, str) or not domain:
+        return []
+    resource = files("triz_dss.infrastructure").joinpath("data", "workbook_knowledge.json")
+    entries = json.loads(resource.read_text(encoding="utf-8"))["rules"]
+    available = set(session.scalars(
+        select(ProductionRule.id)
+        .join(SolutionTemplate, SolutionTemplate.rule_id == ProductionRule.id)
+        .join(Principle, Principle.id == SolutionTemplate.principle_id)
+        .where(ProductionRule.enabled.is_(True), SolutionTemplate.enabled.is_(True),
+               Principle.enabled.is_(True))
+    ))
+    return [
+        (f"workbook_{entry['scenario_fact']}",
+         f"Ваша задача касается «{entry['object']}» и цели «{entry['goal']}»?")
+        for entry in entries if entry["domain"] == domain.casefold() and "WB_" + entry["id"] in available
+    ]

@@ -30,7 +30,7 @@ from triz_dss.engine.workflow import WorkflowResult, reweight, solve
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
-from triz_dss.infrastructure.rule_editor import applicable_questions
+from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
 from triz_dss.infrastructure.seed import PARAMETERS
 from triz_dss.infrastructure.settings import load_weights, save_weights
 
@@ -153,6 +153,8 @@ class MainWindow(QMainWindow):
             weight_field.valueChanged.connect(self._weights_changed)
         for override_field in self.overrides.values():
             override_field.textChanged.connect(self._invalidate_results)
+        for key in ("domain", "object", "goal"):
+            self.overrides[key].textChanged.connect(self._clear_custom_questions)
         for answer_field in (*self.answers.values(), self.improving, self.worsening):
             answer_field.currentIndexChanged.connect(self._invalidate_results)
 
@@ -225,9 +227,13 @@ class MainWindow(QMainWindow):
     def _sync_custom_questions(self, facts: dict[str, object]) -> None:
         if self.engine is None:
             return
-        with Session(self.engine) as db:
-            questions = applicable_questions(db, facts)
         previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
+        with Session(self.engine) as db:
+            scenario_questions = workbook_scenario_questions(db, facts)
+            active_scenarios = {key for key, _ in scenario_questions}
+            current = {key: value for key, value in previous.items()
+                       if not key.startswith("workbook_") or key in active_scenarios}
+            questions = scenario_questions + applicable_questions(db, {**facts, **current})
         self._clear_custom_questions()
         for key, question in questions:
             combo = QComboBox()
