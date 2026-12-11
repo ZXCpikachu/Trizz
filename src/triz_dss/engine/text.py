@@ -3,6 +3,7 @@
 import re
 from dataclasses import dataclass
 from functools import lru_cache
+from typing import Any
 
 import pymorphy3  # type: ignore[import-untyped]
 
@@ -34,7 +35,10 @@ def tokenize(text: str) -> list[Token]:
     return tokens
 
 
-def analyze(text: str, domain_terms: dict[str, frozenset[str]] | None = None) -> AnalysisSession:
+def analyze(
+    text: str, domain_terms: dict[str, frozenset[str]] | None = None,
+    workbook_lexicon: list[dict[str, Any]] | None = None,
+) -> AnalysisSession:
     text = text.strip()
     if len(text) < 10:
         raise ValueError("Опишите задачу подробнее: не менее 10 символов.")
@@ -62,6 +66,15 @@ def analyze(text: str, domain_terms: dict[str, frozenset[str]] | None = None) ->
         if not (forbidden & set(preceding)) and parsed_verb.tag.POS in {"VERB", "INFN"}:
             session.facts["goal"] = "повысить производительность"
             break
+    if workbook_lexicon:
+        from triz_dss.engine.workbook_lexicon import match_workbook_lexicon
+
+        matched = match_workbook_lexicon(text, workbook_lexicon, session.facts.get("domain"))
+        session.facts["workbook_matches"] = matched
+        for kind in ("object", "goal"):
+            values = matched[kind]
+            if kind not in session.facts and len(values) == 1:
+                session.facts[kind] = values[0]
     matches = list(re.finditer(r"\bбез\s+([^,.!?;]+)", normalized))
     for match in matches:
         session.constraints.append(Constraint(description=match.group(1).strip()))

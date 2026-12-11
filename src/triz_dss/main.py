@@ -33,6 +33,7 @@ from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
 from triz_dss.infrastructure.seed import PARAMETERS
 from triz_dss.infrastructure.settings import load_weights, save_weights
+from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 
 
 class MainWindow(QMainWindow):
@@ -289,7 +290,7 @@ class MainWindow(QMainWindow):
             return analyze(self.input.toPlainText())
         with Session(self.engine) as db:
             terms = load_domain_terms(db)
-        return analyze(self.input.toPlainText(), terms)
+        return analyze(self.input.toPlainText(), terms, load_workbook_lexicon())
 
     def run_analysis(self) -> None:
         self._invalidate_results()
@@ -306,6 +307,12 @@ class MainWindow(QMainWindow):
                  "resources": "Ресурсы", "limits": "Ограничения"}
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
         lines.extend(f"{names[key]}: {facts[key]}" for key in names if facts.get(key))
+        matches = facts.get("workbook_matches", {})
+        if isinstance(matches, dict):
+            for kind, label in (("object", "Возможные объекты"), ("goal", "Возможные цели")):
+                options = matches.get(kind, ())
+                if len(options) > 1 and not facts.get(kind):
+                    lines.append(label + ": " + ", ".join(options))
         candidates = facts.get("domain_candidates", ())
         if isinstance(candidates, tuple) and candidates and not facts.get("domain"):
             lines.append("Возможные области: " + ", ".join(item.name for item in candidates))
