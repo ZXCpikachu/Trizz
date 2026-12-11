@@ -1,0 +1,75 @@
+"""Явные числовые ограничения и измерения конкретного варианта."""
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Final
+
+from triz_dss.engine.constraints import Requirement
+from triz_dss.engine.quantities import Bound, Quantity
+
+
+@dataclass(frozen=True)
+class Measure:
+    key: str
+    label: str
+    unit: str
+
+MEASURES: Final = {
+    "power_w": Measure("power_w", "Мощность", "Вт"),
+    "cost_rub": Measure("cost_rub", "Стоимость", "руб."),
+    "duration_s": Measure("duration_s", "Время", "с"),
+    "mass_kg": Measure("mass_kg", "Масса", "кг"),
+}
+
+_NAMES = {
+    "power_w": re.compile(r"\b(?:мощность|мощности)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
+    "cost_rub": re.compile(r"\b(?:стоимость|стоимости|затраты|затрат)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
+    "duration_s": re.compile(r"\b(?:время|времени|длительность|длительности)\s+(?:должно\s+быть\s+)?$", re.IGNORECASE),
+    "mass_kg": re.compile(r"\b(?:масса|массы|вес|веса)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
+}
+_UNITS = {
+    "power_w": {"Вт": Decimal(1), "кВт": Decimal(1000)},
+    "cost_rub": {"руб.": Decimal(1)},
+    "duration_s": {"мс": Decimal("0.001"), "с": Decimal(1), "мин": Decimal(60), "ч": Decimal(3600)},
+    "mass_kg": {"г": Decimal("0.001"), "кг": Decimal(1)},
+}
+_OPERATORS = {Bound.UPPER_INCLUSIVE: "lte", Bound.UPPER_EXCLUSIVE: "lt",
+              Bound.LOWER_INCLUSIVE: "gte", Bound.LOWER_EXCLUSIVE: "gt"}
+_BOUND_END = re.compile(r"(?:не\s+(?:более|больше|выше|менее|меньше|ниже)|"
+                        r"менее|меньше|ниже|более|больше|выше)\s*$", re.IGNORECASE)
+
+
+def quantitative_requirements(text: str, quantities: list[Quantity]) -> tuple[Requirement, ...]:
+    """Распознать границу только при соседнем явном названии характеристики."""
+    result = []
+    for index, quantity in enumerate(quantities, start=1):
+        if quantity.bound not in _OPERATORS:
+            continue
+        prefix = text[max(0, quantity.start - 100):quantity.start]
+        before_bound = _BOUND_END.sub("", prefix)
+        if before_bound == prefix:
+            continue
+        for key, pattern in _NAMES.items():
+            factor = _UNITS[key].get(quantity.unit)
+            name_match = pattern.search(before_bound)
+            if factor is None or name_match is None:
+                continue
+            preceding = re.split(r"[,.;:!?]", before_bound[:name_match.start()])[-1]
+            if re.search(r"\b(?:снизить|уменьшить|увеличить|повысить|изменение|снижение|рост)\s*$",
+                         preceding, re.IGNORECASE):
+                continue
+            clause = re.split(r"[,.;:!?]", prefix)[-1]
+            optional = bool(re.search(r"\bжелательно\b|\bпо\s+возможности\b",
+                                      clause, re.IGNORECASE))
+            description = f"{MEASURES[key].label}: {quantity.bound.value} {quantity.original}"
+            if optional:
+                description = "Желательно — " + description
+            result.append(Requirement(
+                id=f"numeric_{index}", description=description,
+                condition={"fact": key, "operator": _OPERATORS[quantity.bound],
+                           "value": quantity.value * factor},
+                mandatory=not optional,
+            ))
+            break
+    return tuple(result)

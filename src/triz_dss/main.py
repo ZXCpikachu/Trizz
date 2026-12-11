@@ -1,12 +1,14 @@
 """Начальный настольный интерфейс; реализация продукта пока не завершена."""
 
 import sys
+from decimal import Decimal, InvalidOperation
 
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QInputDialog,
     QLabel,
     QLineEdit,
     QMainWindow,
@@ -21,9 +23,10 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from triz_dss.domain.models import AnalysisSession
-from triz_dss.engine.constraints import textual_requirements
+from triz_dss.domain.models import AnalysisSession, ConstraintStatus
+from triz_dss.engine.constraints import Requirement, check_constraints, textual_requirements
 from triz_dss.engine.facts import apply_overrides
+from triz_dss.engine.measurements import MEASURES, quantitative_requirements
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
 from triz_dss.engine.text import analyze
@@ -43,6 +46,10 @@ class MainWindow(QMainWindow):
         self.engine = engine
         self.last_result: WorkflowResult | None = None
         self.last_matrix_message = ""
+        self.solution_measurements: dict[str, dict[str, Decimal]] = {}
+        self.solution_choices: dict[str, str] = {}
+        self.numeric_requirements: tuple[Requirement, ...] = ()
+        self.excluded_solution_messages: list[str] = []
         self.setWindowTitle("TRIZ DSS — начальная версия")
         self.resize(800, 600)
         self.input = QTextEdit()
@@ -112,6 +119,8 @@ class MainWindow(QMainWindow):
         button.clicked.connect(self.run_analysis)
         solve_button = QPushButton("Сформировать условные рекомендации")
         solve_button.clicked.connect(self.run_solutions)
+        measurement_button = QPushButton("Внести измерение для решения")
+        measurement_button.clicked.connect(self.enter_solution_measurement)
         reset_button = QPushButton("Новая задача")
         reset_button.clicked.connect(self.reset_task)
         edit_button = QPushButton("Редактировать шаблоны решений")
@@ -138,6 +147,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(save_weights_button)
         layout.addWidget(self.weights_status)
         layout.addWidget(solve_button)
+        layout.addWidget(measurement_button)
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
         layout.addWidget(rules_button)
@@ -161,6 +171,10 @@ class MainWindow(QMainWindow):
             answer_field.currentIndexChanged.connect(self._invalidate_results)
 
     def _invalidate_results(self) -> None:
+        self.solution_measurements.clear()
+        self.solution_choices.clear()
+        self.numeric_requirements = ()
+        self.excluded_solution_messages.clear()
         if self.last_result is not None:
             self.last_result = None
             self.output.setPlainText("Данные изменились. Сформируйте рекомендации заново.")
@@ -328,6 +342,47 @@ class MainWindow(QMainWindow):
             lines.extend(f"• {question.text}" for question in questions)
         self.output.setPlainText("\n".join(lines))
 
+    def enter_solution_measurement(self) -> None:
+        """Пользователь указывает измерение именно для выбранного варианта."""
+        if not self.solution_choices or not self.numeric_requirements:
+            QMessageBox.information(self, "Измерение", "Сначала сформируйте рекомендации для задачи "
+                                    "с распознанным числовым ограничением.")
+            return
+        labels = [f"{key} — {title}" for key, title in self.solution_choices.items()]
+        selected, accepted = QInputDialog.getItem(self, "Решение", "Выберите решение", labels, 0, False)
+        if not accepted:
+            return
+        template_id = selected.split(" — ", 1)[0]
+        keys = sorted({item.condition["fact"] for item in self.numeric_requirements
+                       if item.condition.get("fact") in MEASURES})
+        metric_labels = [f"{MEASURES[key].label} ({MEASURES[key].unit})" for key in keys]
+        metric, accepted = QInputDialog.getItem(self, "Показатель", "Выберите показатель",
+                                                metric_labels, 0, False)
+        if not accepted:
+            return
+        key = keys[metric_labels.index(metric)]
+        existing = self.solution_measurements.get(template_id, {}).get(key)
+        raw, accepted = QInputDialog.getText(
+            self, "Измеренное значение",
+            f"Укажите значение для выбранного решения в {MEASURES[key].unit}. "
+            "Пустое поле удаляет значение.",
+            text="" if existing is None else str(existing),
+        )
+        if not accepted:
+            return
+        if not raw.strip():
+            self.solution_measurements.get(template_id, {}).pop(key, None)
+        else:
+            try:
+                value = Decimal(raw.strip().replace(",", "."))
+                if not value.is_finite() or value < 0:
+                    raise ValueError
+            except (InvalidOperation, ValueError):
+                QMessageBox.warning(self, "Ошибка", "Укажите конечное неотрицательное число.")
+                return
+            self.solution_measurements.setdefault(template_id, {})[key] = value
+        self.run_solutions()
+
     def run_solutions(self) -> None:
         try:
             session = self._analyze()
@@ -355,9 +410,26 @@ class MainWindow(QMainWindow):
         manual_limits = facts.get("limits")
         if isinstance(manual_limits, str) and manual_limits.strip():
             descriptions.append(manual_limits.strip())
-        requirements = textual_requirements(tuple(dict.fromkeys(descriptions)))
-        result = solve(facts, matrix, mandatory_constraints_present=bool(requirements),
-                       requirements=requirements, rules=rules, templates=templates, weights=self._weights())
+        numeric = quantitative_requirements(session.text, session.facts["quantities"])
+        represented = {f"{session.facts['quantities'][int(item.id.split('_')[1]) - 1].bound.value} "
+                       f"{session.facts['quantities'][int(item.id.split('_')[1]) - 1].original}"
+                       for item in numeric}
+        descriptions = [description for description in descriptions if description not in represented]
+        requirements = textual_requirements(tuple(dict.fromkeys(descriptions))) + numeric
+        result = solve(facts, matrix, mandatory_constraints_present=False,
+                       requirements=requirements, solution_facts=self.solution_measurements,
+                       rules=rules, templates=templates, weights=self._weights())
+        self.numeric_requirements = numeric
+        self.excluded_solution_messages = []
+        for template_id, measurements in self.solution_measurements.items():
+            for check in check_constraints(numeric, measurements):
+                if check.requirement.mandatory and check.status is ConstraintStatus.VIOLATED:
+                    title = self.solution_choices.get(template_id, template_id)
+                    self.excluded_solution_messages.append(
+                        f"Исключено: {title} — ограничение «{check.requirement.description}» "
+                        "нарушено по указанному вами значению."
+                    )
+        self.solution_choices.update({item.template.id: item.template.title for item in result.recommendations})
         self.last_result = result
         if improving is None or worsening is None:
             self.last_matrix_message = "Ячейка матрицы не выбрана."
@@ -372,7 +444,8 @@ class MainWindow(QMainWindow):
     def _render_results(self, result: WorkflowResult) -> None:
         lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
                  "Рейтинг не является вероятностью успеха.", self.last_matrix_message]
-        if not result.recommendations:
+        lines.extend(self.excluded_solution_messages)
+        if not result.recommendations and not self.excluded_solution_messages:
             lines.append("Недостаточно подтверждённых фактов или подходящих правил в базе.")
         for item in result.recommendations:
             score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
@@ -383,6 +456,8 @@ class MainWindow(QMainWindow):
             for check in item.constraint_checks:
                 status = {"unknown": "не проверено", "satisfied": "соблюдено",
                           "violated": "нарушено"}[check.status.value]
+                if check.requirement.id.startswith("numeric_") and check.status is not ConstraintStatus.UNKNOWN:
+                    status += " по введённому значению"
                 lines.append(f"  Ограничение «{check.requirement.description}»: {status}")
             for key, value in item.rating.normalized.items():
                 label = "нет данных" if value is None else f"{value:.2f}"

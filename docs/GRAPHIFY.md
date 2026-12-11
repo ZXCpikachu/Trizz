@@ -22,7 +22,7 @@ Graphify — отдельный инструмент разработчика, �
 
 ```powershell
 py -3.12 -m venv .graphify-venv
-& .\.graphify-venv\Scripts\python.exe -m pip install graphifyy==0.9.129 matplotlib==3.11.2
+& .\.graphify-venv\Scripts\python.exe -m pip install graphifyy==0.9.129 matplotlib==3.11.2 scipy==1.18.1
 ```
 
 Для полного повторного построения именно структурного графа:
@@ -33,4 +33,4 @@ py -3.12 -m venv .graphify-venv
 & .\.graphify-venv\Scripts\python.exe -m graphify export svg
 ```
 
-Установка Graphify из интернета нужна только разработчику. Само приложение по-прежнему предназначено для автономной работы. Источник инструмента: [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify).
+Для экспорта SVG крупного графа NetworkX использует SciPy. Установка Graphify и SciPy из интернета нужна только разработчику. Само приложение по-прежнему предназначено для автономной работы. Источник инструмента: [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify).

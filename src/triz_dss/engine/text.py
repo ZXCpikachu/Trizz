@@ -109,7 +109,7 @@ def analyze(
             description = f"{quantity.bound.value} {quantity.original}"
             if all(item.description != description for item in session.constraints):
                 session.constraints.append(Constraint(description=description))
-    if session.facts.get("goal"):
+    if session.facts.get("goal") == "повысить производительность":
         for match in matches:
             session.contradictions.append(Contradiction(
                 kind="потенциальное техническое", improving="производительность",
