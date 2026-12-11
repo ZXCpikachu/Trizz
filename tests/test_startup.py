@@ -7,6 +7,7 @@ import sys
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session
 
+from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.models import PrincipleReference, ProductionRule, SolutionTemplate
 
 
@@ -38,3 +39,4 @@ raise SystemExit(main())
         assert session.scalar(select(func.count()).select_from(PrincipleReference)) == 40
         assert session.scalar(select(func.count()).select_from(ProductionRule)) == 5
         assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 5
+        assert lookup_matrix(session, 39, 34) == (1, 10, 25, 32)

@@ -14,12 +14,6 @@ from triz_dss.infrastructure.models import (
     Principle,
 )
 
-# Эти два набора совпали в двух транскрипциях, но расходятся с TRIZ Akademie.
-# Фильтр применяется только к исходным записям с их источником и значениями.
-_DISPUTED_SEED = {(2, 21): frozenset((15, 19, 18, 22)),
-                  (7, 28): frozenset((25, 26, 28))}
-_SEED_SOURCE = "Совпадающие ячейки двух транскрипций классической матрицы"
-
 
 @dataclass(frozen=True)
 class MatrixEntry:
@@ -66,9 +60,4 @@ def lookup_matrix(session: Session, improving: int, worsening: int) -> tuple[int
                                                    MatrixCell.worsening_id == worsening))
     if cell is None:
         return None
-    principles = tuple(sorted(link.principle_id for link in cell.principles))
-    disputed = _DISPUTED_SEED.get((improving, worsening))
-    source = session.get(KnowledgeSource, cell.source_id)
-    if disputed is not None and frozenset(principles) == disputed and source is not None and source.title == _SEED_SOURCE:
-        return None
-    return principles
+    return tuple(sorted(link.principle_id for link in cell.principles))

@@ -109,15 +109,39 @@ def seed_agreed_matrix_cells(session: Session) -> None:
     Отсутствие ячейки не означает подтверждённую пустоту. Сверка источников
     не заменяет полную проверку по оригинальному изданию матрицы.
     """
+    _seed_matrix_resource(
+        session, "matrix_agreed.json", 1185,
+        "Совпадающие ячейки двух транскрипций классической матрицы",
+        "https://github.com/Antropocosmist/triz-engineering-solver/blob/main/resources/contradiction_matrix.json"
+        " ; https://github.com/sorunokoe/TRIZ-Skills/blob/main/matrix.md",
+    )
+
+
+def seed_corroborated_matrix_cells(session: Session) -> None:
+    """Добавить недостающие ячейки, сверенные по опубликованным таблицам."""
+    _seed_matrix_resource(
+        session, "matrix_corroborated.json", 63,
+        "Матрица ТРИЗ: сверка TRIZ Akademie, Каплана, Фонда Альтшуллера и ТПУ",
+        "docs/MATRIX_SOURCES.md"
+        " ; https://triz-akademie.de/downloads-von-der-triz-akademie/"
+        " ; https://triz.help/content/TRIZ/Modules/400-TRIZ-References/TRIZ-related/Stan%20Kaplan-Intro-to-TRIZ.pdf#page=54"
+        " ; https://www.altshuller.ru/triz/technique2.asp"
+        " ; https://portal.tpu.ru/SHARED/s/SUHANOV/academic/TRIZ/table_0.pdf",
+    )
+
+
+def _seed_matrix_resource(
+    session: Session, filename: str, expected_cells: int, title: str, reference: str
+) -> None:
     import json
     from importlib.resources import files
 
     from sqlalchemy import select
 
-    resource = files("triz_dss.infrastructure").joinpath("data/matrix_agreed.json")
+    resource = files("triz_dss.infrastructure").joinpath("data", filename)
     raw = json.loads(resource.read_text(encoding="utf-8"))
-    if not isinstance(raw, dict) or len(raw) != 1185:
-        raise ValueError("Повреждён файл матрицы: ожидается 1185 записей")
+    if not isinstance(raw, dict) or len(raw) != expected_cells:
+        raise ValueError(f"Повреждён файл {filename}: ожидается {expected_cells} записей")
     parsed: list[tuple[int, int, list[int]]] = []
     for key, values in raw.items():
         try:
@@ -125,7 +149,7 @@ def seed_agreed_matrix_cells(session: Session) -> None:
             if len(parts) != 2:
                 raise ValueError
             row, col = (int(value) for value in parts)
-            if not (1 <= row <= 39 and 1 <= col <= 39 and row != col):
+            if key != f"{row},{col}" or not (1 <= row <= 39 and 1 <= col <= 39 and row != col):
                 raise ValueError
             if (not isinstance(values, list) or not values
                     or any(type(value) is not int or not 1 <= value <= 40 for value in values)
@@ -135,14 +159,9 @@ def seed_agreed_matrix_cells(session: Session) -> None:
             raise ValueError(f"Некорректная ячейка матрицы: {key}") from exc
         parsed.append((row, col, list(dict.fromkeys(values))))
 
-    title = "Совпадающие ячейки двух транскрипций классической матрицы"
     source = session.scalar(select(KnowledgeSource).where(KnowledgeSource.title == title))
     if source is None:
-        source = KnowledgeSource(
-            title=title,
-            reference=("https://github.com/Antropocosmist/triz-engineering-solver/blob/main/resources/contradiction_matrix.json"
-                       " ; https://github.com/sorunokoe/TRIZ-Skills/blob/main/matrix.md"),
-        )
+        source = KnowledgeSource(title=title, reference=reference)
         session.add(source)
         session.flush()
     existing = set(session.execute(select(MatrixCell.improving_id, MatrixCell.worsening_id)).all())

@@ -374,6 +374,7 @@ def main() -> int:
     from triz_dss.infrastructure.principle_reference import seed_principle_references
     from triz_dss.infrastructure.seed import (
         seed_agreed_matrix_cells,
+        seed_corroborated_matrix_cells,
         seed_parameters,
         seed_principles,
         seed_verified_matrix_cells,
@@ -389,6 +390,7 @@ def main() -> int:
             seed_domains(session)
             seed_verified_matrix_cells(session)
             seed_agreed_matrix_cells(session)
+            seed_corroborated_matrix_cells(session)
             seed_expert_knowledge(session)
             session.commit()
     except (OSError, SQLAlchemyError, CommandError, ValueError) as exc:
