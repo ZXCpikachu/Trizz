@@ -28,7 +28,8 @@ def match_workbook_lexicon(
         kind = entry["kind"]
         if kind not in results or not isinstance(phrase, str) or not phrase.strip():
             continue
-        if domain and entry.get("domain") and domain != entry["domain"]:
+        if (domain and entry.get("domain") and domain != entry["domain"]
+                and domain not in entry.get("related", ())):
             continue
         needle = _lemmas(phrase)
         if not needle:

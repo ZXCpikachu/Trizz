@@ -50,6 +50,7 @@ from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import load_weights, save_weights
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 from triz_dss.infrastructure.xlsx_dictionary import load_aliases
+from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
 from triz_dss.style import STYLE
 
 
@@ -423,7 +424,8 @@ class MainWindow(QMainWindow):
             active_scenarios = {key for key, _ in scenario_questions}
             current = {key: value for key, value in previous.items()
                        if not key.startswith("workbook_") or key in active_scenarios}
-            questions = applicable_questions(db, {**facts, **current}) + scenario_questions
+            questions = scenario_prompts(db, {**facts, **current})
+            questions += applicable_questions(db, {**facts, **current}) + scenario_questions
         self._clear_custom_questions()
         for key, question in questions:
             combo = QComboBox()
@@ -537,7 +539,7 @@ class MainWindow(QMainWindow):
         if self.custom_answers:
             self.notice.setText(
                 f"Дополнительные вопросы слева: {len(self.custom_answers)}. "
-                "Подтвердите только подходящие условия."
+                "После ответа нажмите «Сформировать решения», чтобы увидеть следующие вопросы."
             )
         else:
             self.notice.setText("Проверьте характеристики и ответьте на вопросы слева.")

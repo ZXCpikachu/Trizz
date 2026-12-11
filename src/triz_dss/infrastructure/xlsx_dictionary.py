@@ -1,7 +1,8 @@
 """Предпросмотр и транзакционное добавление словаря из книги XLSX."""
 
+from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 from zipfile import ZipFile
@@ -11,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from triz_dss.engine.text import tokenize
 from triz_dss.infrastructure.domain_repository import list_domains, parse_keywords
-from triz_dss.infrastructure.models import Domain, DomainKeyword, LexicalAlias
+from triz_dss.infrastructure.models import Domain, DomainKeyword, LexicalAlias, ProductionRule
+from triz_dss.infrastructure.xlsx_scenarios import PROFILE, Pair, parse_scenarios
 
 AliasKey = tuple[str, str, str]
 
@@ -23,6 +25,7 @@ class DictionaryPlan:
     aliases: dict[AliasKey, str]
     skipped: int
     other_sheets: list[str]
+    pairs: list[Pair] = field(default_factory=list)
 
     def summary(self) -> str:
         examples = [f"{name}: {phrase} → {canonical}"
@@ -33,7 +36,8 @@ class DictionaryPlan:
             f"Выражений для объектов и целей: {len(self.aliases)}.\n"
             f"Пропущено строк словаря: {self.skipped} "
             "(дубли, отключённые области, контекстные и неподдерживаемые термины).\n"
-            "Веса не применяются. Правила и решения не загружаются.\n"
+            "Веса не применяются.\n"
+            f"Новых правил с шаблонами: {len(self.pairs)}. Гипотезы требуют проверки.\n"
             "Необработанные листы: " + (", ".join(self.other_sheets) or "нет")
             + ("\n\nПримеры добавлений:\n" + "\n".join(examples[:4]) if examples else "")
         )
@@ -110,7 +114,9 @@ def preview_dictionary(path: Path, db: Session) -> DictionaryPlan:
             domain = domains[ref]
             kind, phrase = row["term_type"].casefold(), row["term"].casefold()
             if (not domain or kind not in {"domain", "object", "goal"}
-                    or _flag(row, "context_required", where, False)
+                    or (row.get("context_required", "").casefold() not in {"", "false", "0", "нет"}
+                        and not (kind == "object" and row.get("context_required") == row.get("canonical_term")
+                                 and PROFILE <= sheets.keys()))
                     or _flag(row, "is_ambiguous", where, False)):
                 plan.skipped += 1
                 continue
@@ -141,12 +147,23 @@ def preview_dictionary(path: Path, db: Session) -> DictionaryPlan:
                 plan.aliases[key] = canonical
             if domain.casefold() not in existing:
                 plan.domains.add(domain)
+        if PROFILE <= sheets.keys():
+            try:
+                plan.pairs = parse_scenarios(sheets, domains, db)
+            except KeyError as exc:
+                raise ValueError(f"Отсутствует связанная запись {exc}") from exc
+            plan.other_sheets = [s for s in plan.other_sheets if s.strip().casefold() not in PROFILE]
+            plan.domains.update(name for name in domains.values()
+                                if name and name.casefold() not in existing)
         return plan
     finally:
         book.close()
 
 
 def apply_dictionary(plan: DictionaryPlan, db: Session) -> None:
+    db.add_all([rule for rule, _ in plan.pairs])
+    db.flush()
+    db.add_all([template for _, template in plan.pairs])
     domains = {d.name: d for d in list_domains(db)}
     for name in sorted(plan.domains):
         domain = Domain(name=name, enabled=True, provenance="Импорт словаря XLSX")
@@ -163,7 +180,15 @@ def apply_dictionary(plan: DictionaryPlan, db: Session) -> None:
     db.flush()
 
 
-def load_aliases(db: Session) -> list[dict[str, str]]:
+def load_aliases(db: Session) -> list[dict[str, Any]]:
+    links: dict[tuple[str, str, str], set[str]] = defaultdict(set)
+    for flow in db.scalars(select(ProductionRule.flow).where(
+            ProductionRule.enabled.is_(True), ProductionRule.flow.is_not(None))):
+        if flow:
+            for kind in ("object", "goal"):
+                for name in flow["domains"]:
+                    links[name, kind, flow[kind]].update(flow["domains"])
     query = select(LexicalAlias, Domain.name).join(Domain).where(Domain.enabled.is_(True))
     return [{"domain": name, "kind": item.kind, "phrase": item.phrase,
+             "related": links.get((name, item.kind, item.canonical), set()),
              "canonical": item.canonical} for item, name in db.execute(query)]

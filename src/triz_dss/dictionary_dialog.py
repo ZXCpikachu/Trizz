@@ -34,7 +34,7 @@ class DictionaryButton(QPushButton):
     imported = Signal()
 
     def __init__(self, engine: Engine | None) -> None:
-        super().__init__("Импорт словаря из Excel")
+        super().__init__("Импорт знаний из Excel")
         self.engine = engine
         self.setEnabled(engine is not None)
         self.clicked.connect(self.choose)
@@ -42,7 +42,7 @@ class DictionaryButton(QPushButton):
     def choose(self) -> None:
         from PySide6.QtWidgets import QFileDialog
 
-        name, _ = QFileDialog.getOpenFileName(self, "Выберите словарь", "", "Excel (*.xlsx)")
+        name, _ = QFileDialog.getOpenFileName(self, "Выберите книгу знаний", "", "Excel (*.xlsx)")
         if name and self.engine is not None:
             self.setEnabled(False)
             self.setText("Проверяем книгу…")
@@ -53,16 +53,16 @@ class DictionaryButton(QPushButton):
     def confirm(self) -> None:
         self.job.deleteLater()
         self.setEnabled(True)
-        self.setText("Импорт словаря из Excel")
+        self.setText("Импорт знаний из Excel")
         plan = self.job.plan
         if plan is None:
             QMessageBox.warning(self, "Ошибка чтения", self.job.error)
             return
-        if not plan.aliases and not plan.keywords:
+        if not (plan.aliases or plan.keywords or plan.pairs or plan.domains):
             QMessageBox.information(self, "Нет новых терминов", plan.summary())
             return
         dialog = QMessageBox(self)
-        dialog.setWindowTitle("Добавить слова в базу?")
+        dialog.setWindowTitle("Добавить знания в базу?")
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText(plan.summary())
         dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
@@ -78,4 +78,4 @@ class DictionaryButton(QPushButton):
             QMessageBox.warning(self, "Импорт отменён", "Проверьте базу и повторите загрузку.")
             return
         self.imported.emit()
-        QMessageBox.information(self, "Словарь обновлён", "Запустите анализ задачи заново.")
+        QMessageBox.information(self, "База знаний обновлена", "Запустите анализ задачи заново.")

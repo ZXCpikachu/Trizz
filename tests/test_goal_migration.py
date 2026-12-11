@@ -2,6 +2,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import MetaData, Table
 from sqlalchemy.orm import Session
 
 from triz_dss.infrastructure import database
@@ -24,14 +25,14 @@ def test_upgrade_updates_only_unchanged_default_rules(tmp_path):
     with engine.begin() as connection:
         config.attributes["connection"] = connection
         command.upgrade(config, "0006")
-    with Session(engine) as session:
-        session.add_all([
-            ProductionRule(id="IT_REPEAT", conditions=old_conditions("repeated_operations"),
-                           conclusion={}, priority=0, enabled=True, provenance="test"),
-            ProductionRule(id="IT_VARIABLE", conditions={"fact": "custom", "operator": "exists"},
-                           conclusion={}, priority=0, enabled=True, provenance="test"),
-        ])
-        session.commit()
+        # Use the actual 0006 schema, independent of later ORM columns.
+        rules = Table("production_rules", MetaData(), autoload_with=connection)
+        for key, condition in (("IT_REPEAT", old_conditions("repeated_operations")),
+                               ("IT_VARIABLE", {"fact": "custom", "operator": "exists"})):
+            connection.execute(rules.insert().values(
+                id=key, conditions=condition, conclusion={}, priority=0,
+                enabled=True, provenance="test",
+            ))
     migrate(engine)
     with Session(engine) as session:
         migrated = session.get(ProductionRule, "IT_REPEAT")
