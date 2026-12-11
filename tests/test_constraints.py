@@ -12,7 +12,7 @@ def test_constraint_truth_and_unknown():
 
 
 def test_mandatory_constraint_filters_only_confirmed_violation():
-    facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+    facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
     requirement = Requirement("power", "Не более 100 Вт",
                               {"fact": "power", "operator": "lte", "value": 100})
     assert not solve(facts, requirements=(requirement,), solution_facts={"cache": {"power": 101}}).recommendations
@@ -24,7 +24,7 @@ def test_mandatory_constraint_filters_only_confirmed_violation():
 
 
 def test_optional_constraint_changes_rating_without_filtering():
-    facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+    facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
     requirement = Requirement("budget", "В пределах бюджета",
                               {"fact": "cost", "operator": "lte", "value": 10}, mandatory=False)
     good = solve(facts, requirements=(requirement,), solution_facts={"cache": {"cost": 5}}).recommendations[0]
@@ -33,7 +33,7 @@ def test_optional_constraint_changes_rating_without_filtering():
 
 
 def test_unknown_optional_constraint_does_not_claim_complete_score():
-    facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+    facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
     requirements = (
         Requirement("budget", "Бюджет", {"fact": "cost", "operator": "lte", "value": 10}, False),
         Requirement("time", "Время", {"fact": "time", "operator": "lte", "value": 10}, False),

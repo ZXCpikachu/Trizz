@@ -45,6 +45,7 @@ def _rule(rule_id: str, fact: str) -> Rule:
     return Rule(rule_id, {"all": [
         {"fact": "domain", "operator": "equals", "value": "информационные технологии"},
         {"fact": "object", "operator": "equals", "value": "сервер"},
+        {"fact": "goal", "operator": "equals", "value": "повысить производительность"},
         {"fact": fact, "operator": "equals", "value": True},
     ]}, {f"matched_{rule_id}": True})
 

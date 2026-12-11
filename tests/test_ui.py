@@ -107,3 +107,15 @@ def test_ambiguous_domain_is_shown_for_user_selection(qtbot):
     window.run_analysis()
     assert "Область: медицина" in window.output.toPlainText()
     assert "Возможные области:" not in window.output.toPlainText()
+
+
+def test_server_optimization_requires_explicit_goal(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Не увеличивать производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Кеширование" not in window.output.toPlainText()
+    window.overrides["goal"].setText("повысить производительность")
+    window.run_solutions()
+    assert "Кеширование" in window.output.toPlainText()

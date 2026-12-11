@@ -22,7 +22,7 @@ def test_seed_preserves_edits_and_scenario_uses_database(tmp_path):
         session.commit()
         seed_expert_knowledge(session)
         rules, templates = load_expert_knowledge(session)
-        facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+        facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
         result = solve(facts, rules=rules, templates=templates)
         assert result.recommendations[0].template.title == "Проверяемый пользователем шаблон"
         rule = session.get(ProductionRule, "IT_REPEAT")
@@ -39,7 +39,7 @@ def test_empty_database_does_not_fall_back_to_builtin_rules(tmp_path):
     migrate(engine)
     with Session(engine) as session:
         rules, templates = load_expert_knowledge(session)
-        facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+        facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
         assert not solve(facts, rules=rules, templates=templates).recommendations
 
 
@@ -80,7 +80,7 @@ def test_disabled_principle_removes_linked_recommendation(tmp_path):
         principle.enabled = False
         session.commit()
         rules, templates = load_expert_knowledge(session)
-        facts = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+        facts = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность", "repeated_operations": True}
         assert not solve(facts, rules=rules, templates=templates).recommendations
 
 

@@ -3,7 +3,7 @@ from triz_dss.engine.workflow import solve
 
 def test_workflow_uses_confirmed_facts_and_returns_all_assessments():
     facts = {"domain": "информационные технологии", "object": "сервер",
-             "repeated_operations": True, "variable_load": False}
+             "goal": "повысить производительность", "repeated_operations": True, "variable_load": False}
     result = solve(facts, (1, 10))
     assert len(result.assessments) == 40
     assert [r.template.id for r in result.recommendations] == ["cache"]
@@ -21,10 +21,17 @@ def test_no_recommendations_without_confirmation():
 
 
 def test_new_expert_hypotheses_require_individual_confirmation():
-    base = {"domain": "информационные технологии", "object": "сервер"}
+    base = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность"}
     assert not solve(base).recommendations
     result = solve({**base, "redundant_operations": True, "precomputation_possible": False})
     assert [item.template.id for item in result.recommendations] == ["eliminate"]
     result = solve({**base, "redundant_operations": False, "precomputation_possible": True})
     assert [item.template.id for item in result.recommendations] == ["precompute"]
     assert result.recommendations[0].conditional
+
+
+def test_server_optimizations_require_matching_goal():
+    base = {"domain": "информационные технологии", "object": "сервер", "repeated_operations": True}
+    assert not solve(base).recommendations
+    assert not solve({**base, "goal": "снизить стоимость"}).recommendations
+    assert solve({**base, "goal": "повысить производительность"}).recommendations
