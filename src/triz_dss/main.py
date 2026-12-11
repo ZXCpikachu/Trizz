@@ -32,6 +32,7 @@ from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.rule_editor import applicable_questions
 from triz_dss.infrastructure.seed import PARAMETERS
+from triz_dss.infrastructure.settings import load_weights, save_weights
 
 
 class MainWindow(QMainWindow):
@@ -77,6 +78,15 @@ class MainWindow(QMainWindow):
                 combo.addItem(f"{index}. {name}", index)
         form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
         form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
+        initial_weights = dict(DEFAULT_WEIGHTS)
+        settings_notice = "Стандартные веса"
+        if self.engine is not None:
+            try:
+                with Session(self.engine) as db:
+                    initial_weights = load_weights(db)
+                settings_notice = "Загружены локальные настройки весов"
+            except (ValueError, TypeError, SQLAlchemyError):
+                settings_notice = "Не удалось загрузить веса; используются стандартные"
         self.weight_fields: dict[str, QDoubleSpinBox] = {}
         self.weight_names = {"goal": "Соответствие цели", "constraints": "Ограничения",
                              "principle": "Применимость приёма", "feasibility": "Реализуемость",
@@ -86,11 +96,16 @@ class MainWindow(QMainWindow):
             weight_field = QDoubleSpinBox()
             weight_field.setRange(0, 100)
             weight_field.setDecimals(2)
-            weight_field.setValue(DEFAULT_WEIGHTS[key])
+            weight_field.setValue(initial_weights[key])
             self.weight_fields[key] = weight_field
             form.addRow(f"Вес: {label}", weight_field)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
+        save_weights_button = QPushButton("Сохранить веса")
+        save_weights_button.setEnabled(self.engine is not None)
+        save_weights_button.clicked.connect(self.save_weights)
+        self.weights_status = QLabel(settings_notice)
+        self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
         button.clicked.connect(self.run_analysis)
         solve_button = QPushButton("Сформировать условные рекомендации")
@@ -118,6 +133,8 @@ class MainWindow(QMainWindow):
         layout.addLayout(form)
         layout.addLayout(self.custom_form)
         layout.addWidget(reset_weights)
+        layout.addWidget(save_weights_button)
+        layout.addWidget(self.weights_status)
         layout.addWidget(solve_button)
         layout.addWidget(reset_button)
         layout.addWidget(edit_button)
@@ -154,7 +171,20 @@ class MainWindow(QMainWindow):
             field.blockSignals(previous)
         self._weights_changed()
 
+    def save_weights(self) -> None:
+        if self.engine is None:
+            return
+        try:
+            with Session(self.engine) as db:
+                save_weights(db, self._weights())
+                db.commit()
+        except (ValueError, TypeError, SQLAlchemyError) as exc:
+            self.weights_status.setText(f"Не удалось сохранить веса: {exc}")
+            return
+        self.weights_status.setText("Веса сохранены")
+
     def _weights_changed(self) -> None:
+        self.weights_status.setText("Веса изменены; для сохранения нажмите «Сохранить веса»")
         if self.last_result is None:
             return
         try:

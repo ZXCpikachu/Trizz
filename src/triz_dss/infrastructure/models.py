@@ -95,3 +95,9 @@ class DomainKeyword(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id"), nullable=False, index=True)
     term: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+class ApplicationSetting(Base):
+    __tablename__ = "application_settings"
+    key: Mapped[str] = mapped_column(String(100), primary_key=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
