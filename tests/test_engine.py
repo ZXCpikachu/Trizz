@@ -80,7 +80,7 @@ class SelectionTests(unittest.TestCase):
 
     def test_missing_questions_do_not_repeat(self):
         questions = missing_questions({"object": "сервер"}, {"resources"})
-        self.assertEqual([question.id for question in questions], ["goal", "limits"])
+        self.assertEqual([question.id for question in questions], ["domain", "goal", "limits"])
 
 
 if __name__ == "__main__":

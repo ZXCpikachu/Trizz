@@ -3,9 +3,11 @@
 import sys
 from decimal import Decimal, InvalidOperation
 
+from PySide6.QtCore import QSignalBlocker
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
+    QCompleter,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -28,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
 from triz_dss.engine.constraints import Requirement, check_constraints, textual_requirements
+from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.facts import apply_overrides
 from triz_dss.engine.measurements import MEASURES, quantitative_requirements
 from triz_dss.engine.questions import missing_questions
@@ -62,6 +65,7 @@ class MainWindow(QMainWindow):
         self.output.setReadOnly(True)
         self.answers: dict[str, QComboBox] = {}
         form = QFormLayout()
+        self.server_form = QFormLayout()
         settings_form = QFormLayout()
         self.overrides: dict[str, QLineEdit] = {}
         self.custom_answers: dict[str, QComboBox] = {}
@@ -72,7 +76,17 @@ class MainWindow(QMainWindow):
             field = QLineEdit()
             field.setPlaceholderText("Необязательно: уточните или исправьте предположение")
             self.overrides[key] = field
-            form.addRow(label, field)
+            if key == "domain":
+                self.domain_choice = QComboBox()
+                self.domain_choice.setEditable(True)
+                self.domain_choice.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                self.domain_choice.setLineEdit(field)
+                completer = QCompleter(self.domain_choice.model(), self.domain_choice)
+                completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+                self.domain_choice.setCompleter(completer)
+                form.addRow(label, self.domain_choice)
+            else:
+                form.addRow(label, field)
         for key, label in (("repeated_operations", "Есть повторяющиеся вычисления?"),
                            ("variable_load", "Нагрузка меняется во времени?"),
                            ("independent_operations", "Есть независимые операции?"),
@@ -83,7 +97,7 @@ class MainWindow(QMainWindow):
             combo.addItem("Да", True)
             combo.addItem("Нет", False)
             self.answers[key] = combo
-            form.addRow(label, combo)
+            self.server_form.addRow(label, combo)
         self.improving = QComboBox()
         self.worsening = QComboBox()
         for combo in (self.improving, self.worsening):
@@ -159,6 +173,7 @@ class MainWindow(QMainWindow):
         hint.setWordWrap(True)
         questions_layout.addWidget(hint)
         questions_layout.addLayout(form)
+        questions_layout.addLayout(self.server_form)
         questions_layout.addLayout(self.custom_form)
 
         results_group = QGroupBox("3. Получите рекомендации")
@@ -197,6 +212,9 @@ class MainWindow(QMainWindow):
         tabs.addTab(settings_page, "Матрица и оценка")
         tabs.addTab(knowledge_page, "База знаний")
         self.setCentralWidget(tabs)
+        self._refresh_domains()
+        self._hide_server_questions()
+        self.domain_choice.activated.connect(self._domain_selected)
         self.input.textChanged.connect(self._input_changed)
         for weight_field in self.weight_fields.values():
             weight_field.valueChanged.connect(self._weights_changed)
@@ -204,6 +222,8 @@ class MainWindow(QMainWindow):
             override_field.textChanged.connect(self._invalidate_results)
         for key in ("domain", "object", "goal"):
             self.overrides[key].textChanged.connect(self._clear_custom_questions)
+        for key in ("domain", "object"):
+            self.overrides[key].textChanged.connect(self._hide_server_questions)
         for answer_field in (*self.answers.values(), self.improving, self.worsening):
             answer_field.currentIndexChanged.connect(self._invalidate_results)
 
@@ -249,14 +269,38 @@ class MainWindow(QMainWindow):
             return
         self._render_results(self.last_result)
 
+    def _refresh_domains(self) -> None:
+        names = sorted(DOMAIN_TERMS)
+        if self.engine is not None:
+            with Session(self.engine) as db:
+                names = sorted(load_domain_terms(db))
+        field = self.overrides["domain"]
+        current = field.text()
+        with QSignalBlocker(self.domain_choice), QSignalBlocker(field):
+            self.domain_choice.clear()
+            self.domain_choice.addItems(names)
+            self.domain_choice.setCurrentIndex(self.domain_choice.findText(current))
+            field.setText(current)
+        field.setPlaceholderText("Выберите область или введите свою")
+
+    def _domain_selected(self) -> None:
+        if len(self.input.toPlainText().strip()) >= 10:
+            self.run_analysis()
+
+    def _hide_server_questions(self) -> None:
+        for widget in self.answers.values():
+            self.server_form.setRowVisible(widget, False)
+            widget.setCurrentIndex(0)
+
     def _input_changed(self) -> None:
         """Не переносить уточнения и выбор матрицы между изменёнными задачами."""
         self._invalidate_results()
         for field in self.overrides.values():
             field.clear()
         self._clear_custom_questions()
-        for widget in self.answers.values():
-            widget.setCurrentIndex(0)
+        self._hide_server_questions()
+        self.domain_choice.setCurrentIndex(-1)
+        self.overrides["domain"].setPlaceholderText("Выберите область или введите свою")
         self.improving.setCurrentIndex(0)
         self.worsening.setCurrentIndex(0)
         self.output.clear()
@@ -271,6 +315,9 @@ class MainWindow(QMainWindow):
 
             dialog = DomainDialog(self.engine)
             dialog.exec()
+            self._refresh_domains()
+            self._clear_custom_questions()
+            self._hide_server_questions()
 
     def _clear_custom_questions(self) -> None:
         while self.custom_form.rowCount():
@@ -278,6 +325,12 @@ class MainWindow(QMainWindow):
         self.custom_answers.clear()
 
     def _sync_custom_questions(self, facts: dict[str, object]) -> None:
+        is_server = facts.get("object") == "сервер" and facts.get("domain") == "информационные технологии"
+        if is_server:
+            for widget in self.answers.values():
+                self.server_form.setRowVisible(widget, True)
+        else:
+            self._hide_server_questions()
         if self.engine is None:
             return
         previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
@@ -286,7 +339,7 @@ class MainWindow(QMainWindow):
             active_scenarios = {key for key, _ in scenario_questions}
             current = {key: value for key, value in previous.items()
                        if not key.startswith("workbook_") or key in active_scenarios}
-            questions = scenario_questions + applicable_questions(db, {**facts, **current})
+            questions = applicable_questions(db, {**facts, **current}) + scenario_questions
         self._clear_custom_questions()
         for key, question in questions:
             combo = QComboBox()
@@ -353,6 +406,10 @@ class MainWindow(QMainWindow):
             return
         facts = self._facts_for(session.facts)
         self._sync_custom_questions(facts)
+        detected = session.facts.get("domain")
+        self.overrides["domain"].setPlaceholderText(
+            f"Предположение: {detected}" if detected else "Выберите область или введите свою"
+        )
         if session.constraints and not facts.get("limits"):
             facts["limits"] = "; ".join(item.description for item in session.constraints)
         names = {"domain": "Область", "object": "Объект", "goal": "Цель",
@@ -368,6 +425,9 @@ class MainWindow(QMainWindow):
         candidates = facts.get("domain_candidates", ())
         if isinstance(candidates, tuple) and candidates and not facts.get("domain"):
             lines.append("Возможные области: " + ", ".join(item.name for item in candidates))
+        if isinstance(candidates, tuple):
+            for candidate in candidates:
+                lines.append(f"Совпадения ({candidate.name}): " + ", ".join(candidate.matched_terms))
         lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
                      for item in session.facts["quantities"])
         lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
@@ -428,7 +488,8 @@ class MainWindow(QMainWindow):
             return
         facts = self._facts_for(session.facts)
         self._sync_custom_questions(facts)
-        facts.update({key: widget.currentData() for key, widget in self.answers.items()})
+        facts.update({key: widget.currentData() for key, widget in self.answers.items()
+                      if self.server_form.isRowVisible(widget)})
         facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
         matrix = None
         improving = self.improving.currentData()

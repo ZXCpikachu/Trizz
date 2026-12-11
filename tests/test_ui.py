@@ -171,3 +171,35 @@ def test_non_server_knowledge_scenarios_in_window(qtbot, tmp_path):
         window.custom_answers[key].setCurrentIndex(1)
         window.run_solutions()
         assert title in window.output.toPlainText()
+
+
+def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    answer = window.answers["repeated_operations"]
+    assert not window.server_form.isRowVisible(answer)
+    window.input.setPlainText("Улучшить работу сервера в клинике")
+    window.run_analysis()
+    assert "К какой предметной области" in window.output.toPlainText()
+    assert "Совпадения (медицина): клиника" in window.output.toPlainText()
+    assert not window.overrides["domain"].text()
+    choice = window.domain_choice
+    for name in ("информационные технологии", "медицина"):
+        index = choice.findText(name)
+        assert index >= 0
+        choice.setCurrentIndex(index)
+        choice.activated.emit(index)
+        assert "К какой предметной области" not in window.output.toPlainText()
+        if name == "информационные технологии":
+            assert window.server_form.isRowVisible(answer)
+            answer.setCurrentIndex(1)
+    assert not window.server_form.isRowVisible(answer)
+    assert answer.currentData() is None
+    window.input.setPlainText("Улучшить производительность сервера")
+    assert choice.currentIndex() == -1
+    window.run_analysis()
+    assert "Предположение: информационные технологии" in choice.lineEdit().placeholderText()
+    assert not choice.currentText()
+    window.reset_task()
+    assert not window.server_form.isRowVisible(answer)
+    assert "Предположение" not in choice.lineEdit().placeholderText()

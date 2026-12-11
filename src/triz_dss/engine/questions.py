@@ -14,6 +14,7 @@ class Question:
 
 
 BASIC_QUESTIONS = (
+    Question("domain", "domain", "К какой предметной области относится задача?", "single", True),
     Question("object", "object", "Какой объект или процесс необходимо изменить?", required=True),
     Question("goal", "goal", "Какую характеристику требуется улучшить?", required=True),
     Question("resources", "resources", "Какие ресурсы доступны?"),
