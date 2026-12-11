@@ -36,3 +36,24 @@ def test_matrix_seed_preserves_edits_and_leaves_uncorroborated_unknown(tmp_path)
         session.commit()
         assert lookup_matrix(session, 1, 3) == (1,)
         assert len(session.scalars(select(MatrixCell)).all()) == 1185
+
+
+def test_disputed_default_values_are_not_recommended_and_edits_survive(tmp_path):
+    engine = create_database_engine(tmp_path / "kb.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_parameters(session)
+        seed_agreed_matrix_cells(session)
+        session.commit()
+        assert lookup_matrix(session, 2, 21) is None
+        assert lookup_matrix(session, 7, 28) is None
+        cell = session.scalar(select(MatrixCell).where(
+            MatrixCell.improving_id == 2, MatrixCell.worsening_id == 21))
+        assert cell is not None
+        cell.principles = [MatrixPrinciple(principle_id=15)]
+        session.commit()
+        seed_agreed_matrix_cells(session)
+        session.commit()
+        assert lookup_matrix(session, 2, 21) == (15,)
+        assert lookup_matrix(session, 7, 28) is None
