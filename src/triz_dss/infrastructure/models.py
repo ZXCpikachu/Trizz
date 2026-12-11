@@ -97,6 +97,16 @@ class DomainKeyword(Base):
     term: Mapped[str] = mapped_column(String(100), nullable=False)
 
 
+class LexicalAlias(Base):
+    __tablename__ = "lexical_aliases"
+    __table_args__ = (UniqueConstraint("domain_id", "kind", "phrase"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    domain_id: Mapped[int] = mapped_column(ForeignKey("domains.id", ondelete="CASCADE"))
+    kind: Mapped[str] = mapped_column(String(16))
+    phrase: Mapped[str] = mapped_column(Text)
+    canonical: Mapped[str] = mapped_column(Text)
+
+
 class ApplicationSetting(Base):
     __tablename__ = "application_settings"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)

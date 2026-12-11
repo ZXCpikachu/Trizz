@@ -29,7 +29,7 @@ def tokenize(text: str) -> list[Token]:
     """Сохраняет отрицания и исходную форму наряду с нормальной формой."""
     tokens = []
     analyzer = _morphology()
-    for word in re.findall(r"[А-Яа-яЁё]+|\d+(?:[.,]\d+)?", text):
+    for word in re.findall(r"[А-Яа-яЁёA-Za-z]+|\d+(?:[.,]\d+)?", text):
         parsed = analyzer.parse(word.lower())[0]
         tokens.append(Token(word, parsed.normal_form, parsed.tag.POS))
     return tokens
@@ -87,7 +87,19 @@ def analyze(
     if workbook_lexicon:
         from triz_dss.engine.workbook_lexicon import match_workbook_lexicon
 
-        matched = match_workbook_lexicon(text, workbook_lexicon, session.facts.get("domain"))
+        aliases: set[str] = set()
+        matched = match_workbook_lexicon(text, workbook_lexicon, session.facts.get("domain"), aliases)
+        if not candidates and len(aliases) == 1:
+            session.facts["domain"] = next(iter(aliases))
+            matched = match_workbook_lexicon(text, workbook_lexicon, session.facts["domain"])
+        raw_goal = session.facts.get("goal")
+        if raw_goal and len(matched["goal"]) == 1:
+            for entry in workbook_lexicon:
+                if (entry.get("kind") == "goal" and entry.get("canonical") == matched["goal"][0]
+                        and entry.get("domain") == session.facts.get("domain")
+                        and entry["phrase"].replace("ё", "е") == raw_goal):
+                    session.facts["goal"] = matched["goal"][0]
+                    break
         session.facts["workbook_matches"] = matched
         for kind in ("object", "goal"):
             values = matched[kind]

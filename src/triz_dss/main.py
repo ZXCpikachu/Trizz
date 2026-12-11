@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 
 from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -31,6 +32,7 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
 from triz_dss.engine.constraints import Requirement, check_constraints, textual_requirements
 from triz_dss.engine.domains import DOMAIN_TERMS
@@ -47,6 +49,7 @@ from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_s
 from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import load_weights, save_weights
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
+from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.style import STYLE
 
 
@@ -262,6 +265,9 @@ class MainWindow(QMainWindow):
         knowledge_layout = QVBoxLayout(knowledge_page)
         for action in (edit_button, rules_button, principles_button, domains_button):
             knowledge_layout.addWidget(action)
+        self.import_button = DictionaryButton(engine)
+        self.import_button.imported.connect(self._dictionary_changed)
+        knowledge_layout.addWidget(self.import_button)
         knowledge_layout.addStretch()
 
         settings_scroll = QScrollArea()
@@ -333,6 +339,19 @@ class MainWindow(QMainWindow):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
         self._render_results(self.last_result)
+
+    def _dictionary_changed(self) -> None:
+        self._refresh_domains()
+        self._invalidate_results()
+        self._clear_custom_questions()
+        self._hide_server_questions()
+        self.output.clear()
+
+    def closeEvent(self, event: QCloseEvent) -> None:
+        if not self.import_button.isEnabled() and self.engine is not None:
+            event.ignore()
+            return
+        super().closeEvent(event)
 
     def _refresh_domains(self) -> None:
         names = sorted(DOMAIN_TERMS)
@@ -466,7 +485,8 @@ class MainWindow(QMainWindow):
             return analyze(self.input.toPlainText())
         with Session(self.engine) as db:
             terms = load_domain_terms(db)
-        return analyze(self.input.toPlainText(), terms, load_workbook_lexicon())
+            aliases = load_aliases(db)
+        return analyze(self.input.toPlainText(), terms, [*load_workbook_lexicon(), *aliases])
 
     def run_analysis(self) -> None:
         self._invalidate_results()
