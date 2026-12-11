@@ -1,9 +1,9 @@
 # Graph Report - triz  (2026-12-11)
 
 ## Corpus Check
-- 79 files · ~73,347 words
+- 79 files · ~73,506 words
 - Verdict: corpus is large enough that graph structure adds value.
-- Unclassified: 1 file(s) not represented in the graph (top: (none) 1)
+- Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .0, Culture=neutral, PublicKeyToken=null 1)
 
 ## Summary
 - 507 nodes · 1454 edges · 21 communities (14 shown, 7 thin omitted)
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e845e47f`
+- Built from commit: `494f11bd`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -45,16 +45,16 @@
 10. `ProductionRule` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `test_non_performance_goal_does_not_invent_performance_contradiction()` --calls--> `analyze()`  [INFERRED]
-  tests/test_solution_measurements.py → src/triz_dss/engine/text.py
 - `test_physical_contradiction_is_shown_in_window()` --calls--> `MainWindow`  [INFERRED]
   tests/test_contradictions.py → src/triz_dss/main.py
 - `test_gui_all_zero_weights_and_restore()` --uses--> `MainWindow`  [INFERRED]
   tests/test_reweight.py → src/triz_dss/main.py
 - `test_weight_changes_do_not_reanalyze()` --uses--> `MainWindow`  [INFERRED]
   tests/test_reweight.py → src/triz_dss/main.py
-- `test_named_bounds_convert_units_and_preserve_unknown()` --calls--> `check_constraints()`  [INFERRED]
-  tests/test_solution_measurements.py → src/triz_dss/engine/constraints.py
+- `test_non_performance_goal_does_not_invent_performance_contradiction()` --calls--> `analyze()`  [INFERRED]
+  tests/test_solution_measurements.py → src/triz_dss/engine/text.py
+- `test_gui_edit_affects_application_analysis()` --uses--> `MainWindow`  [INFERRED]
+  tests/test_domain_repository.py → src/triz_dss/main.py
 
 ## Import Cycles
 - None detected.

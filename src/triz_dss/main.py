@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
     QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
     QInputDialog,
     QLabel,
     QLineEdit,
@@ -15,6 +17,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -51,13 +54,15 @@ class MainWindow(QMainWindow):
         self.numeric_requirements: tuple[Requirement, ...] = ()
         self.excluded_solution_messages: list[str] = []
         self.setWindowTitle("TRIZ DSS — начальная версия")
-        self.resize(800, 600)
+        self.resize(960, 760)
         self.input = QTextEdit()
+        self.input.setFixedHeight(100)
         self.input.setPlaceholderText("Опишите задачу на русском языке")
         self.output = QTextEdit()
         self.output.setReadOnly(True)
         self.answers: dict[str, QComboBox] = {}
         form = QFormLayout()
+        settings_form = QFormLayout()
         self.overrides: dict[str, QLineEdit] = {}
         self.custom_answers: dict[str, QComboBox] = {}
         self.custom_form = QFormLayout()
@@ -85,8 +90,8 @@ class MainWindow(QMainWindow):
             combo.addItem("Не выбрано", None)
             for index, name in enumerate(PARAMETERS, 1):
                 combo.addItem(f"{index}. {name}", index)
-        form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
-        form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
+        settings_form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
+        settings_form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
         initial_weights = dict(DEFAULT_WEIGHTS)
         settings_notice = "Стандартные веса"
         if self.engine is not None:
@@ -107,7 +112,7 @@ class MainWindow(QMainWindow):
             weight_field.setDecimals(2)
             weight_field.setValue(initial_weights[key])
             self.weight_fields[key] = weight_field
-            form.addRow(f"Вес: {label}", weight_field)
+            settings_form.addRow(f"Вес: {label}", weight_field)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
         save_weights_button = QPushButton("Сохранить веса")
@@ -135,31 +140,63 @@ class MainWindow(QMainWindow):
         domains_button = QPushButton("Предметные области")
         domains_button.setEnabled(self.engine is not None)
         domains_button.clicked.connect(self.edit_domains)
-        layout = QVBoxLayout()
-        notice = QLabel("Прототип: поддерживается ограниченный круг задач. При изменении текста ответы сбрасываются.")
-        notice.setWordWrap(True)
-        layout.addWidget(notice)
-        layout.addWidget(self.input)
-        layout.addWidget(button)
-        layout.addLayout(form)
-        layout.addLayout(self.custom_form)
-        layout.addWidget(reset_weights)
-        layout.addWidget(save_weights_button)
-        layout.addWidget(self.weights_status)
-        layout.addWidget(solve_button)
-        layout.addWidget(measurement_button)
-        layout.addWidget(reset_button)
-        layout.addWidget(edit_button)
-        layout.addWidget(rules_button)
-        layout.addWidget(principles_button)
-        layout.addWidget(domains_button)
-        layout.addWidget(self.output)
-        widget = QWidget()
-        widget.setLayout(layout)
+        example = QPushButton("Подставить пример")
+        example.clicked.connect(lambda: self.input.setPlainText(
+            "Необходимо увеличить производительность сервера без увеличения энергопотребления."
+        ))
+        example.setToolTip("Заменяет текст задачи примером. Для него подтвердите повторяющиеся вычисления.")
+        task_group = QGroupBox("1. Опишите задачу")
+        task_layout = QVBoxLayout(task_group)
+        task_layout.addWidget(self.input)
+        actions = QHBoxLayout()
+        for action in (button, example, reset_button):
+            actions.addWidget(action)
+        task_layout.addLayout(actions)
+
+        questions_group = QGroupBox("2. Уточните условия")
+        questions_layout = QVBoxLayout(questions_group)
+        hint = QLabel("Исправьте распознанные сведения при необходимости. Если ответа нет, оставьте «Неизвестно».")
+        hint.setWordWrap(True)
+        questions_layout.addWidget(hint)
+        questions_layout.addLayout(form)
+        questions_layout.addLayout(self.custom_form)
+
+        results_group = QGroupBox("3. Получите рекомендации")
+        results_layout = QVBoxLayout(results_group)
+        results_layout.addWidget(solve_button)
+        results_layout.addWidget(measurement_button)
+        self.output.setPlaceholderText("Здесь появятся результаты анализа и рекомендации.")
+        self.output.setMinimumHeight(220)
+        results_layout.addWidget(self.output)
+
+        task_page = QWidget()
+        layout = QVBoxLayout(task_page)
+        for group in (task_group, questions_group, results_group):
+            layout.addWidget(group)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setWidget(widget)
-        self.setCentralWidget(scroll)
+        scroll.setWidget(task_page)
+
+        settings_page = QWidget()
+        settings_layout = QVBoxLayout(settings_page)
+        settings_layout.addWidget(QLabel("Выбор ячейки матрицы необязателен."))
+        settings_layout.addLayout(settings_form)
+        settings_layout.addWidget(reset_weights)
+        settings_layout.addWidget(save_weights_button)
+        settings_layout.addWidget(self.weights_status)
+        settings_layout.addStretch()
+
+        knowledge_page = QWidget()
+        knowledge_layout = QVBoxLayout(knowledge_page)
+        for action in (edit_button, rules_button, principles_button, domains_button):
+            knowledge_layout.addWidget(action)
+        knowledge_layout.addStretch()
+
+        tabs = QTabWidget()
+        tabs.addTab(scroll, "Задача")
+        tabs.addTab(settings_page, "Матрица и оценка")
+        tabs.addTab(knowledge_page, "База знаний")
+        self.setCentralWidget(tabs)
         self.input.textChanged.connect(self._input_changed)
         for weight_field in self.weight_fields.values():
             weight_field.valueChanged.connect(self._weights_changed)
