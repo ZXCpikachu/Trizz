@@ -2,12 +2,14 @@
 
 import json
 from importlib.resources import files
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from triz_dss.domain.models import Rule
-from triz_dss.engine.workflow import RULES, TEMPLATES, Template
+from triz_dss.engine.synthesis import Template
+from triz_dss.engine.workflow import RULES, TEMPLATES
 from triz_dss.infrastructure.models import Principle, ProductionRule, SolutionTemplate
 
 PROVENANCE = "Авторская экспертная гипотеза; требует проверки"
@@ -193,10 +195,28 @@ def load_expert_knowledge(session: Session) -> tuple[tuple[Rule, ...], tuple[Tem
     rules = tuple(Rule(id=item.id, conditions=item.conditions, conclusion=item.conclusion,
                        priority=item.priority, enabled=item.enabled) for item in stored_rules)
     flows = {rule.id: rule.flow or {} for rule in stored_rules}
+    generic = {p.id: (p.name, p.description) for p in session.scalars(select(Principle))}
+
+    def settings(item: SolutionTemplate) -> dict[str, Any]:
+        options = (item.evaluation or {}).get("generation", {})
+        default = next((t for t in TEMPLATES if t.id == item.id and t.rule_id == item.rule_id
+                        and t.principle == item.principle_id and t.title == item.title
+                        and t.recommendation == item.recommendation and t.risks == item.risks), None)
+        # Reviewed equivalence between the legacy workbook and Part 01.
+        # Do not silently group a new action after a user changes the title.
+        shelving = (item.id, item.title) in {
+            ("WB_S-081", "Применить многоярусные стеллажи по проекту"),
+            ("XL_TPL000098", "Использовать вертикальный резерв с подходящими стеллажными секциями"),
+        }
+        return {"generic_texts": generic[item.principle_id],
+                "action_group": options.get("action_group", "warehouse.vertical-storage" if shelving else ""),
+                "domain": options.get("domain", ""), "required": tuple(options.get("required", [])),
+                "blocked_by": options.get("blocked_by", ""), "partners": tuple(options.get("partners", default.partners if default else ()))}
+
     templates = tuple(Template(id=item.id, title=item.title, principle=item.principle_id,
                                rule_id=item.rule_id, recommendation=item.recommendation,
                                risks=item.risks, flow=flows.get(item.rule_id, {}),
                                expert=(item.evaluation or {}).get("scores", {}),
-                               details=(item.evaluation or {}).get("details", {}))
+                               details=(item.evaluation or {}).get("details", {}), **settings(item))
                       for item in stored_templates)
     return rules, templates

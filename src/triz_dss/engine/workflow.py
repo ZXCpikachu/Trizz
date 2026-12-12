@@ -9,30 +9,18 @@ from triz_dss.engine.constraints import ConstraintCheck, Requirement
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED, Rating, rank
 from triz_dss.engine.rules import evaluate, infer
 from triz_dss.engine.selection import PrincipleAssessment, assess_principles
-
-
-@dataclass(frozen=True)
-class Template:
-    id: str
-    title: str
-    principle: int
-    rule_id: str
-    recommendation: str
-    risks: str
-    expert: dict[str, float] = field(default_factory=dict)
-    details: dict[str, str] = field(default_factory=dict)
-    flow: dict[str, Any] = field(default_factory=dict)
-
+from triz_dss.engine.synthesis import Template, identity, normalized, render
+from triz_dss.engine.synthesis import context as build_context
 
 # Авторские гипотезы, не классические данные ТРИЗ. Не являются готовыми
 # решениями без подтверждения конкретных условий задачи.
 TEMPLATES = (
     Template("cache", "Кеширование повторных вычислений", 10, "IT_REPEAT",
              "Исследовать кеширование повторных вычислений на сервере и измерить эффект.",
-             "Расход памяти и устаревание кешированных данных."),
+             "Расход памяти и устаревание кешированных данных.", partners=("distribute",)),
     Template("distribute", "Динамическое распределение ресурсов", 15, "IT_VARIABLE",
              "Исследовать перераспределение ресурсов сервера по изменению нагрузки.",
-             "Накладные расходы управления и задержки переключения."),
+             "Накладные расходы управления и задержки переключения.", partners=("cache",)),
     Template("parallel", "Разделение независимых операций", 1, "IT_INDEPENDENT",
              "Исследовать параллельное выполнение независимых операций сервера.",
              "Накладные расходы синхронизации и возможное увеличение энергопотребления."),
@@ -67,6 +55,7 @@ class Recommendation:
     explanation: str
     constraint_checks: tuple[ConstraintCheck, ...] = ()
     sources: dict[str, str] = field(default_factory=dict)
+    evidence_text: str = ""
 
 
 @dataclass(frozen=True)
@@ -77,6 +66,9 @@ class WorkflowResult:
     matrix_available: bool
     exclusions: dict[str, str] = field(default_factory=dict)
     rejected: dict[int, list[str]] = field(default_factory=dict)
+    combinations: tuple[tuple[str, str], ...] = ()
+    context: dict[str, str] = field(default_factory=dict)
+    titles: dict[str, str] = field(default_factory=dict)
 
 
 def solve(
@@ -119,7 +111,11 @@ def solve(
     exclusions: dict[str, str] = {}
     rejected: dict[int, list[str]] = {}
     labels = fact_labels or {}
-    for template in available:
+    values = build_context(inferred.facts, requirements)
+    titles: dict[str, str] = {}
+    blocked: set[str] = set()
+    for template in sorted(available, key=lambda t: t.id):
+        titles[template.id] = template.id if any(c in template.title for c in "{[") else template.title
         rule = by_id.get(template.rule_id)
         if not rule or not rule.enabled:
             rejected.setdefault(template.principle, []).append(f"{template.rule_id}: правило отключено или отсутствует")
@@ -132,10 +128,33 @@ def solve(
                          if "fact" in c and evaluate(c, inferred.facts) is not Truth.TRUE]
                 if unmet:
                     why += " — " + ", ".join(unmet)
-            rejected.setdefault(template.principle, []).append(f"{template.title} ({rule.id}): {why}")
+            rejected.setdefault(template.principle, []).append(f"{titles[template.id]} ({rule.id}): {why}")
             for key in template.flow.get("checks", []):
                 if facts.get("xlsx_" + key) is False:
                     exclusions[template.id] = template.flow["prompts"][key] + " — ответ «Нет»"
+                    try:
+                        blocked.add(identity(render(template, inferred.facts, values)))
+                    except ValueError:
+                        pass
+            continue
+        try:
+            if template.domain and normalized(template.domain) != normalized(str(facts.get("domain") or "")):
+                raise ValueError("Требуется область «" + template.domain + "».")
+            template = render(template, inferred.facts, values)
+            titles[template.id] = template.title
+            if template.blocked_by:
+                blocker = by_id.get(template.blocked_by)
+                if not blocker or not blocker.enabled:
+                    blocked.add(identity(template))
+                    raise ValueError("Не удалось проверить запрет " + template.blocked_by)
+                state = evaluate(blocker.conditions, inferred.facts)
+                if state is not Truth.FALSE:
+                    blocked.add(identity(template))
+                    raise ValueError(("Действует запрет " if state is Truth.TRUE else "Не проверен запрет ")
+                                     + template.blocked_by)
+        except ValueError as exc:
+            exclusions[template.id] = str(exc)
+            rejected.setdefault(template.principle, []).append(f"{template.id}: {exc}")
             continue
         assessment = assessments[template.principle - 1]
         local = (solution_facts or {}).get(template.id, {})
@@ -143,6 +162,7 @@ def solve(
         violations = [c.requirement.description for c in checks
                       if c.requirement.mandatory and c.status is ConstraintStatus.VIOLATED]
         if violations:
+            blocked.add(identity(template))
             exclusions[template.id] = "Нарушено обязательное условие: " + ", ".join(violations)
             rejected.setdefault(template.principle, []).append(f"{rule.id}: {exclusions[template.id]}")
             continue
@@ -168,6 +188,7 @@ def solve(
             verb = "содержит" if template.principle in matrix_principles else "не содержит"
             matrix_text = f"Матрица {verb} этот приём. Рекомендованы № " + ", ".join(map(str, matrix_principles))
         trace = []
+        evidence_lines = []
         for step in inferred.fired_rule_ids:
             if step not in inferred.dependencies[rule.id] and step != rule.id:
                 continue
@@ -178,36 +199,61 @@ def solve(
                 if isinstance(value, list):
                     display = ", ".join(map(str, value))
                 used.append(f"{label} = {display}")
+                if key in labels and key not in ("domain", "object", "goal") and not key.startswith(
+                    ("xlsx_scenario_", "workbook_", "xlsx_constraint_")
+                ):
+                    evidence_lines.append(f"{label} — {display}")
             trace.append(f"{step} ({'; '.join(used) or 'проверка отсутствия факта'})")
         explanation = (f"Сработало авторское правило {template.rule_id}; "
                        f"приём № {template.principle}. {context_text}. {matrix_text} "
                        "Вывод: " + " → ".join(trace))
-        result.append(Recommendation(template, rating, conditional, explanation, checks, sources))
-    result.sort(key=lambda item: (item.rating.score is None, -(item.rating.score or 0), item.template.id))
-    unique: list[Recommendation] = []
-    for item in result:
-        def normalized(value: str) -> str:
-            return " ".join(value.casefold().split())
-
-        duplicate = next((index for index, previous in enumerate(unique)
-                          if previous.template.principle == item.template.principle
-                          and normalized(previous.template.title) == normalized(item.template.title)
-                          and normalized(previous.template.recommendation) == normalized(item.template.recommendation)
-                          and normalized(previous.template.risks) == normalized(item.template.risks)
-                          and previous.template.details == item.template.details
-                          and previous.sources == item.sources
-                          and previous.rating == item.rating and previous.conditional == item.conditional
-                          and previous.constraint_checks == item.constraint_checks), None)
-        if duplicate is None:
-            unique.append(item)
-        elif item.template.rule_id != unique[duplicate].template.rule_id:
-            previous = unique[duplicate]
-            unique[duplicate] = replace(
-                previous, explanation=previous.explanation
-                + " " + item.explanation,
-            )
+        result.append(Recommendation(template, rating, conditional, explanation, checks, sources,
+                                     "\n".join(dict.fromkeys(evidence_lines))))
+    # Stable representative across reweighting and manual measurements.
+    grouped: dict[str, Recommendation] = {}
+    for item in sorted(result, key=lambda x: (
+        not bool(x.template.flow), not bool(x.template.details.get("steps")), x.template.id
+    )):
+        signature = identity(item.template)
+        if signature in blocked:
+            exclusions[item.template.id] = "То же действие исключено проверкой условий."
+            continue
+        previous = grouped.get(signature)
+        if previous is None:
+            grouped[signature] = item
+            continue
+        details = dict(previous.template.details)
+        for key, text in item.template.details.items():
+            details[key] = merge_text(details.get(key, ""), text)
+        merged = replace(previous.template, details=details,
+                         risks=merge_text(previous.template.risks, item.template.risks))
+        grouped[signature] = replace(
+            previous, template=merged, conditional=previous.conditional or item.conditional,
+            constraint_checks=(*previous.constraint_checks,
+                               *(c for c in item.constraint_checks if c not in previous.constraint_checks)),
+            evidence_text=merge_text(previous.evidence_text, item.evidence_text),
+            explanation=merge_text(previous.explanation, item.explanation))
+    unique = sorted(grouped.values(), key=lambda x: (x.rating.score is None, -(x.rating.score or 0), x.template.id))
+    can_combine = all(facts.get(k) for k in ("domain", "object", "goal")) and not (
+        mandatory_constraints_present and not requirements
+    )
+    combinations = compatible_pairs(unique) if can_combine else ()
     return WorkflowResult(tuple(unique), tuple(assessments), inferred.fired_rule_ids,
-                          matrix_principles is not None, exclusions, rejected)
+                          matrix_principles is not None, exclusions, rejected, combinations, values, titles)
+
+
+def merge_text(first: str, second: str) -> str:
+    if not second or normalized(second) in {normalized(line) for line in first.splitlines()}:
+        return first
+    return (first + "\n" + second).strip()
+
+
+def compatible_pairs(items: list[Recommendation]) -> tuple[tuple[str, str], ...]:
+    # Only a mutual, explicit expert link allows a combined trial.
+    candidates = {i.template.id: i.template for i in items
+                  if all(c.status is ConstraintStatus.SATISFIED for c in i.constraint_checks)}
+    return tuple(sorted({(key, other) for key, t in candidates.items() for other in t.partners
+                         if key < other and other in candidates and key in candidates[other].partners}))
 
 
 def reweight(result: WorkflowResult, weights: dict[str, float]) -> WorkflowResult:

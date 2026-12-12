@@ -103,6 +103,23 @@ def delete_rule(session: Session, rule_id: str) -> None:
     session.flush()
 
 
+def _question_rules(session: Session, facts: dict[str, object]) -> set[str]:
+    """A rule can govern a solution directly or prevent its use."""
+    rows = (select(SolutionTemplate.rule_id, SolutionTemplate.evaluation)
+            .join(Principle, Principle.id == SolutionTemplate.principle_id)
+            .where(SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True)))
+    needed: set[str] = set()
+    for rule_id, evaluation in session.execute(rows):
+        settings = (evaluation or {}).get("generation", {})
+        domain = settings.get("domain")
+        if domain and facts.get("domain") and domain.casefold() != str(facts["domain"]).casefold():
+            continue
+        needed.add(rule_id)
+        if settings.get("blocked_by"):
+            needed.add(settings["blocked_by"])
+    return needed
+
+
 def applicable_questions(session: Session, facts: dict[str, object],
                          specs: dict[str, dict[str, Any]] | None = None) -> list[tuple[str, str]]:
     """Вопрос задаётся только для подходящих области и объекта; ответ не угадывается."""
@@ -111,11 +128,9 @@ def applicable_questions(session: Session, facts: dict[str, object],
 
     result = []
     query = (select(ProductionRule)
-             .join(SolutionTemplate, SolutionTemplate.rule_id == ProductionRule.id)
-             .join(Principle, Principle.id == SolutionTemplate.principle_id)
              .where(ProductionRule.enabled.is_(True), ProductionRule.question.is_not(None),
-                    SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True))
-             .distinct().order_by(ProductionRule.id))
+                    ProductionRule.id.in_(_question_rules(session, facts)))
+             .order_by(ProductionRule.id))
     for rule in session.scalars(query):
         children = rule.conditions.get("all", [])
         if not isinstance(children, list):
@@ -132,7 +147,8 @@ def applicable_questions(session: Session, facts: dict[str, object],
     return result
 
 
-def workbook_scenario_questions(session: Session, facts: dict[str, object]) -> list[tuple[str, str]]:
+def workbook_scenario_questions(session: Session, facts: dict[str, object], *,
+                                matched_only: bool = False) -> list[tuple[str, str]]:
     """Явное подтверждение предмета и цели, без вывода по словам."""
     import json
     from importlib.resources import files
@@ -170,6 +186,8 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object]) -> l
         goal_match = entry["goal"].casefold().replace("ё", "е").strip() in goals
         return (-int(object_match) - int(goal_match), entry["id"])
 
+    if matched_only:
+        candidates = [entry for entry in candidates if priority(entry)[0] < 0]
     candidates.sort(key=priority)
     return [
         (f"workbook_{entry['scenario_fact']}",
@@ -184,10 +202,8 @@ def enabled_fact_questions(session: Session, facts: dict[str, object]) -> set[st
     from triz_dss.engine.rules import evaluate, leaves
 
     query = (select(ProductionRule.conditions)
-             .join(SolutionTemplate, SolutionTemplate.rule_id == ProductionRule.id)
-             .join(Principle, Principle.id == SolutionTemplate.principle_id)
-             .where(ProductionRule.enabled.is_(True), SolutionTemplate.enabled.is_(True),
-                    Principle.enabled.is_(True), ProductionRule.flow.is_(None)))
+             .where(ProductionRule.enabled.is_(True), ProductionRule.flow.is_(None),
+                    ProductionRule.id.in_(_question_rules(session, facts))))
     needed = set()
     for condition in session.scalars(query):
         keys = {leaf["fact"] for leaf in leaves(condition)} & FACTS.keys()

@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDialogButtonBox,
     QFormLayout,
     QInputDialog,
     QLabel,
@@ -17,6 +18,7 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.synthesis import FIELDS, validate_text
 from triz_dss.evaluation_dialog import EvaluationDialog
 from triz_dss.infrastructure.models import SolutionTemplate
 from triz_dss.infrastructure.template_editor import (
@@ -58,6 +60,11 @@ class TemplateDialog(QDialog):
         expert = QPushButton("Экспертные оценки и обоснование выбранного шаблона")
         expert.clicked.connect(self.edit_evaluation)
         layout.addWidget(expert)
+        generation = QPushButton("Параметры, запреты и совместимость выбранного шаблона")
+        generation.clicked.connect(self.edit_generation)
+        layout.addWidget(generation)
+        self.text_field.setToolTip("Переменные: " + ", ".join("{" + k + "}" for k in FIELDS)
+                                   + "\nНеобязательный блок: [[resource|Используйте {resource}.]]")
         layout.addWidget(save)
         add = QPushButton("Создать по введённым данным")
         add.clicked.connect(self.create_template)
@@ -79,6 +86,74 @@ class TemplateDialog(QDialog):
         self.selector.currentIndexChanged.connect(self.load_selected)
         self.load_selected()
 
+    def edit_generation(self) -> None:
+        key = self.selector.currentData()
+        if not key:
+            return
+        with Session(self.engine) as db:
+            item = db.get(SolutionTemplate, key)
+            if item is None:
+                return
+            values = item.evaluation or {}
+            config = values.get("generation", {})
+            dialog = QDialog(self)
+            dialog.setWindowTitle(f"Формирование решения · {key}")
+            form = QFormLayout(dialog)
+            domain = QLineEdit(config.get("domain", ""))
+            domain.setPlaceholderText("Любая область в пределах правила")
+            form.addRow("Ограничить область", domain)
+            mandatory = {}
+            for name, label in FIELDS.items():
+                box = QCheckBox(label + "  {" + name + "}")
+                box.setChecked(name in config.get("required", []))
+                mandatory[name] = box
+                form.addRow("Обязательно", box)
+            blocker = QComboBox()
+            blocker.addItem("Нет запрета", "")
+            for i in range(self.rule_field.count()):
+                rid = self.rule_field.itemData(i)
+                if rid != item.rule_id:
+                    blocker.addItem(rid, rid)
+            selected = config.get("blocked_by", "")
+            if blocker.findData(selected) < 0:
+                blocker.addItem("Недоступно · " + selected, selected)
+            blocker.setCurrentIndex(blocker.findData(selected))
+            form.addRow("Запрет при срабатывании правила", blocker)
+            from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
+
+            _, active = load_expert_knowledge(db)
+            current = next((t for t in active if t.id == key), None)
+            defaults = current.partners if current else ()
+            group = QLineEdit(config.get("action_group", current.action_group if current else ""))
+            group.setPlaceholderText("Одинаковый код для равнозначных действий")
+            form.addRow("Группа дубликатов", group)
+            partners = QLineEdit(", ".join(config.get("partners", defaults)))
+            partners.setPlaceholderText("Идентификаторы через запятую")
+            form.addRow("Совместимые шаблоны", partners)
+            hint = QLabel("Для совместного испытания укажите связь в обоих шаблонах. "
+                          "Условный текст можно добавить в рекомендацию, например "
+                          "[[resource|Используйте {resource}.]]")
+            hint.setWordWrap(True)
+            form.addRow(hint)
+            buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+            buttons.accepted.connect(dialog.accept)
+            buttons.rejected.connect(dialog.reject)
+            form.addRow(buttons)
+            while dialog.exec():
+                ids = sorted({v.strip() for v in partners.text().split(",") if v.strip()})
+                if key in ids or any(self.selector.findData(v) < 0 for v in ids):
+                    QMessageBox.warning(self, "Проверка", "Укажите только существующие другие шаблоны.")
+                    continue
+                item.evaluation = {**values, "generation": {
+                    "domain": domain.text().strip(), "blocked_by": blocker.currentData(),
+                    "action_group": group.text().strip(),
+                    "required": [k for k, box in mandatory.items() if box.isChecked()], "partners": ids}}
+                try:
+                    db.commit()
+                except SQLAlchemyError as exc:
+                    QMessageBox.warning(self, "Ошибка сохранения", str(exc))
+                break
+
     def edit_evaluation(self) -> None:
         key = self.selector.currentData()
         if key is None:
@@ -93,9 +168,10 @@ class TemplateDialog(QDialog):
                                           details=values.get("details", {}))
                 if dialog.exec():
                     details = {k: v.text().strip() for k, v in dialog.texts.items() if v.text().strip()}
-                    item.evaluation = {"scores": dialog.scores(), "details": details}
+                    validate_text(*details.values())
+                    item.evaluation = {**values, "scores": dialog.scores(), "details": details}
                     db.commit()
-        except SQLAlchemyError as exc:
+        except (ValueError, SQLAlchemyError) as exc:
             QMessageBox.warning(self, "Ошибка сохранения", str(exc))
 
     def load_selected(self) -> None:

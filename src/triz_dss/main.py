@@ -45,7 +45,7 @@ from triz_dss.engine.measurements import MEASURES, task_requirements
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
 from triz_dss.engine.text import analyze
-from triz_dss.engine.workflow import TEMPLATES, WorkflowResult, reweight, solve
+from triz_dss.engine.workflow import WorkflowResult, reweight, solve
 from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
@@ -99,7 +99,7 @@ class MainWindow(QMainWindow):
         self.same_questions: dict[str, str] = {}
         self.custom_form = QFormLayout()
         for key, label in (("domain", "Предметная область"), ("object", "Объект"),
-                           ("goal", "Цель"), ("resources", "Доступные ресурсы"),
+                           ("component", "Компонент"), ("goal", "Цель"), ("resources", "Доступные ресурсы"),
                            ("limits", "Недопустимые изменения")):
             field = QLineEdit()
             field.setPlaceholderText("Уточните при необходимости")
@@ -544,7 +544,7 @@ class MainWindow(QMainWindow):
             with Session(self.engine) as db:
                 if facts.get("object") and facts.get("domain"):
                     self.server_keys = enabled_fact_questions(db, facts).intersection(self.answers)
-                scenario_questions = workbook_scenario_questions(db, facts)
+                scenario_questions = workbook_scenario_questions(db, facts, matched_only=True)
                 active_scenarios = {key for key, _ in scenario_questions}
                 current = {key: value for key, value in previous.items()
                            if value is not Skip.NA and (not key.startswith("workbook_") or key in active_scenarios)}
@@ -711,7 +711,7 @@ class MainWindow(QMainWindow):
                 "без " + item.description if "без " + item.description in session.text.casefold()
                 else item.description for item in session.constraints
             )
-        names = {"domain": "Область", "object": "Объект", "goal": "Цель",
+        names = {"domain": "Область", "object": "Объект", "goal": "Цель", "component": "Компонент",
                  "resources": "Ресурсы", "limits": "Ограничения"}
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
         lines.extend(f"{names[key]}: {facts[key]}" for key in names if facts.get(key))
@@ -836,6 +836,13 @@ class MainWindow(QMainWindow):
         matrix = None
         improving = self.improving.currentData()
         worsening = self.worsening.currentData()
+        for name, selected in (("improving_parameter", improving), ("worsening_parameter", worsening)):
+            if selected is not None:
+                facts[name] = PARAMETERS[selected - 1]
+        if len(session.contradictions) == 1:
+            conflict = session.contradictions[0]
+            facts.setdefault("improving_parameter", conflict.improving)
+            facts.setdefault("worsening_parameter", conflict.worsening)
         if self.engine is not None and improving is not None and worsening is not None:
             with Session(self.engine) as db:
                 matrix = lookup_matrix(db, improving, worsening)
@@ -877,7 +884,7 @@ class MainWindow(QMainWindow):
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
             return
         self.numeric_requirements = numeric
-        titles = {t.id: t.title for t in (TEMPLATES if templates is None else templates)}
+        titles = result.titles
         self.excluded_solution_messages = [
             f"Исключено: {titles[key]} — {reason}" for key, reason in result.exclusions.items()
         ]
@@ -946,6 +953,17 @@ class MainWindow(QMainWindow):
         self.details_button.setVisible(bool(result.recommendations))
         self.details_button.setText("Вернуться к краткому ответу" if detailed else "Показать обоснование и расчёт")
         parts: list[str] = []
+        if result.recommendations:
+            info = [f"{label} — {escape(result.context[key])}" for key, label in (
+                ("object", "Объект"), ("component", "Компонент"), ("goal", "Цель"),
+                ("resource", "Доступно"), ("constraint", "Условия")) if result.context.get(key)]
+            if info:
+                parts.append("<p>" + "<br>".join(info) + "</p>")
+            for first, second in result.combinations:
+                parts.append("<p><b>Совместное испытание</b><br>1. " + escape(result.titles[first])
+                             + "<br>2. " + escape(result.titles[second])
+                             + "<br>Проверьте оба варианта отдельно, затем вместе при тех же условиях. "
+                             "Повторно измерьте эффект и проверьте общие затраты и ограничения.</p>")
         if result.recommendations and self.unknown_context:
             parts.append("<p>Не уточнены следующие сведения — " + ", ".join(self.unknown_context)
                          + ". Проверьте, подходит ли вариант для вашей задачи.</p>")
@@ -954,7 +972,7 @@ class MainWindow(QMainWindow):
             parts.append("<p>Удвоен вес выбранных критериев — " + ", ".join(chosen) + ".</p>")
         if not result.recommendations:
             if self.excluded_solution_messages:
-                parts.append("<h3>Варианты не прошли проверку условий</h3>")
+                parts.append("<h3>Для выдачи решений нужны уточнения или другие условия</h3>")
             elif self.current_question:
                 parts.append("<h3>Недостаточно данных для выбора решения</h3>"
                              "<p>Ответьте на вопрос слева и нажмите «Далее».</p>")
@@ -972,6 +990,8 @@ class MainWindow(QMainWindow):
             if text == title or text.startswith((title + " ", title + "\n", title + ". ")):
                 text = text[len(title):].lstrip(" .\n")
             parts.append(f'<h3 style="color:#00796e">{position}. {escape(title)} — {status_text}</h3>')
+            if item.evidence_text:
+                parts.append("<p><b>Учтённые ответы</b><br>" + escape(item.evidence_text).replace("\n", "<br>") + "</p>")
             details = dict(item.template.details)
             if details.get("steps"):
                 steps = re.sub(r" (?=\d+\. )", "<br>", escape(details["steps"]))

@@ -2,7 +2,7 @@
 
 from typing import Any
 
-EDITABLE_FACTS = frozenset({"domain", "object", "goal", "resources", "limits"})
+EDITABLE_FACTS = frozenset({"domain", "object", "component", "goal", "resources", "limits"})
 
 
 def apply_overrides(facts: dict[str, Any], overrides: dict[str, str]) -> dict[str, Any]:

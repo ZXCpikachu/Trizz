@@ -91,6 +91,9 @@ def test_scenario_questions_prioritize_matching_object_and_goal_without_confirmi
         prioritized = workbook_scenario_questions(db, facts)
         assert prioritized[0][0] == key
         assert set(prioritized) == set(unsorted)
+        assert not workbook_scenario_questions(db, base, matched_only=True)
+        assert key in dict(workbook_scenario_questions(db, facts, matched_only=True))
+        assert not workbook_scenario_questions(db, {**base, "object": "другой объект"}, matched_only=True)
         assert not any(name.startswith("workbook_G-") for name in facts)
         rules, templates = load_expert_knowledge(db)
         assert "WB_R-121" not in solve(facts, rules=rules, templates=templates).fired_rules

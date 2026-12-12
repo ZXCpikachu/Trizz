@@ -5,6 +5,7 @@ import re
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.synthesis import validate_text
 from triz_dss.engine.workflow import TEMPLATES
 from triz_dss.infrastructure.models import Principle, ProductionRule, SolutionTemplate
 
@@ -16,6 +17,7 @@ def list_templates(session: Session) -> list[SolutionTemplate]:
 def update_template(session: Session, template_id: str, title: str, recommendation: str,
                     risks: str, enabled: bool, principle_id: int | None = None,
                     rule_id: str | None = None) -> None:
+    validate_text(title, recommendation, risks)
     title, recommendation, risks = title.strip(), recommendation.strip(), risks.strip()
     if not title or not recommendation or not risks:
         raise ValueError("Название, рекомендация и риски обязательны.")
@@ -41,6 +43,7 @@ def update_template(session: Session, template_id: str, title: str, recommendati
 
 def create_template(session: Session, template_id: str, title: str, principle_id: int,
                     rule_id: str, recommendation: str, risks: str) -> None:
+    validate_text(title, recommendation, risks)
     template_id = template_id.strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", template_id):
         raise ValueError("Идентификатор: до 100 латинских букв, цифр, дефисов и подчёркиваний.")

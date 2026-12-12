@@ -68,8 +68,8 @@ def test_identical_recommendations_merge_without_losing_rule_trace():
     )
     result = solve({"confirmed": True}, rules=rules, templates=templates)
     assert set(result.fired_rules) == {"A", "B"}
-    assert len(result.recommendations) == 2
+    assert len(result.recommendations) == 1
     merged = next(item for item in result.recommendations if item.template.id == "a")
     assert "правило A" in merged.explanation
     assert "правило B" in merged.explanation
-    assert any(item.template.id == "c" for item in result.recommendations)
+    assert merged.template.risks.splitlines() == ["Проверить риски", "Другие риски"]
