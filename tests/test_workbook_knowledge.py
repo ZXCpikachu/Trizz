@@ -66,6 +66,7 @@ def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
     assert "WB_R-001" not in window.output.toPlainText()
     window.custom_answers["custom_rule_WB_R-001"].setCurrentIndex(1)
     window.run_solutions()
+    window.details_button.click()
     assert "WB_R-001" in window.output.toPlainText()
     window.overrides["goal"].setText("другая цель")
     assert not window.custom_answers

@@ -108,3 +108,38 @@ def test_confirmations_and_reimport(tmp_path):
         assert not results()
         assert len(scenario_prompts(db, facts)) == 1
     engine.dispose()
+
+
+def test_question_branch_correction(qtbot, tmp_path):
+    from triz_dss.main import MainWindow
+
+    engine = create_database_engine(tmp_path / "branch.sqlite")
+    migrate(engine)
+    path = tmp_path / "branch.xlsx"
+    write_case(path)
+    with Session(engine) as db:
+        seed_principles(db)
+        apply_dictionary(preview_dictionary(path, db), db)
+        db.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.show()
+    window.input.setPlainText("Нужно улучшить охлаждение")
+    window.overrides["object"].setText("процессор")
+    window.overrides["domain"].setText("техника")
+    window.run_analysis()
+    for key in ("xlsx_scenario_SCN1", "xlsx_applicable_R1", "xlsx_resource_R1"):
+        assert window.current_question == key
+        assert [k for k, b in window.custom_answers.items() if b.isVisible()] == [key]
+        window.custom_answers[key].setCurrentIndex(1)
+        window.next_button.click()
+    assert window.current_question == "xlsx_constraint_verified_TPL1_C1"
+    window.next_button.click()
+    assert window.last_result.recommendations
+    window.back_button.click()
+    window.back_button.click()
+    window.custom_answers["xlsx_resource_R1"].setCurrentIndex(2)
+    window.next_button.click()
+    assert "xlsx_constraint_verified_TPL1_C1" not in window.custom_answers
+    assert not window.last_result.recommendations
+    engine.dispose()

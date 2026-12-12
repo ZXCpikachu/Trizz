@@ -69,10 +69,10 @@ def test_manual_correction_changes_recommendations_and_missing_questions(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Необходимо увеличить производительность сервера")
     window.run_analysis()
-    assert "Какие ресурсы доступны?" in window.output.toPlainText()
+    assert "«Ресурсы»" in window.output.toPlainText()
     window.overrides["resources"].setText("Память")
     window.run_analysis()
-    assert "Какие ресурсы доступны?" not in window.output.toPlainText()
+    assert "«Ресурсы»" not in window.output.toPlainText()
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
     assert "Кеширование" in window.output.toPlainText()
@@ -180,7 +180,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
     assert not window.server_form.isRowVisible(answer)
     window.input.setPlainText("Улучшить работу сервера в клинике")
     window.run_analysis()
-    assert "К какой предметной области" in window.output.toPlainText()
+    assert "«Область»" in window.output.toPlainText()
     assert "Совпадения (медицина): клиника" in window.output.toPlainText()
     assert not window.overrides["domain"].text()
     choice = window.domain_choice
@@ -189,7 +189,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
         assert index >= 0
         choice.setCurrentIndex(index)
         choice.activated.emit(index)
-        assert "К какой предметной области" not in window.output.toPlainText()
+        assert "«Область»" not in window.output.toPlainText()
         if name == "информационные технологии":
             assert window.server_form.isRowVisible(answer)
             answer.setCurrentIndex(1)
@@ -248,7 +248,9 @@ def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
     assert "без увеличения шума" in window.output.toPlainText()
     window.run_solutions()
     assert not window.last_result.recommendations
-    assert "площадь радиатора" in window.output.toPlainText()
+    assert "площадь радиатора" not in window.output.toPlainText()
+    assert window.current_question == "custom_rule_CPU_AREA"
+    assert "площадь радиатора" in window.custom_form.labelForField(window.custom_answers[window.current_question]).text()
     window.custom_answers["custom_rule_CPU_AREA"].setCurrentIndex(2)
     window.custom_answers["custom_rule_CPU_FLOW"].setCurrentIndex(1)
     window.run_solutions()
@@ -261,3 +263,26 @@ def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
     window.run_solutions()
     assert not window.custom_answers
     assert not window.last_result.recommendations
+
+
+def test_server_one_at_a_time_skip_back_and_auto_finish(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    window.input.setPlainText("Повысить производительность сервера")
+    window.run_analysis()
+    for i, (key, box) in enumerate(window.answers.items()):
+        assert window.current_question == key
+        assert [b for b in window.answers.values() if b.isVisible()] == [box]
+        if i == 0:
+            box.setCurrentIndex(1)
+        window.next_button.click()
+    assert window.current_question is None
+    assert "Кеширование" in window.output.toPlainText()
+    assert "Расчёт рейтинга" not in window.output.toPlainText()
+    window.details_button.click()
+    assert "Расчёт рейтинга" in window.output.toPlainText()
+    window.back_button.click()
+    assert window.current_question == "precomputation_possible"
+    window.input.setPlainText("Новая задача")
+    assert not window.history and not window.question_card.isVisible()

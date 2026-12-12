@@ -1,5 +1,6 @@
 """Начальный настольный интерфейс; реализация продукта пока не завершена."""
 
+import re
 import sys
 from decimal import Decimal, InvalidOperation
 from html import escape
@@ -200,12 +201,27 @@ class MainWindow(QMainWindow):
         hint = QLabel("Исправьте распознанные сведения при необходимости. Если ответа нет, оставьте «Неизвестно».")
         hint.setWordWrap(True)
         questions_layout.addWidget(hint)
-        for rows in (self.server_form, self.custom_form):
-            rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        self.custom_form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
         questions_layout.addLayout(form)
-        questions_layout.addLayout(self.server_form)
-        questions_layout.addLayout(self.custom_form)
+        self.history: list[str] = []
+        self.current_question: str | None = None
+        self.server_active = False
+        self.question_card = QGroupBox()
+        card = QVBoxLayout(self.question_card)
+        for rows in (self.server_form, self.custom_form):
+            rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+            card.addLayout(rows)
+        self.finished = QLabel("Можно вернуться и изменить ответ.")
+        self.finished.setWordWrap(True)
+        card.addWidget(self.finished)
+        navigation = QHBoxLayout()
+        self.back_button = QPushButton("Назад")
+        self.back_button.clicked.connect(self._previous_question)
+        self.next_button = QPushButton("Далее")
+        self.next_button.clicked.connect(self._next_question)
+        navigation.addWidget(self.back_button)
+        navigation.addWidget(self.next_button)
+        card.addLayout(navigation)
+        self.question_card.hide()
 
         root = QWidget()
         root.setObjectName("root")
@@ -246,6 +262,7 @@ class MainWindow(QMainWindow):
         scroll.setWidgetResizable(True)
         scroll.setWidget(task_page)
         left.addWidget(scroll)
+        left.addWidget(self.question_card)
         solve_button.setObjectName("primary")
         left.addWidget(solve_button)
 
@@ -262,6 +279,11 @@ class MainWindow(QMainWindow):
         )
         self.output.document().setDocumentMargin(12)
         results_layout.addWidget(self.output)
+        self.details_button = QPushButton("Показать обоснование и расчёт")
+        self.details_button.setCheckable(True)
+        self.details_button.toggled.connect(self._toggle_details)
+        self.details_button.hide()
+        results_layout.addWidget(self.details_button)
         rating_actions = QHBoxLayout()
         self.evaluate_button = QPushButton("Оценить решение")
         self.evaluate_button.setEnabled(False)
@@ -335,6 +357,9 @@ class MainWindow(QMainWindow):
         self._invalidate_display()
 
     def _invalidate_display(self) -> None:
+        self.details_button.hide()
+        with QSignalBlocker(self.details_button):
+            self.details_button.setChecked(False)
         self.table.setRowCount(0)
         self.tabs.setTabEnabled(1, False)
         self.notice.setText("Запустите анализ или сформируйте решения.")
@@ -427,6 +452,7 @@ class MainWindow(QMainWindow):
             self.run_analysis()
 
     def _hide_server_questions(self) -> None:
+        self.server_active = False
         for widget in self.answers.values():
             self.server_form.setRowVisible(widget, False)
             widget.setCurrentIndex(0)
@@ -459,18 +485,23 @@ class MainWindow(QMainWindow):
             self._hide_server_questions()
 
     def _clear_custom_questions(self) -> None:
+        self.history.clear()
+        self.current_question = None
+        self.question_card.hide()
+        self._remove_custom_rows()
+
+    def _remove_custom_rows(self) -> None:
         while self.custom_form.rowCount():
             self.custom_form.removeRow(0)
         self.custom_answers.clear()
 
     def _sync_custom_questions(self, facts: dict[str, object]) -> None:
-        is_server = facts.get("object") == "сервер" and facts.get("domain") == "информационные технологии"
-        if is_server:
-            for widget in self.answers.values():
-                self.server_form.setRowVisible(widget, True)
-        else:
+        self.server_active = (facts.get("object") == "сервер" and
+                              facts.get("domain") == "информационные технологии")
+        if not self.server_active:
             self._hide_server_questions()
         if self.engine is None:
+            self._show_question()
             return
         previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
         with Session(self.engine) as db:
@@ -479,8 +510,8 @@ class MainWindow(QMainWindow):
             current = {key: value for key, value in previous.items()
                        if not key.startswith("workbook_") or key in active_scenarios}
             questions = scenario_prompts(db, {**facts, **current})
-            questions += applicable_questions(db, {**facts, **current}) + scenario_questions
-        self._clear_custom_questions()
+            questions += scenario_questions + applicable_questions(db, {**facts, **current})
+        self._remove_custom_rows()
         for key, question in questions:
             combo = QComboBox()
             combo.addItem("Неизвестно", None)
@@ -496,9 +527,41 @@ class MainWindow(QMainWindow):
             prompt.setTextFormat(Qt.TextFormat.PlainText)
             prompt.setText(question)
             prompt.setWordWrap(True)
-            prompt.setFixedWidth(238)
-            prompt.setMinimumHeight(prompt.heightForWidth(238))
             self.custom_form.addRow(prompt, combo)
+        self._show_question()
+
+    def _show_question(self) -> None:
+        active = [*self.custom_answers, *(self.answers if self.server_active else {})]
+        # Remove answers from branches closed by a correction. A skipped question
+        # stays in history with a None value, so it cannot block later questions.
+        self.history = [key for key in self.history if key in active]
+        self.current_question = next((key for key in active if key not in self.history), None)
+        for form, boxes in ((self.server_form, self.answers), (self.custom_form, self.custom_answers)):
+            for key, box in boxes.items():
+                form.setRowVisible(box, key == self.current_question)
+        done = self.current_question is None
+        self.question_card.setTitle("Уточнения завершены" if done else f"Вопрос {len(self.history) + 1}")
+        self.finished.setVisible(done)
+        self.back_button.setEnabled(bool(self.history))
+        self.next_button.setVisible(not done)
+        self.question_card.setVisible(bool(active))
+
+    def _next_question(self) -> None:
+        if self.current_question is None:
+            return
+        self.history.append(self.current_question)
+        self.run_analysis()
+        if self.current_question is None:
+            self.run_solutions()
+
+    def _previous_question(self) -> None:
+        if self.history:
+            self.history.pop()
+            self._show_question()
+
+    def _toggle_details(self, checked: bool) -> None:
+        if self.last_result is not None:
+            self._render_results(self.last_result)
 
     def edit_principles(self) -> None:
         self._invalidate_results()
@@ -589,16 +652,13 @@ class MainWindow(QMainWindow):
                      for item in session.contradictions)
         questions = missing_questions(facts, set())
         if questions:
-            lines.append("\nЧто ещё можно уточнить:")
-            lines.extend(f"• {question.text}" for question in questions)
+            lines.append("\nМожно дополнить поля «" + "», «".join(names[q.fact] for q in questions) + "».")
         self.tabs.setCurrentIndex(0)
-        if self.custom_answers:
-            self.notice.setText(
-                f"Дополнительные вопросы слева: {len(self.custom_answers)}. "
-                "После ответа нажмите «Сформировать решения», чтобы увидеть следующие вопросы."
-            )
+        if self.current_question:
+            self.notice.setText("Выберите ответ слева и нажмите «Далее». Можно пропустить вопрос, "
+                                "оставив «Неизвестно», или сформировать решения сразу.")
         else:
-            self.notice.setText("Проверьте характеристики и ответьте на вопросы слева.")
+            self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
         self.output.setPlainText("\n".join(lines))
 
     def evaluate_solution(self) -> None:
@@ -680,7 +740,7 @@ class MainWindow(QMainWindow):
         facts = self._facts_for(session.facts)
         self._sync_custom_questions(facts)
         facts.update({key: widget.currentData() for key, widget in self.answers.items()
-                      if self.server_form.isRowVisible(widget)})
+                      if self.server_active})
         facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
         matrix = None
         improving = self.improving.currentData()
@@ -781,55 +841,75 @@ class MainWindow(QMainWindow):
                 self.table.setItem(row, column, cell)
         self.table.resizeColumnsToContents()
         self.tabs.setTabEnabled(1, True)
-        lines = ["Экспериментальный сценарий: рекомендации требуют проверки специалистом.",
-                 "Рейтинг не является вероятностью успеха.", self.last_matrix_message]
-        lines.extend(self.excluded_solution_messages)
-        if not result.recommendations and not self.excluded_solution_messages:
-            lines.append("Недостаточно подтверждённых фактов или подходящих правил в базе.")
-        parts = ["<br>".join(escape(line) for line in lines)]
-        if not result.recommendations and self.custom_answers:
-            pending = [self.custom_form.labelForField(box) for box in self.custom_answers.values()
-                       if box.currentData() is None]
-            if pending:
-                parts.append("<h3>Уточните условия в левой панели</h3>")
-                parts.extend(f"<p>{escape(prompt.text())}</p>" for prompt in pending
-                             if isinstance(prompt, QLabel))
-        for item in result.recommendations:
+        detailed = self.details_button.isChecked()
+        self.details_button.setVisible(bool(result.recommendations))
+        self.details_button.setText("Вернуться к краткому ответу" if detailed else "Показать обоснование и расчёт")
+        parts: list[str] = []
+        if not result.recommendations:
+            if self.excluded_solution_messages:
+                parts.append("<h3>Варианты не прошли проверку условий</h3>")
+            elif self.current_question:
+                parts.append("<h3>Недостаточно данных для выбора решения</h3>"
+                             "<p>Ответьте на вопрос слева и нажмите «Далее».</p>")
+            else:
+                parts.append("<h3>Подходящих решений пока нет</h3>"
+                             "<p>Проверьте объект, цель и область задачи. Возможно, в базе ещё нет "
+                             "подходящего правила.</p>")
+        for position, item in enumerate(result.recommendations, 1):
             score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
             known = sum(v is not None for v in item.rating.normalized.values())
             status_text = "условно применимо" if item.conditional else "применимо"
             number = item.template.principle
-            parts.extend([
-                f'<h3 style="color:#00796e">{escape(item.template.title)} — {status_text}</h3>',
-                (f"<b>Рейтинг: {score}</b> · полнота оценки: {item.rating.completeness:.1%} "
-                f"({known} из 8) · охват весов: {item.rating.coverage:.1%}"),
-                f"<p><b>№ {number} · {escape(self.principle_names[number])}</b></p>",
-                f"<p>{escape(item.template.recommendation).replace(chr(10), '<br>')}</p>",
-                f"<p><b>Риски:</b> {escape(item.template.risks)}</p>",
-            ])
+            title = item.template.title.strip()
+            text = item.template.recommendation.strip()
+            if text == title or text.startswith((title + " ", title + "\n", title + ". ")):
+                text = text[len(title):].lstrip(" .\n")
+            parts.append(f'<h3 style="color:#00796e">{position}. {escape(title)} — {status_text}</h3>')
             details = dict(item.template.details)
+            if details.get("steps"):
+                steps = re.sub(r" (?=\d+\. )", "<br>", escape(details["steps"]))
+                parts.append(f"<p><b>План реализации</b><br>{steps}</p>")
+            if not detailed and text.startswith("Снять исходный"):
+                method, _, risk = text.partition(" и риск: ")
+                if risk and risk.rstrip(".").casefold() == item.template.risks.rstrip(".").casefold():
+                    text = method + "."
+            if text:
+                heading = "Как проверить" if text.startswith("Снять исходный") else "Что сделать"
+                parts.append(f"<p><b>{heading}</b><br>{escape(text).replace(chr(10), '<br>')}</p>")
+            if item.template.risks:
+                parts.append(f"<p><b>Риски</b> · {escape(item.template.risks)}</p>")
+            parts.append(f"<p><b>Рейтинг: {score}</b> · оценено {known} из 8 критериев "
+                         f"({item.rating.completeness:.1%})</p>")
+            if known < 8:
+                parts.append("<p>Учтены только известные данные. Дополнить их можно через «Оценить решение».</p>")
+            if detailed:
+                parts.append(f"<p>Охват весов: {item.rating.coverage:.1%} · Приём № {number} · "
+                             f"{escape(self.principle_names[number])}</p>")
             if item.template.flow and not details.get("resources"):
                 prompt = item.template.flow["prompts"][item.template.flow["resource"]]
                 details["resources"] = prompt.partition(":")[2].strip().rstrip("?")
-            if not details.get("steps"):
+            if detailed and not details.get("steps"):
                 details["steps"] = ("1. Зафиксировать исходные показатели и ограничения. "
                                     f"2. На пробном варианте проверить предложение «{item.template.title}». "
                                     "3. Сравнить показатели и проверить ограничения при тех же условиях.")
             for key, title in DETAIL_FIELDS.items():
                 detail = details.get(key)
-                if detail or key not in ("rationale", "success"):
-                    parts.append(f"<p><b>{title}:</b> {escape(detail or 'нет данных')}</p>")
-            parts.append(f"<p><b>Противоречия:</b> {escape(self.conflicts or 'не выявлены')}</p>")
-            parts.append(f'<p style="color:#465f77">{escape(item.explanation)}</p>')
-            if item.conditional:
-                assessment = result.assessments[number - 1]
-                absent = [title for key, title in (("domain", "оценка области"), ("facts", "оценка фактов"),
-                          ("matrix", "данные матрицы"), ("rules", "оценка правил"))
-                          if key in assessment.missing]
-                if absent:
-                    parts.append("<p>В расчёте применимости отсутствуют: " + ", ".join(absent) + ".</p>")
-                parts.append("<p><b>Допущение:</b> вариант требует проверки. "
-                             "Неизвестные данные не подтверждают соблюдение ограничений.</p>")
+                if key == "steps" and item.template.details.get("steps"):
+                    continue
+                if detail and (detailed or key == "resources"):
+                    parts.append(f"<p><b>{title}:</b> {escape(detail)}</p>")
+            if detailed:
+                parts.append(f"<p><b>Противоречия:</b> {escape(self.conflicts or 'не выявлены')}</p>")
+                parts.append(f'<p style="color:#465f77">{escape(item.explanation)}</p>')
+                if item.conditional:
+                    assessment = result.assessments[number - 1]
+                    absent = [title for key, title in (("domain", "оценка области"), ("facts", "оценка фактов"),
+                              ("matrix", "данные матрицы"), ("rules", "оценка правил"))
+                              if key in assessment.missing]
+                    if absent:
+                        parts.append("<p>В расчёте применимости отсутствуют: " + ", ".join(absent) + ".</p>")
+                    parts.append("<p><b>Допущение:</b> вариант требует проверки. "
+                                 "Неизвестные данные не подтверждают соблюдение ограничений.</p>")
             if item.constraint_checks:
                 parts.append("<h4>Проверка ограничений</h4>")
             for check in item.constraint_checks:
@@ -842,6 +922,9 @@ class MainWindow(QMainWindow):
                     status += f" по введённому значению {measured} {MEASURES[key].unit}"
                 level = "Обязательно" if req.mandatory else "Желательно"
                 parts.append(f"{level} · {escape(req.description)} — <b>{status}</b><br>")
+            if not detailed:
+                parts.append("<hr>")
+                continue
             weights = self._weights()
             denominator = sum(weights[k] for k, v in item.rating.normalized.items() if v is not None)
             parts.append("<h4>Расчёт рейтинга</h4>"
@@ -862,6 +945,11 @@ class MainWindow(QMainWindow):
             if not denominator:
                 parts.append("<p>Нет оценённых критериев с положительным весом.</p>")
             parts.append("<hr>")
+        parts.extend(f"<p>{escape(line)}</p>" for line in self.excluded_solution_messages)
+        if detailed or self.last_matrix_message != "Ячейка матрицы не выбрана.":
+            parts.append(f"<p>{escape(self.last_matrix_message)}</p>")
+        if result.recommendations:
+            parts.append("<p>Рекомендации требуют проверки специалистом. Рейтинг не показывает вероятность успеха.</p>")
         self.output.setHtml("".join(parts))
 
 
