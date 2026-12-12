@@ -180,7 +180,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
     assert not window.server_form.isRowVisible(answer)
     window.input.setPlainText("Улучшить работу сервера в клинике")
     window.run_analysis()
-    assert "«Область»" in window.output.toPlainText()
+    assert window.current_question == "basic_domain"
     assert "Совпадения (медицина): клиника" in window.output.toPlainText()
     assert not window.overrides["domain"].text()
     choice = window.domain_choice
@@ -189,7 +189,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
         assert index >= 0
         choice.setCurrentIndex(index)
         choice.activated.emit(index)
-        assert "«Область»" not in window.output.toPlainText()
+        assert "basic_domain" not in window.custom_answers
         if name == "информационные технологии":
             assert window.server_form.isRowVisible(answer)
             answer.setCurrentIndex(1)

@@ -1,6 +1,8 @@
 """Безопасный конструктор ограниченного набора условий правил."""
 
+import math
 import re
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -20,7 +22,8 @@ FACTS = {
 
 def create_rule(session: Session, rule_id: str, fact: str, value: bool, *,
                 domain: str = "информационные технологии", object_name: str = "сервер",
-                question: str = "") -> None:
+                question: str = "", kind: str = "boolean", options: str = "",
+                expected: str = "", comparison: str = "gte") -> None:
     rule_id = rule_id.strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,100}", rule_id):
         raise ValueError("Идентификатор: до 100 латинских букв, цифр, дефисов и подчёркиваний.")
@@ -33,6 +36,35 @@ def create_rule(session: Session, rule_id: str, fact: str, value: bool, *,
         raise ValueError("Укажите предметную область и объект длиной до 200 символов.")
     if session.scalar(select(Domain.id).where(Domain.name == domain, Domain.enabled.is_(True))) is None:
         raise ValueError("Выберите включённую предметную область из базы знаний.")
+    spec: dict[str, object] | None = None
+    operator = "equals"
+    target: object = value
+    if kind != "boolean":
+        if fact != "custom_condition" or kind not in {"text", "number", "single", "multiple"}:
+            raise ValueError("Недопустимый тип вопроса.")
+        expected = expected.strip()
+        if not expected or len(expected) > 500:
+            raise ValueError("Введите условие срабатывания длиной до 500 символов.")
+        spec = {"kind": kind}
+        target = expected
+        if kind == "number":
+            try:
+                target = float(expected.replace(",", "."))
+            except ValueError:
+                raise ValueError("Введите числовой порог.") from None
+            if comparison not in {"lt", "lte", "equals", "gte", "gt"} or not math.isfinite(target):
+                raise ValueError("Проверьте порог и знак сравнения.")
+            operator = comparison
+        elif kind == "text":
+            operator = "contains"
+        else:
+            choices = [item.strip() for item in options.split(";")]
+            if (not 2 <= len(choices) <= 30 or len(set(choices)) != len(choices)
+                    or any(not item or len(item) > 100 for item in choices) or expected not in choices):
+                raise ValueError("Укажите 2–30 разных вариантов через точку с запятой и один из них как условие.")
+            spec["options"] = choices
+            if kind == "multiple":
+                operator = "contains"
     if fact == "custom_condition":
         if not question or len(question) > 500:
             raise ValueError("Укажите вопрос для пользовательского условия (до 500 символов).")
@@ -42,12 +74,12 @@ def create_rule(session: Session, rule_id: str, fact: str, value: bool, *,
     conditions = {"all": [
         {"fact": "domain", "operator": "equals", "value": domain},
         {"fact": "object", "operator": "equals", "value": object_name},
-        {"fact": fact, "operator": "equals", "value": value},
+        {"fact": fact, "operator": operator, "value": target},
     ]}
     session.add(ProductionRule(id=rule_id, conditions=conditions,
                                conclusion={f"matched_{rule_id}": True}, priority=0,
                                enabled=True, provenance="Пользовательская экспертная гипотеза; требует проверки",
-                               question=question or None))
+                               question=question or None, answer_spec=spec))
     session.flush()
 
 
@@ -71,7 +103,8 @@ def delete_rule(session: Session, rule_id: str) -> None:
     session.flush()
 
 
-def applicable_questions(session: Session, facts: dict[str, object]) -> list[tuple[str, str]]:
+def applicable_questions(session: Session, facts: dict[str, object],
+                         specs: dict[str, dict[str, Any]] | None = None) -> list[tuple[str, str]]:
     """Вопрос задаётся только для подходящих области и объекта; ответ не угадывается."""
     from triz_dss.domain.models import Truth
     from triz_dss.engine.rules import evaluate
@@ -93,6 +126,8 @@ def applicable_questions(session: Session, facts: dict[str, object]) -> list[tup
         if len(custom) != 1 or not preconditions or not all(isinstance(item, dict) for item in preconditions):
             continue
         if rule.question is not None and all(evaluate(item, facts) is Truth.TRUE for item in preconditions):
+            if specs is not None and rule.answer_spec:
+                specs[f"custom_rule_{rule.id}"] = rule.answer_spec
             result.append((f"custom_rule_{rule.id}", rule.question))
     return result
 
@@ -141,3 +176,21 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object]) -> l
          f"Ваша задача касается «{entry['object']}» и цели «{entry['goal']}»?")
         for entry in candidates
     ]
+
+
+def enabled_fact_questions(session: Session, facts: dict[str, object]) -> set[str]:
+    """Only request facts used by a feasible rule with at least one enabled output."""
+    from triz_dss.domain.models import Truth
+    from triz_dss.engine.rules import evaluate, leaves
+
+    query = (select(ProductionRule.conditions)
+             .join(SolutionTemplate, SolutionTemplate.rule_id == ProductionRule.id)
+             .join(Principle, Principle.id == SolutionTemplate.principle_id)
+             .where(ProductionRule.enabled.is_(True), SolutionTemplate.enabled.is_(True),
+                    Principle.enabled.is_(True), ProductionRule.flow.is_(None)))
+    needed = set()
+    for condition in session.scalars(query):
+        keys = {leaf["fact"] for leaf in leaves(condition)} & FACTS.keys()
+        if keys and evaluate(condition, facts) is not Truth.FALSE:
+            needed.update(keys)
+    return needed

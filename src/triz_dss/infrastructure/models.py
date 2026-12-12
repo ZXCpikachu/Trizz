@@ -59,6 +59,7 @@ class ProductionRule(Base):
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
     flow: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    answer_spec: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
     question: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 

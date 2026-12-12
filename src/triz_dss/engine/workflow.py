@@ -151,9 +151,11 @@ def solve(
                                   (effects or {}).get(template.id))
         rating = rank(raw, weights)
         conditional = (mandatory_constraints_present or bool(assessment.missing)
+                       or any(not facts.get(key) for key in ("domain", "object", "goal"))
                        or any(c.status is ConstraintStatus.UNKNOWN for c in checks))
         context = []
-        for key, label in (("domain", "область"), ("object", "объект"), ("goal", "цель")):
+        for key, label in (("domain", "область"), ("object", "объект"), ("goal", "цель"),
+                           ("resources", "указанные ресурсы")):
             value = facts.get(key)
             if isinstance(value, str) and value.strip():
                 context.append(f"{label}: {value.strip()}")
@@ -173,6 +175,8 @@ def solve(
             for key, value in inferred.inputs[step].items():
                 label = labels.get(key, key)
                 display = ("да" if value else "нет") if isinstance(value, bool) else str(value)
+                if isinstance(value, list):
+                    display = ", ".join(map(str, value))
                 used.append(f"{label} = {display}")
             trace.append(f"{step} ({'; '.join(used) or 'проверка отсутствия факта'})")
         explanation = (f"Сработало авторское правило {template.rule_id}; "

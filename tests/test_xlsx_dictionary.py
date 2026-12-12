@@ -92,7 +92,9 @@ def test_gui_import_and_analysis(data, qtbot, monkeypatch, confirm):
     assert ("Область: электроника" in text) == confirm
     assert ("Объект: процессор" in text) == confirm
     assert ("Цель: улучшить охлаждение процессора" in text) == confirm
-    assert not window.custom_answers
+    assert all(key.startswith("basic_") for key in window.custom_answers)
+    if confirm:
+        assert not window.custom_answers
     window.input.setPlainText("Для CPU нужно улучшить теплоотвод без увеличения шума")
     window.run_analysis()
     assert ("Цель: улучшить охлаждение процессора" in window.output.toPlainText()) == confirm

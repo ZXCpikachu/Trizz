@@ -4,6 +4,7 @@ import re
 import sys
 from decimal import Decimal, InvalidOperation
 from html import escape
+from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtGui import QCloseEvent
@@ -34,6 +35,7 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
 from triz_dss.engine.constraints import Requirement
@@ -49,7 +51,11 @@ from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.models import Principle
-from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
+from triz_dss.infrastructure.rule_editor import (
+    applicable_questions,
+    enabled_fact_questions,
+    workbook_scenario_questions,
+)
 from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import load_weights, save_weights
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
@@ -68,6 +74,8 @@ class MainWindow(QMainWindow):
         self.confirmations: dict[str, dict[str, bool]] = {}
         self.requirements: tuple[Requirement, ...] = ()
         self.conflicts = ""
+        self.skipped_labels: list[str] = []
+        self.unknown_context: list[str] = []
         self.principle_names = dict(enumerate(PRINCIPLES, 1))
         self.last_matrix_message = ""
         self.solution_measurements: dict[str, dict[str, Decimal]] = {}
@@ -87,7 +95,8 @@ class MainWindow(QMainWindow):
         self.server_form = QFormLayout()
         settings_form = QFormLayout()
         self.overrides: dict[str, QLineEdit] = {}
-        self.custom_answers: dict[str, QComboBox] = {}
+        self.custom_answers: dict[str, QComboBox | TypedAnswer] = {}
+        self.same_questions: dict[str, str] = {}
         self.custom_form = QFormLayout()
         for key, label in (("domain", "Предметная область"), ("object", "Объект"),
                            ("goal", "Цель"), ("resources", "Доступные ресурсы"),
@@ -114,10 +123,7 @@ class MainWindow(QMainWindow):
                            ("independent_operations", "Есть независимые операции?"),
                            ("redundant_operations", "Выявлены избыточные операции?"),
                            ("precomputation_possible", "Допустим предварительный расчёт стабильных данных?")):
-            combo = QComboBox()
-            combo.addItem("Неизвестно", None)
-            combo.addItem("Да", True)
-            combo.addItem("Нет", False)
+            combo = boolean_box()
             self.answers[key] = combo
             self.server_form.addRow(label, combo)
         self.improving = QComboBox()
@@ -204,7 +210,7 @@ class MainWindow(QMainWindow):
         questions_layout.addLayout(form)
         self.history: list[str] = []
         self.current_question: str | None = None
-        self.server_active = False
+        self.server_keys: set[str] = set()
         self.question_card = QGroupBox()
         card = QVBoxLayout(self.question_card)
         for rows in (self.server_form, self.custom_form):
@@ -374,6 +380,16 @@ class MainWindow(QMainWindow):
     def _weights(self) -> dict[str, float]:
         return {key: field.value() for key, field in self.weight_fields.items()}
 
+    def _session_weights(self) -> dict[str, float]:
+        weights = self._weights()
+        box = self.custom_answers.get("session_priorities")
+        choices = box.currentData() if box else None
+        if isinstance(choices, list):
+            for key, label in self.weight_names.items():
+                if label in choices:
+                    weights[key] *= 2
+        return weights
+
     def _select_mode(self, index: int) -> None:
         if index == 0:
             self.reset_weights()
@@ -414,7 +430,7 @@ class MainWindow(QMainWindow):
         if self.last_result is None:
             return
         try:
-            self.last_result = reweight(self.last_result, self._weights())
+            self.last_result = reweight(self.last_result, self._session_weights())
         except ValueError:
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
@@ -452,7 +468,7 @@ class MainWindow(QMainWindow):
             self.run_analysis()
 
     def _hide_server_questions(self) -> None:
-        self.server_active = False
+        self.server_keys.clear()
         for widget in self.answers.values():
             self.server_form.setRowVisible(widget, False)
             widget.setCurrentIndex(0)
@@ -494,35 +510,85 @@ class MainWindow(QMainWindow):
         while self.custom_form.rowCount():
             self.custom_form.removeRow(0)
         self.custom_answers.clear()
+        self.same_questions.clear()
 
     def _sync_custom_questions(self, facts: dict[str, object]) -> None:
-        self.server_active = (facts.get("object") == "сервер" and
-                              facts.get("domain") == "информационные технологии")
-        if not self.server_active:
-            self._hide_server_questions()
-        if self.engine is None:
-            self._show_question()
-            return
         previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
-        with Session(self.engine) as db:
-            scenario_questions = workbook_scenario_questions(db, facts)
-            active_scenarios = {key for key, _ in scenario_questions}
-            current = {key: value for key, value in previous.items()
-                       if not key.startswith("workbook_") or key in active_scenarios}
-            questions = scenario_prompts(db, {**facts, **current})
-            questions += scenario_questions + applicable_questions(db, {**facts, **current})
+        previous.update({key: previous[primary] for key, primary in self.same_questions.items()})
+        specs: dict[str, dict[str, Any]] = {}
+        questions: list[tuple[str, str]] = []
+        # Keep the original gaps while replaying answers. Back must reopen
+        # the same question even after its answer unlocked a rule.
+        gaps = [q for q in missing_questions(facts, set()) if q.required]
+        for gap in gaps:
+            answer = previous.get("basic_" + gap.fact)
+            if isinstance(answer, str) and answer.strip():
+                facts[gap.fact] = answer.strip().lower()
+        is_server = (facts.get("object") == "сервер" and
+                     facts.get("domain") == "информационные технологии")
+        self.server_keys = set(self.answers) if is_server else set()
+        text = self.input.toPlainText() + " " + self.overrides["limits"].text()
+        if re.search(r"\bприоритет\w*|\bважнее\b", text, re.IGNORECASE):
+            questions.append(("session_priorities", "Какие критерии важнее? Их вес удвоится только в этой задаче."))
+            specs["session_priorities"] = {"kind": "multiple", "options": list(self.weight_names.values())}
+        known = {req.condition["fact"] for req in self.requirements if req.id.startswith("numeric_")}
+        for key, pattern, prompt_text in (
+            ("cost_rub", r"\bбюджет\w*", "Какой максимальный бюджет допустим, в рублях?"),
+            ("duration_s", r"\b(?:срок\w*|ограничен\w* по времени|лимит времени)",
+             "Какое максимальное время допустимо, в секундах?"),
+        ):
+            if key not in known and re.search(pattern, text, re.IGNORECASE):
+                questions.append(("limit_" + key, prompt_text))
+                specs["limit_" + key] = {"kind": "number"}
+        if self.engine is not None:
+            with Session(self.engine) as db:
+                if facts.get("object") and facts.get("domain"):
+                    self.server_keys = enabled_fact_questions(db, facts).intersection(self.answers)
+                scenario_questions = workbook_scenario_questions(db, facts)
+                active_scenarios = {key for key, _ in scenario_questions}
+                current = {key: value for key, value in previous.items()
+                           if value is not Skip.NA and (not key.startswith("workbook_") or key in active_scenarios)}
+                questions += scenario_prompts(db, {**facts, **current})
+                questions += scenario_questions + applicable_questions(db, {**facts, **current}, specs)
+        for name, box in self.answers.items():
+            if name not in self.server_keys:
+                box.setCurrentIndex(0)
+        if any(key.startswith("basic_") for key in previous) or (
+            (not self.server_keys or (is_server and self.engine is not None)) and not any(k.startswith(("custom_rule_", "xlsx_", "workbook_"))
+                                               for k, _ in questions)
+        ):
+            basic = []
+            for gap in gaps:
+                key = "basic_" + gap.fact
+                if gap.fact == "domain":
+                    options = [self.domain_choice.itemText(i) for i in range(self.domain_choice.count())]
+                    if not options:
+                        continue
+                    specs[key] = {"kind": "single", "options": options}
+                else:
+                    specs[key] = {"kind": "text"}
+                basic.append((key, gap.text))
+            questions = basic + questions
         self._remove_custom_rows()
-        for key, question in questions:
-            combo = QComboBox()
-            combo.addItem("Неизвестно", None)
-            combo.addItem("Да", True)
-            combo.addItem("Нет", False)
-            if previous.get(key) is True:
-                combo.setCurrentIndex(1)
-            elif previous.get(key) is False:
-                combo.setCurrentIndex(2)
+        shared: dict[tuple[str, str, tuple[str, ...]], str] = {}
+        for key, question in dict(questions).items():
+            if key.startswith("custom_rule_"):
+                spec = specs.get(key, {})
+                signature = (" ".join(question.split()), spec.get("kind", "boolean"), tuple(spec.get("options", [])))
+                if signature in shared:
+                    self.same_questions[key] = shared[signature]
+                    continue
+                shared[signature] = key
+            combo: QComboBox | TypedAnswer
+            if key in specs:
+                combo = TypedAnswer(specs[key], previous.get(key))
+                combo.changed.connect(self._invalidate_display)
+            else:
+                combo = boolean_box()
+                if previous.get(key) is not None:
+                    combo.setCurrentIndex(combo.findData(previous[key]))
+                combo.currentIndexChanged.connect(self._invalidate_display)
             self.custom_answers[key] = combo
-            combo.currentIndexChanged.connect(self._invalidate_display)
             prompt = QLabel()
             prompt.setTextFormat(Qt.TextFormat.PlainText)
             prompt.setText(question)
@@ -531,7 +597,7 @@ class MainWindow(QMainWindow):
         self._show_question()
 
     def _show_question(self) -> None:
-        active = [*self.custom_answers, *(self.answers if self.server_active else {})]
+        active = [*self.custom_answers, *(key for key in self.answers if key in self.server_keys)]
         # Remove answers from branches closed by a correction. A skipped question
         # stays in history with a None value, so it cannot block later questions.
         self.history = [key for key in self.history if key in active]
@@ -546,8 +612,20 @@ class MainWindow(QMainWindow):
         self.next_button.setVisible(not done)
         self.question_card.setVisible(bool(active))
 
+    def _valid_answers(self) -> bool:
+        try:
+            for key, widget in self.custom_answers.items():
+                answer = widget.currentData()
+                if key.startswith("limit_") and isinstance(answer, float) and answer < 0:
+                    raise ValueError("Бюджет и время не могут быть отрицательными.")
+        except ValueError as exc:
+            self.notice.setText(str(exc))
+            self.tabs.setCurrentIndex(0)
+            return False
+        return True
+
     def _next_question(self) -> None:
-        if self.current_question is None:
+        if self.current_question is None or not self._valid_answers():
             return
         self.history.append(self.current_question)
         self.run_analysis()
@@ -556,6 +634,8 @@ class MainWindow(QMainWindow):
 
     def _previous_question(self) -> None:
         if self.history:
+            if not self._valid_answers():
+                return
             self.history.pop()
             self._show_question()
 
@@ -616,7 +696,10 @@ class MainWindow(QMainWindow):
         except (ValueError, SQLAlchemyError) as exc:
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
+        if not self._valid_answers():
+            return
         facts = self._facts_for(session.facts)
+        self.requirements = task_requirements(session, self.overrides["limits"].text())
         self._sync_custom_questions(facts)
         detected = session.facts.get("domain")
         self.overrides["domain"].setPlaceholderText(
@@ -650,12 +733,13 @@ class MainWindow(QMainWindow):
             lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
         lines.extend(f"Противоречие: {item.kind} — {item.improving} / {item.worsening}"
                      for item in session.contradictions)
-        questions = missing_questions(facts, set())
+        questions = missing_questions(facts, {k.removeprefix("basic_") for k in self.custom_answers
+                                             if k.startswith("basic_")})
         if questions:
             lines.append("\nМожно дополнить поля «" + "», «".join(names[q.fact] for q in questions) + "».")
         self.tabs.setCurrentIndex(0)
         if self.current_question:
-            self.notice.setText("Выберите ответ слева и нажмите «Далее». Можно пропустить вопрос, "
+            self.notice.setText("Укажите ответ слева и нажмите «Далее». Можно пропустить вопрос, "
                                 "оставив «Неизвестно», или сформировать решения сразу.")
         else:
             self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
@@ -737,11 +821,18 @@ class MainWindow(QMainWindow):
         except (ValueError, SQLAlchemyError) as exc:
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
+        if not self._valid_answers():
+            return
         facts = self._facts_for(session.facts)
+        self.requirements = task_requirements(session, self.overrides["limits"].text())
         self._sync_custom_questions(facts)
         facts.update({key: widget.currentData() for key, widget in self.answers.items()
-                      if self.server_active})
+                      if key in self.server_keys})
         facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
+        skipped = {key for key, value in facts.items() if value is Skip.NA}
+        for key in skipped:
+            facts.pop(key)
+        facts.update({key: facts[primary] for key, primary in self.same_questions.items() if primary in facts})
         matrix = None
         improving = self.improving.currentData()
         worsening = self.worsening.currentData()
@@ -756,7 +847,14 @@ class MainWindow(QMainWindow):
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
-        requirements = task_requirements(session, self.overrides["limits"].text())
+        requirements = self.requirements
+        for key in ("cost_rub", "duration_s"):
+            amount = facts.get("limit_" + key)
+            if isinstance(amount, float):
+                measure = MEASURES[key]
+                requirements += (Requirement(f"numeric_limit_{key}",
+                                             f"{measure.label} не более {amount:g} {measure.unit}",
+                                             {"fact": key, "operator": "lte", "value": Decimal(str(amount))}),)
         numeric = tuple(req for req in requirements if req.id.startswith("numeric_"))
         self.requirements = requirements
         self.conflicts = " · ".join(f"{c.kind}: {c.improving or '?'} / {c.worsening or '?'}"
@@ -767,12 +865,13 @@ class MainWindow(QMainWindow):
                 prompt = form.labelForField(box)
                 if isinstance(prompt, QLabel):
                     labels[key] = prompt.text()
+        labels.update({key: labels[primary] for key, primary in self.same_questions.items()})
         local = {key: {**self.confirmations.get(key, {}), **self.solution_measurements.get(key, {})}
                  for key in self.confirmations.keys() | self.solution_measurements.keys()}
         try:
             result = solve(facts, matrix, mandatory_constraints_present=False,
                            requirements=requirements, solution_facts=local,
-                           rules=rules, templates=templates, weights=self._weights(),
+                           rules=rules, templates=templates, weights=self._session_weights(),
                            answers=self.scores, effects=self.effects, fact_labels=labels)
         except (ValueError, TypeError) as exc:
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
@@ -798,6 +897,8 @@ class MainWindow(QMainWindow):
             self.last_matrix_message = "Использована выбранная ячейка матрицы."
         if matrix:
             self.last_matrix_message += " " + ", ".join(f"№ {i} {self.principle_names[i]}" for i in matrix)
+        self.skipped_labels = [labels.get(key, key) for key in sorted(skipped)]
+        self.unknown_context = [labels[q.fact] for q in missing_questions(facts, set()) if q.required]
         self._render_results(result)
 
     def show_reason(self, row: int, column: int) -> None:
@@ -845,6 +946,12 @@ class MainWindow(QMainWindow):
         self.details_button.setVisible(bool(result.recommendations))
         self.details_button.setText("Вернуться к краткому ответу" if detailed else "Показать обоснование и расчёт")
         parts: list[str] = []
+        if result.recommendations and self.unknown_context:
+            parts.append("<p>Не уточнены следующие сведения — " + ", ".join(self.unknown_context)
+                         + ". Проверьте, подходит ли вариант для вашей задачи.</p>")
+        if self._session_weights() != self._weights():
+            chosen = [self.weight_names[k] for k, v in self._session_weights().items() if v != self._weights()[k]]
+            parts.append("<p>Удвоен вес выбранных критериев — " + ", ".join(chosen) + ".</p>")
         if not result.recommendations:
             if self.excluded_solution_messages:
                 parts.append("<h3>Варианты не прошли проверку условий</h3>")
@@ -925,7 +1032,7 @@ class MainWindow(QMainWindow):
             if not detailed:
                 parts.append("<hr>")
                 continue
-            weights = self._weights()
+            weights = self._session_weights()
             denominator = sum(weights[k] for k, v in item.rating.normalized.items() if v is not None)
             parts.append("<h4>Расчёт рейтинга</h4>"
                          "<table width='100%' cellpadding='4'><tr bgcolor='#e4eef6'>"
@@ -945,6 +1052,9 @@ class MainWindow(QMainWindow):
             if not denominator:
                 parts.append("<p>Нет оценённых критериев с положительным весом.</p>")
             parts.append("<hr>")
+        if self.skipped_labels:
+            parts.append("<p>Отмечено «Не применимо». Эти ответы не подтверждают условия правил.</p>")
+            parts.extend(f"<p>• {escape(label)}</p>" for label in self.skipped_labels)
         parts.extend(f"<p>{escape(line)}</p>" for line in self.excluded_solution_messages)
         if detailed or self.last_matrix_message != "Ячейка матрицы не выбрана.":
             parts.append(f"<p>{escape(self.last_matrix_message)}</p>")

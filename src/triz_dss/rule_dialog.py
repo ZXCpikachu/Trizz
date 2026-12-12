@@ -32,7 +32,7 @@ class RuleDialog(QDialog):
         self.domain = QComboBox()
         self.object_name = QLineEdit("сервер")
         self.question = QLineEdit()
-        self.question.setPlaceholderText("Вопрос да/нет для собственного условия")
+        self.question.setPlaceholderText("Укажите вопрос и единицы измерения, если нужны")
         self.enabled = QCheckBox("Правило включено")
         self.source = QLabel()
         self.source.setWordWrap(True)
@@ -49,6 +49,36 @@ class RuleDialog(QDialog):
         form.addRow("Факт для нового правила", self.fact)
         form.addRow("Вопрос для собственного условия", self.question)
         form.addRow("Требуемое значение", self.value)
+        self.kind = QComboBox()
+        for code, name in (("boolean", "Да / нет"), ("text", "Свободный текст"),
+                           ("number", "Число"), ("single", "Один вариант"), ("multiple", "Несколько вариантов")):
+            self.kind.addItem(name, code)
+        self.options = QLineEdit()
+        self.options.setPlaceholderText("Например, Память; Диск; Время")
+        self.expected = QLineEdit()
+        self.comparison = QComboBox()
+        for code, symbol in (("gte", "≥"), ("gt", ">"), ("equals", "="), ("lte", "≤"), ("lt", "<")):
+            self.comparison.addItem(symbol, code)
+        form.addRow("Тип ответа", self.kind)
+        form.addRow("Варианты через точку с запятой", self.options)
+        form.addRow("Сравнение с порогом", self.comparison)
+        form.addRow("Условие срабатывания", self.expected)
+
+        def refresh_fields() -> None:
+            custom = self.fact.currentData() == "custom_condition"
+            kind = self.kind.currentData() if custom else "boolean"
+            form.setRowVisible(self.question, custom)
+            form.setRowVisible(self.kind, custom)
+            form.setRowVisible(self.value, kind == "boolean")
+            form.setRowVisible(self.comparison, kind == "number")
+            form.setRowVisible(self.options, kind in ("single", "multiple"))
+            form.setRowVisible(self.expected, kind != "boolean")
+            self.expected.setPlaceholderText({"text": "Искомый фрагмент с учётом регистра",
+                                              "number": "Числовой порог"}.get(kind, "Один из вариантов"))
+
+        self.fact.currentIndexChanged.connect(refresh_fields)
+        self.kind.currentIndexChanged.connect(refresh_fields)
+        refresh_fields()
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Для нового правила укажите область, объект и условие."))
         layout.addLayout(form)
@@ -86,7 +116,9 @@ class RuleDialog(QDialog):
             with Session(self.engine) as session:
                 create_rule(session, rule_id, self.fact.currentData(), self.value.currentData(),
                             domain=self.domain.currentData() or "", object_name=self.object_name.text(),
-                            question=self.question.text())
+                            question=self.question.text(), options=self.options.text(),
+                            kind=self.kind.currentData() if self.fact.currentData() == "custom_condition" else "boolean",
+                            expected=self.expected.text(), comparison=self.comparison.currentData())
                 session.commit()
         except (ValueError, SQLAlchemyError) as exc:
             QMessageBox.warning(self, "Ошибка создания", str(exc))
