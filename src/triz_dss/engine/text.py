@@ -10,6 +10,7 @@ import pymorphy3  # type: ignore[import-untyped]
 from triz_dss.domain.models import AnalysisSession, Constraint, Contradiction
 from triz_dss.engine.contradictions import detect_general, detect_physical
 from triz_dss.engine.domains import classify_domains
+from triz_dss.engine.negation import negated_after
 from triz_dss.engine.quantities import extract_quantities
 
 
@@ -60,10 +61,12 @@ def analyze(
     increase = r"(?:увелич\w*|повыс\w*|повыш\w*|улучш\w*|нараст\w*)"
     goal_pattern = rf"\b(?P<verb>{increase})\s+(?:\w+\s+){{0,3}}{target}"
     for candidate in re.finditer(goal_pattern, normalized):
+        if negated_after(normalized, candidate.end()):
+            continue
         prefix = normalized[max(0, candidate.start() - 40):candidate.start()]
         prefix = re.split(r"[,.!?;:]", prefix)[-1]
         preceding = re.findall(r"[а-я]+", prefix)[-3:]
-        forbidden = {"не", "без", "нельзя", "запрещено", "недопустимо"}
+        forbidden = {"не", "без", "нельзя", "запрещено", "недопустимо", "нет"}
         parsed_verb = _morphology().parse(candidate.group("verb"))[0]
         if not (forbidden & set(preceding)) and parsed_verb.tag.POS in {"VERB", "INFN"}:
             session.facts["goal"] = "повысить производительность"
@@ -74,12 +77,15 @@ def analyze(
     goal_re = re.compile(
         r"\b(?:нужно|требуется|необходимо)\s+"
         r"(?P<goal>(?:увеличить|повысить|улучшить|снизить|уменьшить|сократить)\s+"
-        r"(?:(?!\b(?:без|сохранив|но|при)\b)[а-яё0-9-]+\s*){1,8})",
+        r"(?:(?!\b(?:без|сохранив|но|при|не\s+нужно|не\s+требуется|"
+        r"не\s+следует|нет\s+необходимости)\b)[а-яё0-9-]+\s*){1,8})",
         re.IGNORECASE,
     )
     for goal_match in goal_re.finditer(normalized):
         prefix = re.split(r"[,.!?;:]", normalized[:goal_match.start()])[-1]
         if set(re.findall(r"[а-яё]+", prefix)[-3:]) & {"не", "нельзя", "запрещено"}:
+            continue
+        if negated_after(normalized, goal_match.end()):
             continue
         explicit_goals.add(goal_match.group("goal").strip())
     if "goal" not in session.facts and len(explicit_goals) == 1:

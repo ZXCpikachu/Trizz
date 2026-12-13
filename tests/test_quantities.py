@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+import pytest
+
 from triz_dss.engine.quantities import Bound, extract_quantities
 from triz_dss.engine.text import analyze
 
@@ -33,3 +35,23 @@ def test_comparison_negation_and_unit_prefixes():
     assert [item.bound for item in values] == [Bound.LOWER_INCLUSIVE, Bound.LOWER_EXCLUSIVE,
                                                Bound.UNSPECIFIED]
     assert [item.unit for item in values] == ["кг", "г", "кВт"]
+
+
+@pytest.mark.parametrize(("text", "expected"), [
+    ("Не допускать мощность более 100 Вт", Bound.UPPER_INCLUSIVE),
+    ("Не допускать шум выше 35 дБ", Bound.UPPER_INCLUSIVE),
+    ("Не допускается температура более 70 °C", Bound.UPPER_INCLUSIVE),
+    ("Мощность не должна быть более 100 Вт", Bound.UPPER_INCLUSIVE),
+    ("Не превышать мощность 100 Вт", Bound.UPPER_INCLUSIVE),
+    ("Избегать шума 35 дБ", Bound.UPPER_INCLUSIVE),
+    ("Не допускать мощность менее 100 Вт", Bound.LOWER_INCLUSIVE),
+    ("Не допускать шум ниже 35 дБ", Bound.LOWER_INCLUSIVE),
+    ("Мощность не менее 100 Вт", Bound.LOWER_INCLUSIVE),
+])
+def test_negated_limit_inverts_only_positive_comparisons(text, expected):
+    assert extract_quantities(text)[0].bound is expected
+
+
+def test_contrast_closes_negated_limit_scope():
+    values = extract_quantities("Не допускать шум более 35 дБ, но мощность более 50 Вт")
+    assert [item.bound for item in values] == [Bound.UPPER_INCLUSIVE, Bound.LOWER_EXCLUSIVE]

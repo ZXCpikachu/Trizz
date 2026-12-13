@@ -27,15 +27,16 @@ MEASURES: Final = {
     "mass_kg": Measure("mass_kg", "Масса", "кг"),
 }
 
+_DUTY = r"(?:(?:не\s+)?должн\w*\s+быть\s*)?"
 _NAMES = {
-    "noise_db": re.compile(r"\b(?:уровень шума|шум)\s+(?:должен быть\s+)?$", re.IGNORECASE),
-    "temperature_c": re.compile(r"\bтемпература(?: процессора)?\s+(?:должна быть\s+)?$", re.IGNORECASE),
-    "power_w": re.compile(r"\b(?:мощность|мощности)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
-    "cost_rub": re.compile(r"\b(?:бюджет|стоимость|стоимости|затраты|затрат)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
-    "duration_s": re.compile(r"\b(?:срок|время|времени|длительность|длительности)\s+(?:должно\s+быть\s+)?$", re.IGNORECASE),
-    "length_m": re.compile(r"\b(?:длина|длины)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
-    "volume_l": re.compile(r"\bобъ[её]м(?:а)?\s+(?:должен\s+быть\s+)?$", re.IGNORECASE),
-    "mass_kg": re.compile(r"\b(?:масса|массы|вес|веса)\s+(?:должна\s+быть\s+)?$", re.IGNORECASE),
+    "noise_db": re.compile(r"\b(?:уровень шума|шум)\s+" + _DUTY + r"$", re.IGNORECASE),
+    "temperature_c": re.compile(r"\bтемпература(?: процессора)?\s+" + _DUTY + r"$", re.IGNORECASE),
+    "power_w": re.compile(r"\b(?:мощность|мощности)\s+" + _DUTY + r"$", re.IGNORECASE),
+    "cost_rub": re.compile(r"\b(?:бюджет|стоимость|стоимости|затраты|затрат)\s+" + _DUTY + r"$", re.IGNORECASE),
+    "duration_s": re.compile(r"\b(?:срок|время|времени|длительность|длительности)\s+" + _DUTY + r"$", re.IGNORECASE),
+    "length_m": re.compile(r"\b(?:длина|длины)\s+" + _DUTY + r"$", re.IGNORECASE),
+    "volume_l": re.compile(r"\bобъ[её]м(?:а)?\s+" + _DUTY + r"$", re.IGNORECASE),
+    "mass_kg": re.compile(r"\b(?:масса|массы|вес|веса)\s+" + _DUTY + r"$", re.IGNORECASE),
 }
 _UNITS = {
     "noise_db": {"дБ": Decimal(1)}, "temperature_c": {"°C": Decimal(1)},
@@ -60,7 +61,9 @@ def quantitative_requirements(text: str, quantities: list[Quantity]) -> tuple[Re
             continue
         prefix = text[max(0, quantity.start - 100):quantity.start]
         before_bound = _BOUND_END.sub("", prefix)
-        if before_bound == prefix:
+        # Верхняя граница из «не превышать мощность 100 Вт» не имеет
+        # сравнительного слова, поэтому удалять из префикса нечего.
+        if before_bound == prefix and quantity.bound is Bound.UNSPECIFIED:
             continue
         for key, pattern in _NAMES.items():
             factor = _UNITS[key].get(quantity.unit)

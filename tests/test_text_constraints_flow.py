@@ -22,9 +22,24 @@ def test_explicit_goal_and_unknown_text_constraints():
 
 
 def test_negated_and_multiple_explicit_goals_are_not_guessed():
-    assert "goal" not in analyze("Не нужно снизить потери тепла в здании.").facts
+    for text in ("Не нужно снизить потери тепла в здании.",
+                 "Снизить потери тепла в здании не нужно.",
+                 "Снизить потери тепла в здании не требуется.",
+                 "Нет необходимости снизить потери тепла в здании."):
+        assert "goal" not in analyze(text).facts
     result = analyze("Нужно снизить потери тепла. Требуется увеличить срок службы.")
     assert "goal" not in result.facts
+
+
+def test_negated_goal_does_not_trigger_performance_rules():
+    for text in (("Повышать производительность сервера не нужно. "
+                  "Повторяющиеся вычисления есть."),
+                 ("Нет необходимости повышать производительность сервера. "
+                  "Повторяющиеся вычисления есть.")):
+        session = analyze(text)
+        facts = dict(session.facts)
+        facts["repeated_operations"] = True
+        assert not solve(facts).recommendations
 
 
 def test_solution_window_explains_unchecked_limits(qtbot):

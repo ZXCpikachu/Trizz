@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable, Iterable
 
 from triz_dss.domain.models import Contradiction
+from triz_dss.engine.negation import negated_after, negated_tail
 
 _PAIRS = (("жесткий", "гибкий"), ("горячий", "холодный"), ("большой", "маленький"))
 _MODAL = re.compile(r"(?<!не )\bдолж\w*\s+быть\b", re.IGNORECASE)
@@ -11,7 +12,7 @@ _GENERAL = re.compile(
     r"\b(?P<verb>повысить|увеличить|улучшить|снизить|уменьшить|сократить)\s+"
     r"(?P<target>[^,.!?;]{1,120}?)\s+без\s+(?P<limit>[^,.!?;]{1,120})", re.IGNORECASE,
 )
-_NEGATION = frozenset({"не", "нельзя", "запрещено", "недопустимо"})
+_NEGATION = frozenset({"не", "нет", "нельзя", "запрещено", "недопустимо"})
 
 
 def detect_physical(text: str, lemmatize: Callable[[str], Iterable[str]]) -> list[Contradiction]:
@@ -41,7 +42,8 @@ def detect_general(text: str) -> list[Contradiction]:
         prefix = text[max(0, match.start() - 40):match.start()].casefold()
         prefix = re.split(r"[,.!?;:]", prefix)[-1]
         preceding = re.findall(r"[а-яё]+", prefix)[-3:]
-        if _NEGATION.intersection(preceding):
+        if (_NEGATION.intersection(preceding) or negated_after(text, match.end())
+                or negated_tail(match.group("limit"))):
             continue
         goal = f"{match.group('verb')} {match.group('target').strip()}"
         results.append(Contradiction(kind="потенциальное обобщённое", improving=goal,

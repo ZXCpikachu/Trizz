@@ -1,3 +1,5 @@
+import pytest
+
 from triz_dss.engine.text import analyze
 
 
@@ -27,8 +29,14 @@ def test_general_contradiction_does_not_force_engineering_matrix():
     assert result.facts["goal"] == "повысить качество обслуживания"
 
 
-def test_negated_general_goal_is_not_treated_as_goal():
-    result = analyze("Не следует повысить качество обслуживания без увеличения сотрудников.")
+@pytest.mark.parametrize("text", [
+    "Не следует повысить качество обслуживания без увеличения сотрудников.",
+    "Повысить качество обслуживания без увеличения сотрудников не нужно.",
+    "Повысить качество обслуживания без увеличения сотрудников не требуется.",
+    "Нет необходимости повысить качество обслуживания без увеличения сотрудников.",
+])
+def test_negated_general_goal_is_not_treated_as_goal(text):
+    result = analyze(text)
     assert not any("обобщённое" in item.kind for item in result.contradictions)
     assert "goal" not in result.facts
 

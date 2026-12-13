@@ -2,13 +2,15 @@
 
 from decimal import Decimal
 
+import pytest
 from PySide6.QtWidgets import QInputDialog
 
 from triz_dss.domain.models import ConstraintStatus
 from triz_dss.engine.constraints import check_constraints
-from triz_dss.engine.measurements import quantitative_requirements
+from triz_dss.engine.measurements import quantitative_requirements, task_requirements
 from triz_dss.engine.quantities import extract_quantities
 from triz_dss.engine.text import analyze
+from triz_dss.engine.workflow import solve
 from triz_dss.main import MainWindow
 
 
@@ -67,8 +69,6 @@ def test_user_measurement_filters_only_selected_solution_and_can_be_cleared(qtbo
 
 
 def test_explicit_preference_affects_rating_without_excluding_solution():
-    from triz_dss.engine.workflow import solve
-
     text = "Желательно мощность не более 100 Вт."
     requirements = quantitative_requirements(text, extract_quantities(text))
     assert len(requirements) == 1 and not requirements[0].mandatory
@@ -90,3 +90,36 @@ def test_length_and_volume_use_distinct_units():
     assert [c.status for c in check_constraints(limits, {"length_m": Decimal(2)})] == [
         ConstraintStatus.VIOLATED, ConstraintStatus.UNKNOWN,
     ]
+
+
+@pytest.mark.parametrize(("text", "fact", "operator", "value"), [
+    ("Не допускать мощность более 100 Вт", "power_w", "lte", Decimal(100)),
+    ("Не допускать шум выше 35 дБ", "noise_db", "lte", Decimal(35)),
+    ("Не допускается температура более 70 °C", "temperature_c", "lte", Decimal(70)),
+    ("Мощность не должна быть более 100 Вт", "power_w", "lte", Decimal(100)),
+    ("Не превышать мощность 100 Вт", "power_w", "lte", Decimal(100)),
+    ("Не превышать шум 35 дБ", "noise_db", "lte", Decimal(35)),
+    ("Не допускать мощность менее 100 Вт", "power_w", "gte", Decimal(100)),
+    ("Не допускать шум ниже 35 дБ", "noise_db", "gte", Decimal(35)),
+])
+def test_negated_limits_keep_the_intended_direction(text, fact, operator, value):
+    requirements = quantitative_requirements(text, extract_quantities(text))
+    assert len(requirements) == 1
+    requirement = requirements[0]
+    assert requirement.condition == {"fact": fact, "operator": operator, "value": value}
+    assert requirement.description.casefold().startswith(("мощность", "уровень шума", "температура"))
+
+
+def test_negated_upper_limit_filters_only_violation():
+    session = analyze("Повысить производительность сервера. Не допускать мощность более 100 Вт.")
+    requirements = task_requirements(session)
+    facts = dict(session.facts)
+    facts["repeated_operations"] = True
+    good = solve(facts, requirements=requirements,
+                 solution_facts={"cache": {"power_w": Decimal(90)}})
+    bad = solve(facts, requirements=requirements,
+                solution_facts={"cache": {"power_w": Decimal(110)}})
+    assert good.recommendations
+    assert not bad.recommendations
+    assert "не более 100 Вт" in bad.exclusions["cache"]
+    assert good.recommendations[0].constraint_checks[0].status is ConstraintStatus.SATISFIED
