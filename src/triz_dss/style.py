@@ -18,9 +18,27 @@ QMenu::item:selected { background: #e7f3f2; color: #0b5e57; }
          padding: 5px 10px; font-size: 11px; font-weight: 600; }
 
 #leftPanel, #taskScroll, #pageScroll { background: transparent; border: none; }
+#questionCard { background: #ffffff; border: 1px solid #dce5ef; border-radius: 12px; }
+QToolButton#extraFacts { background: transparent; border: none; color: #0b5e57;
+                        font-size: 12px; font-weight: 600; padding: 4px 6px; text-align: left; }
+QToolButton#extraFacts:hover { color: #094c46; text-decoration: underline; }
+#factCard { background: #f8fbfe; border: 1px solid #e1eaf3; border-radius: 10px; }
+#factLabel { color: #324a60; font-size: 12px; font-weight: 600; }
+#factStatus { border-radius: 8px; padding: 2px 8px; font-size: 11px; font-weight: 600; }
+#factStatus[state="assumption"] { background: #fef3c7; color: #92400e; }
+#factStatus[state="confirmed"] { background: #dcfce7; color: #166534; }
+#factStatus[state="unknown"] { background: #eef2f7; color: #64748b; }
+QToolButton#factClear { border: none; background: transparent; color: #8a9aad;
+                        font-size: 17px; padding: 0; }
+QToolButton#factClear:hover { color: #b91c1c; background: #fee2e2; border-radius: 4px; }
 #panel, QTabWidget::pane { background: #ffffff; border: 1px solid #dce5ef; border-radius: 12px; }
 #heading { color: #16324a; font-size: 18px; font-weight: 700; }
 #hint { color: #5b6b7c; font-size: 12px; }
+#questionHeader { color: #16324a; font-size: 15px; font-weight: 700; }
+#questionCategory { background: #e7f3f2; color: #0b5e57; border-radius: 8px;
+                    padding: 2px 8px; font-size: 11px; font-weight: 600; }
+QProgressBar#questionProgress { background: #e8eef5; border: none; border-radius: 3px; }
+QProgressBar#questionProgress::chunk { background: #0f766e; border-radius: 3px; }
 #status { background: #e7f6f3; color: #0b5e57; padding: 10px 12px;
           border-radius: 8px; font-weight: 600; }
 #actionBar { background: transparent; }

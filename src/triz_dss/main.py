@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
+    QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -33,6 +34,7 @@ from PySide6.QtWidgets import (
     QTabWidget,
     QTextBrowser,
     QTextEdit,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -68,6 +70,7 @@ from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
 from triz_dss.style import STYLE
+from triz_dss.ui.widgets.fact_card import FactCard
 
 
 class MainWindow(QMainWindow):
@@ -92,7 +95,7 @@ class MainWindow(QMainWindow):
         self.resize(1360, 880)
         self.setMinimumSize(1024, 700)
         self.input = QTextEdit()
-        self.input.setFixedHeight(118)
+        self.input.setFixedHeight(104)
         self.input.setAcceptRichText(False)
         self.input.setPlaceholderText("Опишите задачу на русском языке")
         self.input.setAccessibleName("Текст задачи")
@@ -101,19 +104,24 @@ class MainWindow(QMainWindow):
         self.output.setOpenExternalLinks(False)
         self.output.anchorClicked.connect(self._result_link)
         self.answers: dict[str, QComboBox] = {}
-        form = QFormLayout()
         self.server_form = QFormLayout()
         settings_form = QFormLayout()
         self.overrides: dict[str, QLineEdit] = {}
         self.custom_answers: dict[str, QComboBox | TypedAnswer] = {}
         self.same_questions: dict[str, str] = {}
         self.custom_form = QFormLayout()
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
-        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
-        for key, label in (("domain", "Предметная область"), ("object", "Объект"),
-                           ("component", "Компонент"), ("goal", "Цель"), ("resources", "Доступные ресурсы"),
-                           ("limits", "Недопустимые изменения")):
+        self.fact_cards: dict[str, FactCard] = {}
+        self.suppressed_facts: set[str] = set()
+        self.last_analysis_facts: dict[str, object] = {}
+        fact_fields = (
+            ("domain", "Предметная область"),
+            ("object", "Объект"),
+            ("component", "Компонент"),
+            ("goal", "Цель"),
+            ("resources", "Доступные ресурсы"),
+            ("limits", "Недопустимые изменения"),
+        )
+        for key, label in fact_fields:
             field = QLineEdit()
             field.setPlaceholderText("Уточните при необходимости")
             field.setMinimumWidth(0)
@@ -132,9 +140,24 @@ class MainWindow(QMainWindow):
                 completer = QCompleter(self.domain_choice.model(), self.domain_choice)
                 completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
                 self.domain_choice.setCompleter(completer)
-                form.addRow(label, self.domain_choice)
-            else:
-                form.addRow(label, field)
+        facts_layout = QVBoxLayout()
+        facts_layout.setContentsMargins(0, 0, 0, 0)
+        facts_layout.setSpacing(8)
+        extra_fact_keys = {"component", "resources", "limits"}
+        for key, label in fact_fields:
+            editor = self.domain_choice if key == "domain" else self.overrides[key]
+            card = FactCard(label, editor)
+            card.cleared.connect(lambda key=key: self._clear_fact(key))
+            self.fact_cards[key] = card
+            if key in extra_fact_keys:
+                card.hide()
+            facts_layout.addWidget(card)
+        self.extra_facts_button = QToolButton()
+        self.extra_facts_button.setObjectName("extraFacts")
+        self.extra_facts_button.setText("Дополнительные сведения")
+        self.extra_facts_button.setCheckable(True)
+        self.extra_facts_button.toggled.connect(self._toggle_extra_facts)
+        facts_layout.addWidget(self.extra_facts_button)
         for key, label in (("repeated_operations", "Есть повторяющиеся вычисления?"),
                            ("variable_load", "Нагрузка меняется во времени?"),
                            ("independent_operations", "Есть независимые операции?"),
@@ -221,23 +244,46 @@ class MainWindow(QMainWindow):
             actions.addWidget(action)
         task_layout.addLayout(actions)
 
-        questions_group = QGroupBox("Уточнения")
+        questions_group = QGroupBox("Сведения о задаче")
         questions_layout = QVBoxLayout(questions_group)
-        hint = QLabel("Исправьте распознанные сведения при необходимости. Если ответа нет, оставьте «Неизвестно».")
+        hint = QLabel("Проверьте распознанные сведения. «×» убирает факт из текущего анализа.")
+        hint.setObjectName("hint")
         hint.setWordWrap(True)
         questions_layout.addWidget(hint)
-        questions_layout.addLayout(form)
+        questions_layout.addLayout(facts_layout)
         self.history: list[str] = []
         self.current_question: str | None = None
+        self.question_meta: dict[str, tuple[str, str]] = {}
         self.server_keys: set[str] = set()
-        self.question_card = QGroupBox()
-        card = QVBoxLayout(self.question_card)
+        self.question_card = QFrame()
+        self.question_card.setObjectName("questionCard")
+        question_layout = QVBoxLayout(self.question_card)
+        question_layout.setContentsMargins(14, 12, 14, 12)
+        question_layout.setSpacing(8)
+        question_top = QHBoxLayout()
+        self.question_header = QLabel()
+        self.question_header.setObjectName("questionHeader")
+        question_top.addWidget(self.question_header)
+        question_top.addStretch(1)
+        self.question_category = QLabel()
+        self.question_category.setObjectName("questionCategory")
+        question_top.addWidget(self.question_category)
+        question_layout.addLayout(question_top)
+        self.question_progress = QProgressBar()
+        self.question_progress.setObjectName("questionProgress")
+        self.question_progress.setTextVisible(False)
+        self.question_progress.setFixedHeight(6)
+        question_layout.addWidget(self.question_progress)
+        self.question_reason = QLabel()
+        self.question_reason.setObjectName("hint")
+        self.question_reason.setWordWrap(True)
+        question_layout.addWidget(self.question_reason)
         for rows in (self.server_form, self.custom_form):
             rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
-            card.addLayout(rows)
+            question_layout.addLayout(rows)
         self.finished = QLabel("Можно вернуться и изменить ответ.")
         self.finished.setWordWrap(True)
-        card.addWidget(self.finished)
+        question_layout.addWidget(self.finished)
         navigation = QHBoxLayout()
         self.back_button = QPushButton("Назад")
         self.back_button.setAccessibleName("Предыдущий вопрос")
@@ -247,7 +293,7 @@ class MainWindow(QMainWindow):
         self.next_button.clicked.connect(self._next_question)
         navigation.addWidget(self.back_button)
         navigation.addWidget(self.next_button)
-        card.addLayout(navigation)
+        question_layout.addLayout(navigation)
         self.question_card.hide()
 
         root = QWidget()
@@ -289,12 +335,11 @@ class MainWindow(QMainWindow):
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(12)
         self.splitter.addWidget(left_panel)
-        task_page = QWidget()
-        stack = QVBoxLayout(task_page)
+        facts_page = QWidget()
+        stack = QVBoxLayout(facts_page)
         stack.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(12)
-        stack.addWidget(task_group)
         stack.addWidget(questions_group)
         stack.addStretch()
         scroll = QScrollArea()
@@ -304,9 +349,10 @@ class MainWindow(QMainWindow):
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         scroll.setWidgetResizable(True)
-        scroll.setWidget(task_page)
-        left.addWidget(scroll, 1)
+        scroll.setWidget(facts_page)
+        left.addWidget(task_group)
         left.addWidget(self.question_card)
+        left.addWidget(scroll, 1)
         action_bar = QFrame()
         action_bar.setObjectName("actionBar")
         action_layout = QVBoxLayout(action_bar)
@@ -466,6 +512,10 @@ class MainWindow(QMainWindow):
         self.effects.clear()
         self.confirmations.clear()
         self.solution_measurements.clear()
+        for key, field in self.overrides.items():
+            if field.text().strip():
+                self.suppressed_facts.discard(key)
+        self._update_fact_statuses()
         self._invalidate_display()
 
     def _clear_stale_view(self) -> None:
@@ -599,6 +649,8 @@ class MainWindow(QMainWindow):
     def _input_changed(self) -> None:
         """Не переносить уточнения и выбор матрицы между изменёнными задачами."""
         self._invalidate_results()
+        self.suppressed_facts.clear()
+        self.last_analysis_facts.clear()
         for field in self.overrides.values():
             field.clear()
         self._clear_custom_questions()
@@ -608,9 +660,52 @@ class MainWindow(QMainWindow):
         self.improving.setCurrentIndex(0)
         self.worsening.setCurrentIndex(0)
         self.output.clear()
+        self._update_fact_statuses()
+
+    def _update_fact_statuses(self) -> None:
+        for key, card in self.fact_cards.items():
+            manual = self.overrides[key].text().strip()
+            basic = self.custom_answers.get("basic_" + key)
+            answer = basic.currentData() if basic is not None else None
+            confirmed = bool(manual) or (isinstance(answer, str) and bool(answer.strip()))
+            detected = self.last_analysis_facts.get(key)
+            if confirmed:
+                self.suppressed_facts.discard(key)
+                card.set_status("confirmed")
+            elif key in self.suppressed_facts:
+                card.set_status("unknown")
+            elif isinstance(detected, str) and detected.strip():
+                card.set_status("assumption")
+            else:
+                card.set_status("unknown")
+
+    def _toggle_extra_facts(self, checked: bool) -> None:
+        for key in ("component", "resources", "limits"):
+            self.fact_cards[key].setVisible(checked)
+        self.extra_facts_button.setText(
+            "Скрыть дополнительные сведения" if checked else "Дополнительные сведения"
+        )
+
+    def _clear_fact(self, key: str) -> None:
+        self.suppressed_facts.add(key)
+        field = self.overrides[key]
+        with QSignalBlocker(field):
+            field.clear()
+        if key == "domain":
+            with QSignalBlocker(self.domain_choice):
+                self.domain_choice.setCurrentIndex(-1)
+        basic = self.custom_answers.get("basic_" + key)
+        if isinstance(basic, TypedAnswer):
+            with QSignalBlocker(basic):
+                basic.mode.setCurrentIndex(0)
+        self._invalidate_results()
+        self._update_fact_statuses()
 
     def _facts_for(self, facts: dict[str, object]) -> dict[str, object]:
-        return apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
+        result = apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
+        for key in self.suppressed_facts:
+            result.pop(key, None)
+        return result
 
     def edit_domains(self) -> None:
         self._invalidate_results()
@@ -723,7 +818,34 @@ class MainWindow(QMainWindow):
             prompt.setText(question)
             prompt.setWordWrap(True)
             self.custom_form.addRow(prompt, combo)
+        self.question_meta = {key: self._question_meta(key) for key in dict(questions)}
+        for key in self.server_keys:
+            self.question_meta.setdefault(key, self._question_meta(key))
         self._show_question()
+
+    def _question_meta(self, key: str) -> tuple[str, str]:
+        if key.startswith("basic_"):
+            fact = key.removeprefix("basic_")
+            return {
+                "domain": ("Область", "Нужно сузить правила и шаблоны до подходящей области."),
+                "object": ("Объект", "От объекта зависят применимые правила и шаблоны."),
+                "goal": ("Цель", "Цель определяет, какие изменения считать полезными."),
+            }.get(fact, ("Уточнение", "Влияет на подбор решения."))
+        if key == "session_priorities":
+            return ("Приоритеты", "Выбранные критерии получат удвоенный вес в этой задаче.")
+        if key.startswith("limit_"):
+            return ("Ограничение", "Нужно для проверки стоимости или срока конкретного решения.")
+        if key.startswith("custom_rule_"):
+            return ("Правило", f"Проверяется пользовательское правило {key.removeprefix('custom_rule_')}.")
+        if key.startswith("xlsx_scenario_"):
+            return ("Сценарий", "Подтверждение сценария из импортированной книги.")
+        if key.startswith("xlsx_"):
+            return ("Сценарий", "Проверяется условие или ограничение импортированного сценария.")
+        if key.startswith("workbook_"):
+            return ("Сценарий книги", "Проверяется гипотеза из пользовательской книги.")
+        if key in self.answers:
+            return ("Сервер", "Влияет на подбор решений для сервера.")
+        return ("Уточнение", "Влияет на следующие вопросы и рекомендации.")
 
     def _question_changed(self, key: str) -> None:
         """Базовое уточнение меняет контекст задачи, а не только ветку вопросов."""
@@ -742,7 +864,18 @@ class MainWindow(QMainWindow):
             for key, box in boxes.items():
                 form.setRowVisible(box, key == self.current_question)
         done = self.current_question is None
-        self.question_card.setTitle("Уточнения завершены" if done else f"Вопрос {len(self.history) + 1}")
+        total = len(active)
+        position = active.index(self.current_question) + 1 if self.current_question in active else total
+        category, reason = self.question_meta.get(
+            self.current_question or "", ("Уточнение", "Влияет на подбор решения.")
+        )
+        self.question_header.setText(
+            "Все вопросы отвечены" if done else f"Вопрос {position} из {total}"
+        )
+        self.question_category.setText(category)
+        self.question_reason.setText(reason)
+        self.question_progress.setRange(0, max(total, 1))
+        self.question_progress.setValue(position if active else total)
         self.finished.setVisible(done)
         self.back_button.setEnabled(bool(self.history))
         self.next_button.setVisible(not done)
@@ -846,6 +979,7 @@ class MainWindow(QMainWindow):
         if not self._valid_answers():
             self._set_status("Проверьте ответы")
             return
+        self.last_analysis_facts = dict(session.facts)
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
         try:
@@ -863,6 +997,7 @@ class MainWindow(QMainWindow):
                 "без " + item.description if "без " + item.description in session.text.casefold()
                 else item.description for item in session.constraints
             )
+            self.last_analysis_facts["limits"] = facts["limits"]
         names = {"domain": "Область", "object": "Объект", "goal": "Цель", "component": "Компонент",
                  "resources": "Ресурсы", "limits": "Ограничения"}
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
@@ -896,6 +1031,7 @@ class MainWindow(QMainWindow):
         else:
             self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
         self.output.setPlainText("\n".join(lines))
+        self._update_fact_statuses()
         self._set_status("Анализ завершён")
 
     def evaluate_solution(self, template_id: str | None = None) -> None:
@@ -993,6 +1129,7 @@ class MainWindow(QMainWindow):
         if not self._valid_answers():
             self._set_status("Проверьте ответы")
             return
+        self.last_analysis_facts = dict(session.facts)
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
         try:
@@ -1079,6 +1216,7 @@ class MainWindow(QMainWindow):
             self.last_matrix_message += " " + ", ".join(f"№ {i} {self.principle_names[i]}" for i in matrix)
         self.skipped_labels = [labels.get(key, key) for key in sorted(skipped)]
         self.unknown_context = [labels[q.fact] for q in missing_questions(facts, set()) if q.required]
+        self._update_fact_statuses()
         self._render_results(result)
 
     def _result_link(self, url: QUrl) -> None:

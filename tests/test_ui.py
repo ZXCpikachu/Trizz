@@ -24,6 +24,45 @@ def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
     assert window.table.columnCount() == 7
 
 
+def test_fact_cards_show_assumption_confirmed_and_unknown(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText(
+        "Необходимо увеличить производительность сервера без увеличения энергопотребления."
+    )
+    window.run_analysis()
+    assert window.fact_cards["domain"].status.text() == "предположение"
+    assert window.fact_cards["object"].status.text() == "предположение"
+    assert window.fact_cards["goal"].status.text() == "предположение"
+    assert window.fact_cards["resources"].isHidden()
+    window.overrides["object"].setText("Сервер")
+    assert window.fact_cards["object"].status.text() == "подтверждено"
+    window.fact_cards["object"].cleared.emit()
+    assert window.fact_cards["object"].status.text() == "не указано"
+    assert "object" not in window._facts_for({"object": "сервер"})
+    window.overrides["object"].setText("Сервер")
+    assert window._facts_for({"object": "процессор"})["object"] == "Сервер"
+    window.extra_facts_button.setChecked(True)
+    assert not window.fact_cards["resources"].isHidden()
+
+
+def test_clarification_wizard_shows_progress_and_reason(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Нужна помощь с задачей")
+    window.run_analysis()
+    assert window.current_question == "basic_domain"
+    assert window.question_header.text() == "Вопрос 1 из 3"
+    assert window.question_category.text() == "Область"
+    assert "сузить" in window.question_reason.text()
+    answer = window.custom_answers["basic_domain"]
+    answer.mode.setCurrentIndex(2)
+    window.next_button.click()
+    assert window.current_question == "basic_object"
+    assert window.question_header.text() == "Вопрос 2 из 3"
+    assert window.question_category.text() == "Объект"
+
+
 def test_result_cards_offer_evaluate_and_measure_links(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
@@ -42,6 +81,16 @@ def test_analysis_window(qtbot):
     window.run_analysis()
     assert "сервер" in window.output.toPlainText()
     assert "потенциальное техническое" in window.output.toPlainText()
+
+
+def test_server_question_has_category_and_reason(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.run_analysis()
+    assert window.current_question == "repeated_operations"
+    assert window.question_category.text() == "Сервер"
+    assert "сервер" in window.question_reason.text().casefold()
 
 
 def test_conditional_recommendation_requires_answer(qtbot):
