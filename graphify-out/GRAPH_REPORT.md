@@ -1,17 +1,17 @@
 # Graph Report - Trizz  (2026-12-14)
 
 ## Corpus Check
-- 112 files · ~92,325 words
+- 112 files · ~92,598 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 1, .cmd 1)
 
 ## Summary
-- 908 nodes · 2539 edges · 71 communities (41 shown, 30 thin omitted)
+- 909 nodes · 2546 edges · 53 communities (37 shown, 16 thin omitted)
 - Extraction: 88% EXTRACTED · 12% INFERRED · 0% AMBIGUOUS · INFERRED: 299 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `2ec76b88`
+- Built from commit: `ea4db787`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,35 +20,31 @@
 - Журнал работ
 - infrastructure/models.py
 - create_database_engine
-- MainWindow
+- infrastructure/models.py
 - pytest
 - measurements.py
-- xlsx_dictionary.py
+- domain_repository.py
 - evaluate
 - verify_matrix_supplement.py
 - analyze
 - ranking.py
-- test_goal_migration.py
+- DictionaryButton
 - triz-dss
 - main.py
 - PrincipleDialog
 - solve
 - test_startup.py
-- create_database_engine
-- re
-- 0007_server_goal.py
-- workbook_lexicon.py
+- normalized_fact
 - Техническое задание на разработку TRIZ DSS
 - domain/models.py
-- alembic
+- sqlalchemy
 - workflow.py
 - Архитектурные решения
 - DEVELOPMENT_PLAN.md
 - План разработки TRIZ DSS
 - 26. Этапы разработки
 - EvaluationDialog
-- .run_solutions
-- TypedAnswer
+- MainWindow
 - Инструкции для работы над TRIZ DSS
 - Оценка решений по § 14–16
 - Происхождение данных матрицы
@@ -66,24 +62,11 @@
 - 15. Многокритериальное ранжирование решений
 - 1. Общие сведения
 - 3. Архитектура приложения
-- domains.py
-- text.py
-- .run_analysis
-- workbook_lexicon.py
-- ._sync_custom_questions
-- .__init__
-- test_xlsx_dictionary.py
-- audit_workbook_duplicates.py
-- 0003_principle_reference.py
-- 0004_domains.py
-- 0006_settings.py
-- 0008_aliases.py
-- 0009_question_flow.py
-- 0010_template_evaluation.py
-- 0011_answer_spec.py
+- xlsx_dictionary.py
+- json
 
 ## God Nodes (most connected - your core abstractions)
-1. `MainWindow` - 87 edges
+1. `MainWindow` - 88 edges
 2. `solve()` - 61 edges
 3. `create_database_engine()` - 59 edges
 4. `migrate()` - 58 edges
@@ -101,19 +84,19 @@
   tests/test_reweight.py → src/triz_dss/main.py
 - `test_weight_changes_do_not_reanalyze()` --uses--> `MainWindow`  [INFERRED]
   tests/test_reweight.py → src/triz_dss/main.py
-- `test_changing_task_clears_previous_answers()` --uses--> `MainWindow`  [INFERRED]
-  tests/test_ui.py → src/triz_dss/main.py
-- `test_workspace_shell_has_splitter_status_and_shortcuts()` --uses--> `MainWindow`  [INFERRED]
-  tests/test_ui.py → src/triz_dss/main.py
+- `test_gui_edit_affects_application_analysis()` --uses--> `MainWindow`  [INFERRED]
+  tests/test_domain_repository.py → src/triz_dss/main.py
+- `test_custom_domain_case_is_ignored()` --uses--> `MainWindow`  [INFERRED]
+  tests/test_rule_editor.py → src/triz_dss/main.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (71 total, 30 thin omitted)
+## Communities (53 total, 16 thin omitted)
 
 ### Community 0 - "selection.py"
-Cohesion: 0.18
-Nodes (4): Question, assess_principles(), PrincipleAssessment, SelectionTests
+Cohesion: 0.17
+Nodes (5): missing_questions(), Question, assess_principles(), PrincipleAssessment, SelectionTests
 
 ### Community 1 - "Журнал работ"
 Cohesion: 0.04
@@ -124,76 +107,72 @@ Cohesion: 0.15
 Nodes (23): import_matrix(), lookup_matrix(), MatrixEntry, _coordinate(), _Review, _Revision, seed_classical_matrix(), KnowledgeSource (+15 more)
 
 ### Community 3 - "create_database_engine"
-Cohesion: 0.05
-Nodes (50): normalized_fact(), validate_text(), load_expert_knowledge(), seed_expert_knowledge(), Base, Principle, PrincipleReference, ProductionRule (+42 more)
+Cohesion: 0.07
+Nodes (48): create_database_engine(), data_directory(), migrate(), seed_domains(), load_expert_knowledge(), seed_expert_knowledge(), seed_principle_references(), applicable_questions() (+40 more)
 
-### Community 4 - "MainWindow"
-Cohesion: 0.19
-Nodes (3): MainWindow, test_limits_priority_and_unknown(), test_zero_weights_clear_view_and_restore_from_saved_result()
+### Community 4 - "infrastructure/models.py"
+Cohesion: 0.15
+Nodes (10): Base, Principle, PrincipleReference, ProductionRule, SolutionTemplate, delete_rule(), _question_rules(), delete_template() (+2 more)
 
 ### Community 5 - "pytest"
-Cohesion: 0.18
-Nodes (9): apply_overrides(), ApplicationSetting, load_weights(), save_weights(), validate_weights(), test_unknown_override_rejected(), test_user_overrides_are_isolated_and_take_priority(), test_invalid_weights_are_rejected() (+1 more)
+Cohesion: 0.10
+Nodes (11): Skip, TypedAnswer, apply_overrides(), ApplicationSetting, load_weights(), save_weights(), validate_weights(), test_unknown_override_rejected() (+3 more)
 
 ### Community 6 - "measurements.py"
-Cohesion: 0.11
-Nodes (22): AnalysisSession, Measure, quantitative_requirements(), task_requirements(), Bound, _clause_start(), extract_quantities(), _negated_limit() (+14 more)
+Cohesion: 0.13
+Nodes (18): quantitative_requirements(), Bound, _clause_start(), extract_quantities(), _negated_limit(), Quantity, test_comparison_negation_and_unit_prefixes(), test_contrast_closes_negated_limit_scope() (+10 more)
 
-### Community 7 - "xlsx_dictionary.py"
-Cohesion: 0.07
-Nodes (30): DictionaryButton, DictionaryJob, DomainDialog, create_domain(), delete_domain(), list_domains(), load_domain_terms(), parse_keywords() (+22 more)
+### Community 7 - "domain_repository.py"
+Cohesion: 0.20
+Nodes (11): DomainDialog, create_domain(), delete_domain(), list_domains(), load_domain_terms(), parse_keywords(), update_domain(), Domain (+3 more)
 
 ### Community 8 - "evaluate"
-Cohesion: 0.15
-Nodes (10): Rule, RuleRepository, evaluate(), infer(), InferenceResult, invert(), leaves(), _rule() (+2 more)
+Cohesion: 0.14
+Nodes (11): Rule, RuleRepository, Truth, evaluate(), infer(), InferenceResult, invert(), leaves() (+3 more)
 
 ### Community 9 - "verify_matrix_supplement.py"
-Cohesion: 0.25
+Cohesion: 0.29
 Nodes (7): main(), read_academy(), read_foundation(), read_kaplan(), read_numbers(), read_tpu(), verify_review()
 
 ### Community 10 - "analyze"
-Cohesion: 0.17
-Nodes (10): analyze(), test_general_contradiction_does_not_force_engineering_matrix(), test_multiple_physical_conflicts_in_separate_sentences(), test_negated_general_goal_is_not_treated_as_goal(), test_negated_or_alternative_physical_conditions_do_not_assert_conflict(), test_physical_contradiction_is_potential_and_keeps_evidence(), test_physical_contradiction_is_shown_in_window(), test_server_conflict_is_not_duplicated_as_general() (+2 more)
+Cohesion: 0.05
+Nodes (38): Constraint, Contradiction, detect_general(), detect_physical(), classify_domains(), DomainCandidate, negated_after(), negated_tail() (+30 more)
 
 ### Community 11 - "ranking.py"
-Cohesion: 0.18
-Nodes (12): rank(), Rating, compatible_pairs(), Recommendation, reweight(), WorkflowResult, RankingTests, test_all_zero_weights_rejected_even_without_recommendations() (+4 more)
+Cohesion: 0.19
+Nodes (11): rank(), Rating, Recommendation, reweight(), WorkflowResult, RankingTests, test_all_zero_weights_rejected_even_without_recommendations(), test_gui_all_zero_weights_and_restore() (+3 more)
+
+### Community 19 - "main.py"
+Cohesion: 0.11
+Nodes (8): AnalysisSession, Measure, task_requirements(), test_bad_inputs_and_unscored_options(), test_hard_soft_and_numeric_requirements(), test_measured_effect_has_priority(), test_trace_only_contains_producers_and_used_facts(), test_negated_upper_limit_filters_only_violation()
 
 ### Community 21 - "solve"
-Cohesion: 0.09
-Nodes (23): textual_requirements(), solve(), test_bad_inputs_and_unscored_options(), test_eight_scores_are_local_and_reweightable(), test_measured_effect_has_priority(), test_trace_only_contains_producers_and_used_facts(), test_dedup_and_block(), test_explicit_equivalence_and_general_text() (+15 more)
+Cohesion: 0.12
+Nodes (20): textual_requirements(), compatible_pairs(), solve(), test_eight_scores_are_local_and_reweightable(), test_dedup_and_block(), test_explicit_equivalence_and_general_text(), test_pair_requires_mutual_consent_and_no_unchecked_limits(), test_render_and_replay() (+12 more)
 
-### Community 23 - "create_database_engine"
-Cohesion: 0.14
-Nodes (17): create_database_engine(), data_directory(), migrate(), main(), _fail(), test_analysis_reports_db_error_instead_of_raising(), test_refresh_domains_falls_back_to_builtin_terms(), test_solutions_report_db_error_instead_of_raising() (+9 more)
+### Community 22 - "test_startup.py"
+Cohesion: 0.17
+Nodes (3): old_conditions(), test_upgrade_updates_only_unchanged_default_rules(), test_full_startup_initializes_isolated_database()
 
-### Community 24 - "re"
-Cohesion: 0.25
-Nodes (5): Contradiction, detect_general(), detect_physical(), negated_after(), negated_tail()
-
-### Community 25 - "0007_server_goal.py"
-Cohesion: 0.70
-Nodes (4): _conditions(), downgrade(), _rewrite(), upgrade()
-
-### Community 26 - "workbook_lexicon.py"
-Cohesion: 0.24
-Nodes (6): load_workbook_lexicon(), test_ambiguous_objects_are_not_guessed(), test_negated_goal_is_not_assumed(), test_negated_workbook_object_is_not_assumed(), test_workbook_lexicon_domain_is_case_insensitive(), test_workbook_matches_extract_object_and_goal_without_confirming_rule()
+### Community 23 - "normalized_fact"
+Cohesion: 0.47
+Nodes (4): normalized_fact(), workbook_scenario_questions(), evidence(), priority()
 
 ### Community 27 - "Техническое задание на разработку TRIZ DSS"
 Cohesion: 0.10
 Nodes (20): 11. Машина логического вывода, 12. Гибридный алгоритм подбора приёмов, 13. Модуль формирования решений, 14. Проверка ограничений, 16. Модуль объяснения решений, 17. Структура базы данных, 18. Редактор базы знаний, 20. Начальное наполнение базы знаний (+12 more)
 
 ### Community 28 - "domain/models.py"
-Cohesion: 0.15
-Nodes (13): ConstraintStatus, Truth, _limit(), scores_for(), validate_scores(), verified_checks(), check_constraints(), ConstraintCheck (+5 more)
-
-### Community 29 - "alembic"
 Cohesion: 0.18
-Nodes (3): upgrade(), upgrade(), upgrade()
+Nodes (12): ConstraintStatus, _limit(), scores_for(), validate_scores(), verified_checks(), check_constraints(), ConstraintCheck, Requirement (+4 more)
+
+### Community 29 - "sqlalchemy"
+Cohesion: 0.09
+Nodes (14): upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), upgrade(), _conditions(), downgrade() (+6 more)
 
 ### Community 30 - "workflow.py"
-Cohesion: 0.30
-Nodes (9): clean(), context(), identity(), normalized(), render(), block(), fill(), Template (+1 more)
+Cohesion: 0.23
+Nodes (11): clean(), context(), identity(), normalized(), render(), block(), fill(), Template (+3 more)
 
 ### Community 31 - "Архитектурные решения"
 Cohesion: 0.15
@@ -207,13 +186,9 @@ Nodes (11): 0. Документация для старта, 1. Подготов
 Cohesion: 0.20
 Nodes (10): 26. Этапы разработки, Этап 1. Подготовка проекта, Этап 2. База знаний, Этап 3. Анализ текста, Этап 4. Экспертное ядро, Этап 5. Формирование решений, Этап 6. Интерфейс, Этап 7. Редактор базы знаний (+2 more)
 
-### Community 35 - "EvaluationDialog"
-Cohesion: 0.21
-Nodes (5): EvaluationDialog, test_details_clear_removes_text_fields(), test_dialog_filters_then_restores_and_resets(), test_expert_persistence_and_session_priority(), edit()
-
-### Community 36 - ".run_solutions"
-Cohesion: 0.13
-Nodes (14): test_ambiguous_domain_is_shown_for_user_selection(), test_analysis_window(), test_assessments_tab_tracks_current_task(), test_changing_task_clears_previous_answers(), test_conditional_recommendation_requires_answer(), test_domain_choice_updates_questions_and_clears_hidden_answers(), test_failed_solve_clears_stale_results(), test_manual_case_does_not_hide_recommendation() (+6 more)
+### Community 36 - "MainWindow"
+Cohesion: 0.05
+Nodes (33): boolean_box(), MainWindow, _fail(), test_analysis_reports_db_error_instead_of_raising(), test_refresh_domains_falls_back_to_builtin_terms(), test_solutions_report_db_error_instead_of_raising(), test_dialog_filters_then_restores_and_resets(), test_user_measurement_filters_only_selected_solution_and_can_be_cleared() (+25 more)
 
 ### Community 38 - "Инструкции для работы над TRIZ DSS"
 Cohesion: 0.40
@@ -259,31 +234,23 @@ Nodes (4): Dictionary, Domains, Импорт словаря Excel, Связан�
 Cohesion: 0.67
 Nodes (3): 10.1. Изобретательские приёмы, 10.2. Матрица противоречий Альтшуллера, 10. База знаний ТРИЗ
 
-### Community 56 - "domains.py"
-Cohesion: 0.20
-Nodes (6): classify_domains(), DomainCandidate, test_ambiguous_domains_are_not_resolved_by_sort_order(), test_domain_from_morphological_forms(), test_negated_domain_terms_are_not_evidence(), test_repetition_does_not_inflate_evidence()
+### Community 62 - "xlsx_dictionary.py"
+Cohesion: 0.19
+Nodes (9): LexicalAlias, apply_dictionary(), DictionaryPlan, _flag(), load_aliases(), preview_dictionary(), make_book(), test_bad_row_rejected_before_writes() (+1 more)
 
-### Community 57 - "text.py"
-Cohesion: 0.26
-Nodes (7): Constraint, _clause_start(), _morphology(), _negated_before(), _negated_token_indices(), _sentence_end(), Token
-
-### Community 58 - ".run_analysis"
-Cohesion: 0.23
-Nodes (8): test_solution_window_explains_unchecked_limits(), test_basic_clarification_clears_solution_scores(), test_missing_context_unlocks_and_closes_branch(), test_only_enabled_conditions_are_asked(), test_standard_fact_on_non_server_rule(), test_typed_rules_and_shared_answers(), test_manual_correction_changes_recommendations_and_missing_questions(), test_gui_import_and_analysis()
-
-### Community 59 - "workbook_lexicon.py"
-Cohesion: 0.25
-Nodes (5): tokenize(), _lemmas(), match_workbook_lexicon(), _negated_after(), _preceded_by_negation()
+### Community 63 - "json"
+Cohesion: 0.11
+Nodes (13): _rows(), parse_scenarios(), indexed(), scenario_prompts(), _verify(), _yes(), conditions(), test_question_branch_correction() (+5 more)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `triz-dss`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 331 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **30 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 330 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MainWindow` connect `MainWindow` to `EvaluationDialog`, `.run_solutions`, `create_database_engine`, `xlsx_dictionary.py`, `analyze`, `ranking.py`, `main.py`, `create_database_engine`, `._invalidate_results`, `.run_analysis`, `._sync_custom_questions`, `.__init__`?**
+- **Why does `MainWindow` connect `MainWindow` to `create_database_engine`, `analyze`, `ranking.py`, `main.py`, `json`?**
   _High betweenness centrality (0.081) - this node is a cross-community bridge._
 - **Are the 43 inferred relationships involving `MainWindow` (e.g. with `test_physical_contradiction_is_shown_in_window()` and `test_analysis_reports_db_error_instead_of_raising()`) actually correct?**
   _`MainWindow` has 43 INFERRED edges - model-reasoned connections that need verification._
@@ -291,7 +258,7 @@ _Questions this graph is uniquely positioned to answer:_
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Журнал работ` be split into smaller, more focused modules?**
   _Cohesion score 0.04 - nodes in this community are weakly interconnected._
-- **Why does `solve()` connect `solve` to `selection.py`, `EvaluationDialog`, `.run_solutions`, `create_database_engine`, `measurements.py`, `evaluate`, `ranking.py`, `main.py`, `create_database_engine`, `domain/models.py`, `workflow.py`?**
+- **Why does `solve()` connect `solve` to `selection.py`, `create_database_engine`, `MainWindow`, `measurements.py`, `evaluate`, `ranking.py`, `main.py`, `domain/models.py`, `workflow.py`?**
   _High betweenness centrality (0.051) - this node is a cross-community bridge._
 - **Are the 5 inferred relationships involving `solve()` (e.g. with `ConstraintStatus` and `Rule`) actually correct?**
   _`solve()` has 5 INFERRED edges - model-reasoned connections that need verification._
