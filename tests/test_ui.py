@@ -16,7 +16,7 @@ def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
     assert window.splitter.count() == 2
     assert window.minimumWidth() >= 1024
     assert window.tabs.tabText(0) == "Результаты"
-    assert window.statusBar().currentMessage() == "Готово"
+    assert window.statusBar().currentMessage() == ""
     assert window.input.accessibleName() == "Текст задачи"
     shortcuts = {shortcut.key().toString() for shortcut in window.shortcuts}
     assert "Ctrl+Return" in shortcuts

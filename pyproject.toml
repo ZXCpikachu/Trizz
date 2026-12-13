@@ -19,6 +19,7 @@ triz-dss = "triz_dss.main:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
+"triz_dss" = ["resources/icons/*.svg"]
 "triz_dss.infrastructure" = ["data/*.json", "data/*.txt"]
 
 [tool.pytest.ini_options]

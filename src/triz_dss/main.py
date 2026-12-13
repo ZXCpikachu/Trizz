@@ -435,9 +435,17 @@ class MainWindow(QMainWindow):
             "Разделяйте условия точкой с запятой. Для пожелания начните с «Желательно»."
         )
         self.statusBar().setSizeGripEnabled(False)
-        self.statusBar().showMessage("Готово")
+        self.statusBar().hide()
         self.shortcuts: list[QShortcut] = []
         self._install_shortcuts()
+
+    def _set_status(self, message: str) -> None:
+        bar = self.statusBar()
+        if message:
+            bar.show()
+            bar.showMessage(message)
+        else:
+            bar.hide()
 
     def _install_shortcuts(self) -> None:
         for sequence, slot in (
@@ -473,7 +481,7 @@ class MainWindow(QMainWindow):
     def _invalidate_display(self) -> None:
         self._clear_stale_view()
         self.notice.setText("Запустите анализ или сформируйте решения.")
-        self.statusBar().showMessage("Ожидание анализа")
+        self._set_status("Ожидание анализа")
         self.numeric_requirements = ()
         self.excluded_solution_messages.clear()
         if self.last_result is not None:
@@ -555,7 +563,7 @@ class MainWindow(QMainWindow):
 
     def _report_database_error(self, exc: SQLAlchemyError, *, modal: bool = True) -> None:
         message = f"Ошибка базы знаний: {exc}"
-        self.statusBar().showMessage("Ошибка базы знаний")
+        self._set_status("Ошибка базы знаний")
         if modal:
             QMessageBox.warning(self, "Ошибка базы знаний", message)
         else:
@@ -828,15 +836,15 @@ class MainWindow(QMainWindow):
 
     def run_analysis(self) -> None:
         self._invalidate_display()
-        self.statusBar().showMessage("Анализ задачи…")
+        self._set_status("Анализ задачи…")
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
-            self.statusBar().showMessage("Ошибка анализа")
+            self._set_status("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         if not self._valid_answers():
-            self.statusBar().showMessage("Проверьте ответы")
+            self._set_status("Проверьте ответы")
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
@@ -888,7 +896,7 @@ class MainWindow(QMainWindow):
         else:
             self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
         self.output.setPlainText("\n".join(lines))
-        self.statusBar().showMessage("Анализ завершён")
+        self._set_status("Анализ завершён")
 
     def evaluate_solution(self, template_id: str | None = None) -> None:
         if not self.solution_choices:
@@ -975,15 +983,15 @@ class MainWindow(QMainWindow):
     def run_solutions(self) -> None:
         self.tabs.setCurrentIndex(0)
         self._invalidate_display()
-        self.statusBar().showMessage("Расчёт решений…")
+        self._set_status("Расчёт решений…")
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
-            self.statusBar().showMessage("Ошибка анализа")
+            self._set_status("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         if not self._valid_answers():
-            self.statusBar().showMessage("Проверьте ответы")
+            self._set_status("Проверьте ответы")
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
@@ -1021,7 +1029,7 @@ class MainWindow(QMainWindow):
             return
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
-            self.statusBar().showMessage("Все веса равны нулю")
+            self._set_status("Все веса равны нулю")
             return
         requirements = self.requirements
         for key in ("cost_rub", "duration_s"):
@@ -1051,7 +1059,7 @@ class MainWindow(QMainWindow):
                            answers=self.scores, effects=self.effects, fact_labels=labels)
         except (ValueError, TypeError) as exc:
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
-            self.statusBar().showMessage("Ошибка расчёта")
+            self._set_status("Ошибка расчёта")
             return
         self.numeric_requirements = numeric
         titles = result.titles
@@ -1101,8 +1109,8 @@ class MainWindow(QMainWindow):
         self.notice.setText(
             f"Решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
         )
-        self.statusBar().showMessage(
-            f"Готово · Решений: {len(result.recommendations)} · "
+        self._set_status(
+            f"Решений: {len(result.recommendations)} · "
             f"Оценено приёмов: {len(result.assessments)}"
         )
         self.table.setRowCount(len(result.assessments))

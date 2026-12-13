@@ -1,3 +1,7 @@
+from pathlib import Path
+
+_ICONS = Path(__file__).resolve().parent / "resources" / "icons"
+
 STYLE = """
 #root { background: #f4f7fb; }
 QMainWindow { background: #f4f7fb; }
@@ -25,8 +29,42 @@ QTextEdit:read-only { background: #fbfdff; }
 QTextEdit:focus, QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus {
     border-color: #0f766e;
 }
-QComboBox QAbstractItemView { background: #ffffff; color: #12263a; padding: 4px; }
+QComboBox { padding-right: 30px; }
+QComboBox QAbstractItemView { background: #ffffff; color: #12263a; padding: 4px;
+                              border: 1px solid #dce5ef; border-radius: 8px; }
+QComboBox QAbstractItemView::item { min-height: 28px; padding: 4px 8px; }
+QComboBox QAbstractItemView::item:selected { background: #e7f3f2; color: #0b5e57; }
 QComboBox QLineEdit { padding: 0; border: none; background: transparent; }
+QComboBox::drop-down { subcontrol-origin: padding; subcontrol-position: top right;
+                       width: 28px; border-left: 1px solid #dce5ef; background: #f1f6fb;
+                       border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+QComboBox::drop-down:hover { background: #e3eef7; }
+QComboBox::drop-down:pressed { background: #d7e5f1; }
+QComboBox::down-arrow { image: url("__CHEVRON_DOWN__"); width: 12px; height: 12px; }
+
+QDoubleSpinBox, QSpinBox { padding-right: 30px; }
+QDoubleSpinBox::up-button, QSpinBox::up-button,
+QDoubleSpinBox::down-button, QSpinBox::down-button {
+    subcontrol-origin: border; width: 24px; background: #f1f6fb;
+    border-left: 1px solid #dce5ef;
+}
+QDoubleSpinBox::up-button, QSpinBox::up-button {
+    subcontrol-position: top right; border-bottom: 1px solid #dce5ef;
+    border-top-right-radius: 8px;
+}
+QDoubleSpinBox::down-button, QSpinBox::down-button {
+    subcontrol-position: bottom right; border-bottom-right-radius: 8px;
+}
+QDoubleSpinBox::up-button:hover, QSpinBox::up-button:hover,
+QDoubleSpinBox::down-button:hover, QSpinBox::down-button:hover { background: #e3eef7; }
+QDoubleSpinBox::up-button:pressed, QSpinBox::up-button:pressed,
+QDoubleSpinBox::down-button:pressed, QSpinBox::down-button:pressed { background: #d7e5f1; }
+QDoubleSpinBox::up-arrow, QSpinBox::up-arrow {
+    image: url("__CHEVRON_UP__"); width: 9px; height: 9px;
+}
+QDoubleSpinBox::down-arrow, QSpinBox::down-arrow {
+    image: url("__CHEVRON_DOWN__"); width: 9px; height: 9px;
+}
 
 QPushButton { background: #e8f0f7; border: 1px solid transparent; border-radius: 8px;
               color: #1b3a57; padding: 8px 14px; font-weight: 600; }
@@ -79,3 +117,7 @@ QStatusBar::item { border: none; }
 QToolTip { background: #0b1f33; color: #ffffff; border: none; padding: 6px 8px;
            border-radius: 6px; }
 """
+
+STYLE = (STYLE
+         .replace("__CHEVRON_DOWN__", (_ICONS / "chevron-down.svg").as_posix())
+         .replace("__CHEVRON_UP__", (_ICONS / "chevron-up.svg").as_posix()))
