@@ -43,11 +43,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
+from triz_dss.construction_dialog import ConstructionDialog
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
 from triz_dss.engine.constraints import Requirement
 from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.facts import apply_overrides
+from triz_dss.engine.matching import DEFAULT_FUZZY_THRESHOLD
 from triz_dss.engine.measurements import MEASURES, task_requirements
 from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.questions import missing_questions
@@ -56,6 +58,7 @@ from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import WorkflowResult, reassess, reweight, solve
 from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
+from triz_dss.infrastructure.construction_repository import load_constructions
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.matrix import lookup_matrix
@@ -67,8 +70,10 @@ from triz_dss.infrastructure.rule_editor import (
 )
 from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
 from triz_dss.infrastructure.settings import (
+    load_fuzzy_threshold,
     load_threshold,
     load_weights,
+    save_fuzzy_threshold,
     save_threshold,
     save_weights,
 )
@@ -183,12 +188,14 @@ class MainWindow(QMainWindow):
         settings_form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
         initial_weights = dict(DEFAULT_WEIGHTS)
         initial_threshold = DEFAULT_THRESHOLD
+        initial_fuzzy = DEFAULT_FUZZY_THRESHOLD
         settings_notice = "Стандартные веса"
         if self.engine is not None:
             try:
                 with Session(self.engine) as db:
                     initial_weights = load_weights(db)
                     initial_threshold = load_threshold(db)
+                    initial_fuzzy = load_fuzzy_threshold(db)
                 settings_notice = "Загружены локальные настройки расчёта"
             except (ValueError, TypeError, SQLAlchemyError):
                 settings_notice = "Не удалось загрузить настройки; используются стандартные"
@@ -218,6 +225,17 @@ class MainWindow(QMainWindow):
         self.threshold_field.setAccessibleName("Порог применимости приёма")
         settings_form.addRow("Порог применимости приёма", self.threshold_field)
         self.threshold_field.valueChanged.connect(self._threshold_changed)
+        self.fuzzy_threshold_field = QDoubleSpinBox()
+        self.fuzzy_threshold_field.setRange(0.5, 1)
+        self.fuzzy_threshold_field.setDecimals(2)
+        self.fuzzy_threshold_field.setSingleStep(0.01)
+        self.fuzzy_threshold_field.setValue(initial_fuzzy)
+        self.fuzzy_threshold_field.setToolTip(
+            "Минимальное сходство для нечёткого сопоставления слов и фраз"
+        )
+        self.fuzzy_threshold_field.setAccessibleName("Порог нечёткого сопоставления")
+        settings_form.addRow("Порог нечёткого сопоставления", self.fuzzy_threshold_field)
+        self.fuzzy_threshold_field.valueChanged.connect(self._fuzzy_changed)
         self.mode.activated.connect(self._select_mode)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
@@ -227,6 +245,9 @@ class MainWindow(QMainWindow):
         save_threshold_button = QPushButton("Сохранить порог")
         save_threshold_button.setEnabled(self.engine is not None)
         save_threshold_button.clicked.connect(self.save_threshold)
+        save_fuzzy_button = QPushButton("Сохранить порог сопоставления")
+        save_fuzzy_button.setEnabled(self.engine is not None)
+        save_fuzzy_button.clicked.connect(self.save_fuzzy_threshold)
         self.weights_status = QLabel(settings_notice)
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
@@ -444,6 +465,7 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(reset_weights)
         settings_layout.addWidget(save_weights_button)
         settings_layout.addWidget(save_threshold_button)
+        settings_layout.addWidget(save_fuzzy_button)
         settings_layout.addWidget(self.weights_status)
         settings_layout.addStretch()
 
@@ -454,11 +476,16 @@ class MainWindow(QMainWindow):
         knowledge_heading = QLabel("База знаний")
         knowledge_heading.setObjectName("heading")
         knowledge_layout.addWidget(knowledge_heading)
-        knowledge_hint = QLabel("Правила, шаблоны, приёмы и словари хранятся локально.")
+        knowledge_hint = QLabel("Правила, шаблоны, приёмы, конструкции и словари "
+                                "хранятся локально.")
         knowledge_hint.setObjectName("hint")
         knowledge_hint.setWordWrap(True)
         knowledge_layout.addWidget(knowledge_hint)
-        for action in (edit_button, rules_button, principles_button, domains_button):
+        constructions_button = QPushButton("Языковые конструкции")
+        constructions_button.setEnabled(self.engine is not None)
+        constructions_button.clicked.connect(self.edit_constructions)
+        for action in (edit_button, rules_button, principles_button, domains_button,
+                       constructions_button):
             action.setMinimumHeight(38)
             knowledge_layout.addWidget(action)
         self.import_button = DictionaryButton(engine)
@@ -617,6 +644,29 @@ class MainWindow(QMainWindow):
             return
         self.weights_status.setText("Порог сохранён")
 
+    def save_fuzzy_threshold(self) -> None:
+        if self.engine is None:
+            return
+        try:
+            with Session(self.engine) as db:
+                save_fuzzy_threshold(db, self.fuzzy_threshold_field.value())
+                db.commit()
+        except (ValueError, TypeError, SQLAlchemyError) as exc:
+            self.weights_status.setText(
+                f"Не удалось сохранить порог сопоставления: {exc}"
+            )
+            return
+        self.weights_status.setText("Порог сопоставления сохранён")
+
+    def _fuzzy_changed(self) -> None:
+        self._invalidate_display()
+        self.last_analysis_facts.clear()
+        self.output.clear()
+        self._update_fact_statuses()
+        self.weights_status.setText(
+            "Порог сопоставления изменён. Повторите анализ задачи."
+        )
+
     def _threshold_changed(self) -> None:
         if self.last_result is None:
             return
@@ -766,6 +816,19 @@ class MainWindow(QMainWindow):
             self._refresh_domains()
             self._clear_custom_questions()
             self._hide_server_questions()
+
+    def edit_constructions(self) -> None:
+        self._invalidate_results()
+        if self.engine is None:
+            return
+        try:
+            dialog = ConstructionDialog(self.engine)
+            dialog.exec()
+        except SQLAlchemyError as exc:
+            self._report_database_error(exc)
+            return
+        self._clear_custom_questions()
+        self._hide_server_questions()
 
     def _clear_custom_questions(self) -> None:
         self.history.clear()
@@ -1005,12 +1068,16 @@ class MainWindow(QMainWindow):
         self.worsening.setCurrentIndex(0)
 
     def _analyze(self) -> AnalysisSession:
+        threshold = self.fuzzy_threshold_field.value()
         if self.engine is None:
-            return analyze(self.input.toPlainText())
+            return analyze(self.input.toPlainText(), fuzzy_threshold=threshold)
         with Session(self.engine) as db:
             terms = load_domain_terms(db)
             aliases = load_aliases(db)
-        return analyze(self.input.toPlainText(), terms, [*load_workbook_lexicon(), *aliases])
+            constructions = load_constructions(db)
+        return analyze(self.input.toPlainText(), terms,
+                       [*load_workbook_lexicon(), *aliases], fuzzy_threshold=threshold,
+                       constructions=constructions)
 
     def run_analysis(self) -> None:
         self._invalidate_display()
@@ -1043,10 +1110,31 @@ class MainWindow(QMainWindow):
                 else item.description for item in session.constraints
             )
             self.last_analysis_facts["limits"] = facts["limits"]
-        names = {"domain": "Область", "object": "Объект", "goal": "Цель", "component": "Компонент",
-                 "resources": "Ресурсы", "limits": "Ограничения"}
+        names = {
+            "domain": "Область", "object": "Объект", "goal": "Цель",
+            "component": "Компонент", "components": "Компоненты", "problem": "Проблема",
+            "change": "Требуемое изменение", "resources": "Ресурсы",
+            "limits": "Ограничения",
+            "improving_characteristics": "Улучшаемые характеристики",
+            "worsening_characteristics": "Ухудшаемые характеристики",
+            "simultaneous_requirements": "Одновременные требования",
+        }
         lines = ["Распознанные и уточнённые сведения (проверьте предположения):"]
-        lines.extend(f"{names[key]}: {facts[key]}" for key in names if facts.get(key))
+        for key, label in names.items():
+            value = facts.get(key)
+            if not value:
+                continue
+            if isinstance(value, (tuple, list)):
+                value = ", ".join(str(item) for item in value)
+            lines.append(f"{label}: {value}")
+        origins = []
+        for key, label in names.items():
+            meta = session.fact_meta.get(key)
+            if meta is not None:
+                origins.append(f"{label} — {meta.method}, {meta.confidence:.0%}, "
+                               f"«{meta.source}»")
+        if origins:
+            lines.append("Происхождение: " + "; ".join(origins))
         matches = facts.get("workbook_matches", {})
         if isinstance(matches, dict):
             for kind, label in (("object", "Возможные объекты"), ("goal", "Возможные цели")):
@@ -1055,7 +1143,9 @@ class MainWindow(QMainWindow):
                     lines.append(label + ": " + ", ".join(options))
         candidates = facts.get("domain_candidates", ())
         if isinstance(candidates, tuple) and candidates and not facts.get("domain"):
-            lines.append("Возможные области: " + ", ".join(item.name for item in candidates))
+            lines.append("Возможные области: " + ", ".join(
+                f"{item.name} (балл {item.score:g})" for item in candidates
+            ))
         if isinstance(candidates, tuple):
             for candidate in candidates:
                 lines.append(f"Совпадения ({candidate.name}): " + ", ".join(candidate.matched_terms))
@@ -1063,8 +1153,11 @@ class MainWindow(QMainWindow):
                      for item in session.facts["quantities"])
         if not inferred_limits:
             lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
-        lines.extend(f"Противоречие: {item.kind} — {item.improving} / {item.worsening}"
-                     for item in session.contradictions)
+        for item in session.contradictions:
+            separation = (f"; разделение: {', '.join(item.separation)}"
+                          if item.separation else "")
+            lines.append(f"Противоречие: {item.kind} — {item.improving} / "
+                         f"{item.worsening}{separation}")
         questions = missing_questions(facts, {k.removeprefix("basic_") for k in self.custom_answers
                                              if k.startswith("basic_")})
         if questions:

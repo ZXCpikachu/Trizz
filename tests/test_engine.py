@@ -5,7 +5,7 @@ from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import rank
 from triz_dss.engine.rules import evaluate, infer
 from triz_dss.engine.selection import assess_principles
-from triz_dss.engine.text import analyze, tokenize
+from triz_dss.engine.text import analyze, split_sentences, tokenize
 
 
 class RuleTests(unittest.TestCase):
@@ -107,6 +107,34 @@ class TextTests(unittest.TestCase):
     def test_short_input(self):
         with self.assertRaises(ValueError):
             analyze("тест")
+
+    def test_sentence_split_keeps_negations_and_unions(self):
+        parts = split_sentences("Сервер не нужен. Но процессор нужен! Проверить? Да.")
+        self.assertEqual(parts, ["Сервер не нужен.", "Но процессор нужен!", "Проверить?", "Да."])
+
+    def test_extracted_facts_have_source_method_and_confidence(self):
+        session = analyze("Сервер состоит из процессора и памяти. "
+                          "Основная проблема заключается в перегреве. "
+                          "Доступные ресурсы: два инженера и неделя времени.")
+        object_meta = session.fact_meta["object"]
+        self.assertEqual(object_meta.value, "сервер")
+        self.assertEqual(object_meta.method, "конструкция")
+        self.assertIn("Сервер состоит", object_meta.source)
+        self.assertTrue(0 < object_meta.confidence <= 1)
+        self.assertFalse(object_meta.confirmed)
+        self.assertEqual(session.facts["components"], ("процессора", "памяти"))
+        self.assertIn("перегреве", session.facts["problem"])
+        self.assertIn("два инженера", session.facts["resources"])
+
+    def test_goal_synonyms_and_required_change(self):
+        session = analyze("Нужно поднять быстродействие узла.")
+        self.assertEqual(session.facts["goal"], "повысить производительность")
+        self.assertEqual(session.facts["change"], "увеличить производительность")
+        self.assertIn("быстродействие", session.fact_meta["goal"].source)
+
+    def test_fuzzy_threshold_is_validated(self):
+        with self.assertRaises(ValueError):
+            analyze("Нужно улучшить работу сервера", fuzzy_threshold=1.5)
 
     def test_morphology_preserves_negation(self):
         tokens = tokenize("Серверы не потребляют 10 кВт")

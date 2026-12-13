@@ -54,6 +54,65 @@ def test_server_conflict_is_not_duplicated_as_general():
     assert not any(item.kind == "потенциальное обобщённое" for item in result.contradictions)
 
 
+@pytest.mark.parametrize(("text", "improving", "worsening"), [
+    ("Нужно уменьшить потери тепла, сохранив прочность.",
+     "уменьшить потери тепла", "прочность"),
+    ("Требуется повысить качество, но при этом не ухудшить скорость обслуживания.",
+     "повысить качество", "скорость обслуживания"),
+    ("Требуется устранить вибрацию без изменения габаритов.",
+     "устранить вибрацию", "изменения габаритов"),
+    ("Нужно улучшить качество при ограниченном бюджете.",
+     "улучшить качество", "бюджете"),
+])
+def test_general_construction_patterns_are_potential(text, improving, worsening):
+    result = analyze(text)
+    general = [item for item in result.contradictions if "обобщённое" in item.kind]
+    assert len(general) == 1
+    assert general[0].improving == improving
+    assert general[0].worsening == worsening
+    assert general[0].evidence in text
+
+
+@pytest.mark.parametrize(("text", "improving", "worsening"), [
+    ("Чем больше мощность, тем меньше срок службы.", "мощность", "срок службы"),
+    ("При увеличении нагрузки возникает перегрев.", "нагрузки", "перегрев"),
+])
+def test_causal_construction_patterns_are_technical(text, improving, worsening):
+    result = analyze(text)
+    technical = [item for item in result.contradictions if "техническое" in item.kind]
+    assert len(technical) == 1
+    assert technical[0].improving == improving
+    assert technical[0].worsening == worsening
+
+
+def test_simultaneous_requirements_are_not_a_proven_contradiction():
+    result = analyze("Необходимо одновременно обеспечить скорость и надёжность.")
+    assert not result.contradictions
+    assert result.facts["simultaneous_requirements"] == ("скорость", "надёжность")
+
+
+def test_negated_causal_construction_is_not_a_contradiction():
+    for text in ("При увеличении нагрузки не возникает перегрев.",
+                 "Нельзя, чтобы при увеличении нагрузки возникал перегрев."):
+        assert not any("техническое" in item.kind for item in analyze(text).contradictions)
+
+
+@pytest.mark.parametrize(("text", "separation"), [
+    ("Конструкция должна быть жёсткой при эксплуатации и гибкой при транспортировке.",
+     "по условиям"),
+    ("Клапан должен быть открытым во время работы и закрытым после остановки.",
+     "во времени"),
+    ("Конструкция должна быть жёсткой внутри и гибкой снаружи.",
+     "в пространстве"),
+    ("Система должна быть жёсткой и гибкой в разных частях.",
+     "между системой и её частями"),
+])
+def test_physical_separation_rules(text, separation):
+    physical = [item for item in analyze(text).contradictions if "физическое" in item.kind]
+    assert len(physical) == 1
+    assert separation in physical[0].separation
+
+
 def test_physical_contradiction_is_shown_in_window(qtbot):
     from triz_dss.main import MainWindow
 

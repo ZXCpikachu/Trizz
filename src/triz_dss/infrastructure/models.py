@@ -114,3 +114,12 @@ class ApplicationSetting(Base):
     __tablename__ = "application_settings"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
     value: Mapped[Any] = mapped_column(JSON, nullable=False)
+
+
+class LanguageConstruction(Base):
+    __tablename__ = "language_constructions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    template: Mapped[str] = mapped_column(String(300), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, default="обобщённое")
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")

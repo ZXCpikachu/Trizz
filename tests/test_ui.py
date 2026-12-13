@@ -94,6 +94,31 @@ def test_threshold_reassesses_without_reanalysis(qtbot):
     assert window.table.item(0, 2).text() == "Ниже порога"
 
 
+def test_analysis_shows_provenance_and_physical_separation(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText(
+        "Конструкция должна быть жёсткой при эксплуатации и гибкой при транспортировке. "
+        "Доступные ресурсы: инженер и неделя времени."
+    )
+    window.run_analysis()
+    text = window.output.toPlainText()
+    assert "Происхождение:" in text
+    assert "Ресурсы: инженер и неделя времени" in text
+    assert "разделение: по условиям" in text
+
+
+def test_fuzzy_threshold_change_invalidates_analysis(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.run_analysis()
+    assert "Распознанные и уточнённые сведения" in window.output.toPlainText()
+    window.fuzzy_threshold_field.setValue(0.9)
+    assert window.notice.text() == "Запустите анализ или сформируйте решения."
+    assert window.output.toPlainText() == ""
+
+
 def test_analysis_window(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)

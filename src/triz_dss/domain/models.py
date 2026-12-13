@@ -29,6 +29,18 @@ class Contradiction:
     improving: str | None = None
     worsening: str | None = None
     evidence: str = ""
+    separation: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class FactMeta:
+    """Происхождение эвристически извлечённого факта, а не вероятность."""
+
+    value: Any
+    source: str
+    method: str
+    confidence: float
+    confirmed: bool = False
 
 
 @dataclass
@@ -38,6 +50,7 @@ class AnalysisSession:
     constraints: list[Constraint] = field(default_factory=list)
     contradictions: list[Contradiction] = field(default_factory=list)
     answered_questions: set[str] = field(default_factory=set)
+    fact_meta: dict[str, FactMeta] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

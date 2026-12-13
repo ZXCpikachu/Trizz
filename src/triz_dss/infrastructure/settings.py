@@ -5,12 +5,14 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.matching import DEFAULT_FUZZY_THRESHOLD
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
 from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.infrastructure.models import ApplicationSetting
 
 WEIGHTS_KEY = "ranking_weights"
 THRESHOLD_KEY = "principle_threshold"
+FUZZY_KEY = "fuzzy_threshold"
 
 
 def validate_weights(value: Any) -> dict[str, float]:
@@ -62,6 +64,29 @@ def save_threshold(session: Session, threshold: float) -> None:
     item = session.get(ApplicationSetting, THRESHOLD_KEY)
     if item is None:
         session.add(ApplicationSetting(key=THRESHOLD_KEY, value=checked))
+    else:
+        item.value = checked
+    session.flush()
+
+
+def validate_fuzzy_threshold(value: Any) -> float:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise TypeError("Порог нечёткого сопоставления должен быть числом от 0,5 до 1.")
+    if not isfinite(value) or not 0.5 <= value <= 1:
+        raise ValueError("Порог нечёткого сопоставления должен быть числом от 0,5 до 1.")
+    return float(value)
+
+
+def load_fuzzy_threshold(session: Session) -> float:
+    item = session.get(ApplicationSetting, FUZZY_KEY)
+    return DEFAULT_FUZZY_THRESHOLD if item is None else validate_fuzzy_threshold(item.value)
+
+
+def save_fuzzy_threshold(session: Session, threshold: float) -> None:
+    checked = validate_fuzzy_threshold(threshold)
+    item = session.get(ApplicationSetting, FUZZY_KEY)
+    if item is None:
+        session.add(ApplicationSetting(key=FUZZY_KEY, value=checked))
     else:
         item.value = checked
     session.flush()

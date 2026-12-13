@@ -3,17 +3,22 @@ import math
 import pytest
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.matching import DEFAULT_FUZZY_THRESHOLD
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
 from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.infrastructure.database import create_database_engine, migrate
 from triz_dss.infrastructure.models import ApplicationSetting
 from triz_dss.infrastructure.settings import (
+    FUZZY_KEY,
     THRESHOLD_KEY,
     WEIGHTS_KEY,
+    load_fuzzy_threshold,
     load_threshold,
     load_weights,
+    save_fuzzy_threshold,
     save_threshold,
     save_weights,
+    validate_fuzzy_threshold,
     validate_threshold,
     validate_weights,
 )
@@ -62,6 +67,42 @@ def test_threshold_storage_is_validated(tmp_path):
             save_threshold(session, 1.2)
         assert load_threshold(session) == pytest.approx(0.7)
         assert session.get(ApplicationSetting, THRESHOLD_KEY) is not None
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), 0.4, 1.1, True, "0.8"])
+def test_invalid_fuzzy_threshold_rejected(invalid):
+    with pytest.raises((ValueError, TypeError)):
+        validate_fuzzy_threshold(invalid)
+
+
+def test_fuzzy_threshold_storage_is_validated(tmp_path):
+    engine = create_database_engine(tmp_path / "fuzzy.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        assert load_fuzzy_threshold(session) == DEFAULT_FUZZY_THRESHOLD
+        save_fuzzy_threshold(session, 0.9)
+        session.commit()
+        assert load_fuzzy_threshold(session) == pytest.approx(0.9)
+        with pytest.raises(ValueError):
+            save_fuzzy_threshold(session, 1.2)
+        assert load_fuzzy_threshold(session) == pytest.approx(0.9)
+        assert session.get(ApplicationSetting, FUZZY_KEY) is not None
+
+
+def test_gui_fuzzy_threshold_survives_reopening(qtbot, tmp_path):
+    from triz_dss.main import MainWindow
+
+    engine = create_database_engine(tmp_path / "fuzzy-gui.sqlite")
+    migrate(engine)
+    first = MainWindow(engine)
+    qtbot.addWidget(first)
+    first.fuzzy_threshold_field.setValue(0.9)
+    first.save_fuzzy_threshold()
+    assert first.weights_status.text() == "Порог сопоставления сохранён"
+    second = MainWindow(engine)
+    qtbot.addWidget(second)
+    assert second.fuzzy_threshold_field.value() == pytest.approx(0.9)
+    engine.dispose()
 
 
 def test_gui_threshold_survives_reopening(qtbot, tmp_path):

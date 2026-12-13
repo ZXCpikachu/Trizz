@@ -1,6 +1,7 @@
 import pytest
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.text import analyze
 from triz_dss.infrastructure.database import create_database_engine, migrate
 from triz_dss.infrastructure.domain_repository import (
@@ -20,7 +21,7 @@ def test_seed_edit_and_classification_preserve_user_changes(tmp_path):
         seed_domains(session)
         session.commit()
         domains = list_domains(session)
-        assert len(domains) == 16
+        assert len(domains) == len(DOMAIN_TERMS)
         medical = next(item for item in domains if item.name == "медицина")
         update_domain(session, medical.id, "стетоскоп", True)
         session.commit()
