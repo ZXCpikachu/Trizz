@@ -113,4 +113,4 @@ class LexicalAlias(Base):
 class ApplicationSetting(Base):
     __tablename__ = "application_settings"
     key: Mapped[str] = mapped_column(String(100), primary_key=True)
-    value: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False)
+    value: Mapped[Any] = mapped_column(JSON, nullable=False)

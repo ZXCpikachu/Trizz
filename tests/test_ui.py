@@ -1,5 +1,7 @@
 from sqlalchemy.orm import Session
 
+from triz_dss.domain.models import Rule
+from triz_dss.engine.workflow import Template, solve
 from triz_dss.infrastructure.database import create_database_engine, migrate
 from triz_dss.infrastructure.matrix_review import seed_classical_matrix
 from triz_dss.infrastructure.seed import (
@@ -72,6 +74,24 @@ def test_result_cards_offer_evaluate_and_measure_links(qtbot):
     html = window.output.toHtml()
     assert "evaluate:cache" in html
     assert "measure:cache" in html
+
+
+def test_threshold_reassesses_without_reanalysis(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    rule = Rule("R", {"all": [
+        {"fact": "domain", "operator": "equals", "value": "информационные технологии"},
+        {"fact": "confirmed", "operator": "equals", "value": True},
+    ]}, {"matched_R": True})
+    template = Template("T", "Проверить", 1, "R", "Проверить", "Риск",
+                        domain="информационные технологии", required=("component",))
+    result = solve({"domain": "информационные технологии", "confirmed": True},
+                   rules=(rule,), templates=(template,))
+    window.last_result = result
+    window._render_results(result)
+    assert window.table.item(0, 2).text() == "Прошёл"
+    window.threshold_field.setValue(0.9)
+    assert window.table.item(0, 2).text() == "Ниже порога"
 
 
 def test_analysis_window(qtbot):
@@ -336,6 +356,8 @@ def test_assessments_tab_tracks_current_task(qtbot):
     assert window.tabs.isTabEnabled(1)
     assert window.table.rowCount() == 40
     assert window.table.item(9, 4).text() == "100.0%"
+    assert window.table.item(9, 5).text() == "100.0%"
+    assert window.table.item(9, 6).text() == "100.0%"
     window.tabs.setCurrentIndex(1)
     window.reset_task()
     assert window.tabs.currentIndex() == 0

@@ -52,8 +52,9 @@ from triz_dss.engine.measurements import MEASURES, task_requirements
 from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
+from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.engine.text import analyze
-from triz_dss.engine.workflow import WorkflowResult, reweight, solve
+from triz_dss.engine.workflow import WorkflowResult, reassess, reweight, solve
 from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
@@ -65,7 +66,12 @@ from triz_dss.infrastructure.rule_editor import (
     workbook_scenario_questions,
 )
 from triz_dss.infrastructure.seed import PARAMETERS, PRINCIPLES
-from triz_dss.infrastructure.settings import load_weights, save_weights
+from triz_dss.infrastructure.settings import (
+    load_threshold,
+    load_weights,
+    save_threshold,
+    save_weights,
+)
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
@@ -176,14 +182,16 @@ class MainWindow(QMainWindow):
         settings_form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
         settings_form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
         initial_weights = dict(DEFAULT_WEIGHTS)
+        initial_threshold = DEFAULT_THRESHOLD
         settings_notice = "Стандартные веса"
         if self.engine is not None:
             try:
                 with Session(self.engine) as db:
                     initial_weights = load_weights(db)
-                settings_notice = "Загружены локальные настройки весов"
+                    initial_threshold = load_threshold(db)
+                settings_notice = "Загружены локальные настройки расчёта"
             except (ValueError, TypeError, SQLAlchemyError):
-                settings_notice = "Не удалось загрузить веса; используются стандартные"
+                settings_notice = "Не удалось загрузить настройки; используются стандартные"
         self.mode = QComboBox()
         self.mode.addItems(["Автоматический · стандартные веса", "Пользовательский"])
         self.mode.setCurrentIndex(int(initial_weights != DEFAULT_WEIGHTS))
@@ -201,12 +209,24 @@ class MainWindow(QMainWindow):
             self.weight_fields[key] = weight_field
             settings_form.addRow(f"Вес: {label}", weight_field)
         self.custom_weights = dict(initial_weights)
+        self.threshold_field = QDoubleSpinBox()
+        self.threshold_field.setRange(0, 1)
+        self.threshold_field.setDecimals(2)
+        self.threshold_field.setSingleStep(0.05)
+        self.threshold_field.setValue(initial_threshold)
+        self.threshold_field.setToolTip("Минимальный балл применимости приёма от 0 до 1")
+        self.threshold_field.setAccessibleName("Порог применимости приёма")
+        settings_form.addRow("Порог применимости приёма", self.threshold_field)
+        self.threshold_field.valueChanged.connect(self._threshold_changed)
         self.mode.activated.connect(self._select_mode)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
         save_weights_button = QPushButton("Сохранить веса")
         save_weights_button.setEnabled(self.engine is not None)
         save_weights_button.clicked.connect(self.save_weights)
+        save_threshold_button = QPushButton("Сохранить порог")
+        save_threshold_button.setEnabled(self.engine is not None)
+        save_threshold_button.clicked.connect(self.save_threshold)
         self.weights_status = QLabel(settings_notice)
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
@@ -408,7 +428,9 @@ class MainWindow(QMainWindow):
         self.table.setAccessibleName("Оценки сорока приёмов")
         header = self.table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(0, 220)
 
         settings_page = QWidget()
         settings_layout = QVBoxLayout(settings_page)
@@ -421,6 +443,7 @@ class MainWindow(QMainWindow):
         settings_layout.addLayout(settings_form)
         settings_layout.addWidget(reset_weights)
         settings_layout.addWidget(save_weights_button)
+        settings_layout.addWidget(save_threshold_button)
         settings_layout.addWidget(self.weights_status)
         settings_layout.addStretch()
 
@@ -581,6 +604,28 @@ class MainWindow(QMainWindow):
             self.weights_status.setText(f"Не удалось сохранить веса: {exc}")
             return
         self.weights_status.setText("Веса сохранены")
+
+    def save_threshold(self) -> None:
+        if self.engine is None:
+            return
+        try:
+            with Session(self.engine) as db:
+                save_threshold(db, self.threshold_field.value())
+                db.commit()
+        except (ValueError, TypeError, SQLAlchemyError) as exc:
+            self.weights_status.setText(f"Не удалось сохранить порог: {exc}")
+            return
+        self.weights_status.setText("Порог сохранён")
+
+    def _threshold_changed(self) -> None:
+        if self.last_result is None:
+            return
+        try:
+            self.last_result = reassess(self.last_result, self.threshold_field.value())
+        except ValueError as exc:
+            self.weights_status.setText(f"Проверьте порог: {exc}")
+            return
+        self._render_results(self.last_result)
 
     def _weights_changed(self) -> None:
         if self._weights() != DEFAULT_WEIGHTS and any(self._weights().values()):
@@ -1193,6 +1238,7 @@ class MainWindow(QMainWindow):
             result = solve(facts, matrix, mandatory_constraints_present=False,
                            requirements=requirements, solution_facts=local,
                            rules=rules, templates=templates, weights=self._session_weights(),
+                           threshold=self.threshold_field.value(),
                            answers=self.scores, effects=self.effects, fact_labels=labels)
         except (ValueError, TypeError) as exc:
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
@@ -1253,11 +1299,19 @@ class MainWindow(QMainWindow):
         )
         self.table.setRowCount(len(result.assessments))
         for row, item_score in enumerate(result.assessments):
-            decision = "Прошёл" if item_score.accepted else (
-                "Нет оценки" if item_score.score is None else "Ниже порога"
-            )
-            values = [item_score.score, *(item_score.evidence.get(key)
-                      for key in ("matrix", "rules", "domain", "facts"))]
+            primary = (item_score.evidence.get("matrix") == 1.0
+                       or item_score.evidence.get("rules") == 1.0)
+            if item_score.accepted:
+                decision = "Прошёл"
+            elif item_score.score is None:
+                decision = "Нет данных"
+            elif not primary:
+                decision = "Нет источника"
+            else:
+                decision = "Ниже порога"
+            values = [item_score.score if primary else None,
+                      *(item_score.evidence.get(key)
+                        for key in ("matrix", "rules", "domain", "facts"))]
             scores = ["—" if value is None else f"{value:.1%}" for value in values]
             number = item_score.number
             reasons = result.rejected.get(number, [])
@@ -1268,17 +1322,17 @@ class MainWindow(QMainWindow):
             else:
                 reason = "Нет активного шаблона"
             cells = [f"{number}. {self.principle_names[number]}", scores[0], decision, *scores[1:]]
-            reason = f"{decision}. {reason}. Порог применимости: 50%."
-            if item_score.score is None:
-                reason += " Ни матрица, ни сработавшие правила не дали оценки."
+            reason = (f"{item_score.reason}. {reason}. "
+                      f"Порог применимости: {self.threshold_field.value():.0%}.")
             for column, cell_text in enumerate(cells):
                 cell = QTableWidgetItem(cell_text)
                 cell.setToolTip(reason + "\n" + "\n".join(reasons))
                 self.table.setItem(row, column, cell)
         self.table.resizeColumnsToContents()
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Interactive)
         header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        self.table.setColumnWidth(0, 220)
         self.tabs.setTabEnabled(1, True)
         detailed = self.details_button.isChecked()
         self.details_button.setVisible(bool(result.recommendations))

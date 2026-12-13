@@ -17,7 +17,8 @@ def test_no_recommendations_without_confirmation():
     result = solve({"domain": "информационные технологии", "object": "сервер"})
     assert not result.recommendations
     assert not result.matrix_available
-    assert all(assessment.score is None for assessment in result.assessments)
+    assert all(not assessment.accepted for assessment in result.assessments)
+    assert all(assessment.evidence["rules"] is None for assessment in result.assessments)
 
 
 def test_controlled_facts_ignore_case():

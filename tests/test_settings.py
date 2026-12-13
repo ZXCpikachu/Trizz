@@ -4,12 +4,17 @@ import pytest
 from sqlalchemy.orm import Session
 
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
+from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.infrastructure.database import create_database_engine, migrate
 from triz_dss.infrastructure.models import ApplicationSetting
 from triz_dss.infrastructure.settings import (
+    THRESHOLD_KEY,
     WEIGHTS_KEY,
+    load_threshold,
     load_weights,
+    save_threshold,
     save_weights,
+    validate_threshold,
     validate_weights,
 )
 
@@ -37,6 +42,42 @@ def test_storage_is_validated_and_preserves_previous_values(tmp_path):
         item = session.get(ApplicationSetting, WEIGHTS_KEY)
         assert item is not None
         assert math.isfinite(item.value["goal"])
+
+
+@pytest.mark.parametrize("invalid", [float("nan"), float("inf"), -0.1, 1.1, True, "0.5"])
+def test_invalid_threshold_rejected(invalid):
+    with pytest.raises((ValueError, TypeError)):
+        validate_threshold(invalid)
+
+
+def test_threshold_storage_is_validated(tmp_path):
+    engine = create_database_engine(tmp_path / "threshold.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        assert load_threshold(session) == DEFAULT_THRESHOLD
+        save_threshold(session, 0.7)
+        session.commit()
+        assert load_threshold(session) == pytest.approx(0.7)
+        with pytest.raises(ValueError):
+            save_threshold(session, 1.2)
+        assert load_threshold(session) == pytest.approx(0.7)
+        assert session.get(ApplicationSetting, THRESHOLD_KEY) is not None
+
+
+def test_gui_threshold_survives_reopening(qtbot, tmp_path):
+    from triz_dss.main import MainWindow
+
+    engine = create_database_engine(tmp_path / "threshold-gui.sqlite")
+    migrate(engine)
+    first = MainWindow(engine)
+    qtbot.addWidget(first)
+    first.threshold_field.setValue(0.8)
+    first.save_threshold()
+    assert first.weights_status.text() == "Порог сохранён"
+    second = MainWindow(engine)
+    qtbot.addWidget(second)
+    assert second.threshold_field.value() == pytest.approx(0.8)
+    engine.dispose()
 
 
 def test_gui_weights_survive_reopening(qtbot, tmp_path):

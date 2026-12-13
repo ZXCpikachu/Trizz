@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from math import isfinite
 
 DEFAULT_WEIGHTS = {"matrix": 0.30, "rules": 0.40, "domain": 0.15, "facts": 0.15}
+DEFAULT_THRESHOLD = 0.5
+_SOURCE_LABELS = {"matrix": "матрица", "rules": "правила", "domain": "область", "facts": "факты"}
 
 
 @dataclass(frozen=True)
@@ -13,12 +15,13 @@ class PrincipleAssessment:
     evidence: dict[str, float | None]
     missing: tuple[str, ...]
     accepted: bool
+    reason: str = ""
 
 
 def assess_principles(
     evidence: dict[int, dict[str, float | None]],
     weights: dict[str, float] | None = None,
-    threshold: float = 0.5,
+    threshold: float = DEFAULT_THRESHOLD,
 ) -> list[PrincipleAssessment]:
     """Оценивает все 40 приёмов, не заменяя неизвестные свидетельства нулями.
 
@@ -49,9 +52,21 @@ def assess_principles(
                 known_weight += weight
                 weighted_sum += weight * value
         score = weighted_sum / known_weight if known_weight else None
+        missing = tuple(key for key in selected_weights if values.get(key) is None)
+        primary = values.get("matrix") == 1.0 or values.get("rules") == 1.0
+        accepted = score is not None and score >= threshold and primary
+        if score is None:
+            reason = "Нет данных: " + ", ".join(_SOURCE_LABELS[key] for key in missing)
+        elif not primary and score >= threshold:
+            reason = "Только область/факты: нет матрицы или сработавшего правила"
+        elif not primary:
+            reason = "Нет подтверждающего источника"
+        elif score < threshold:
+            reason = "Ниже порога"
+        else:
+            reason = "Прошёл"
         results.append(PrincipleAssessment(
             number, score, {key: values.get(key) for key in selected_weights},
-            tuple(key for key in selected_weights if values.get(key) is None),
-            score is not None and score >= threshold,
+            missing, accepted, reason,
         ))
     return results

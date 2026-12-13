@@ -1,14 +1,16 @@
 """Ограниченный сквозной сценарий с явно обозначенными экспертными гипотезами."""
 
+from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 from triz_dss.domain.models import ConstraintStatus, Rule, Truth
 from triz_dss.engine.assessment import scores_for, verified_checks
 from triz_dss.engine.constraints import ConstraintCheck, Requirement
+from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED, Rating, rank
-from triz_dss.engine.rules import evaluate, infer
-from triz_dss.engine.selection import PrincipleAssessment, assess_principles
+from triz_dss.engine.rules import evaluate, infer, leaves
+from triz_dss.engine.selection import DEFAULT_THRESHOLD, PrincipleAssessment, assess_principles
 from triz_dss.engine.synthesis import Template, identity, normalized, render
 from triz_dss.engine.synthesis import context as build_context
 
@@ -71,12 +73,98 @@ class WorkflowResult:
     titles: dict[str, str] = field(default_factory=dict)
 
 
+def _domain_values(template: Template, rule: Rule | None) -> set[str]:
+    values: set[str] = set()
+    if template.domain:
+        normalized = normalized_fact(template.domain)
+        if normalized:
+            values.add(normalized)
+    for domain in (template.flow or {}).get("domains", ()):
+        normalized = normalized_fact(domain)
+        if normalized:
+            values.add(normalized)
+    if rule is not None:
+        for leaf in leaves(rule.conditions):
+            if leaf.get("fact") != "domain" or leaf.get("operator") not in {"equals", "in"}:
+                continue
+            raw = leaf.get("value")
+            candidates = raw if isinstance(raw, (list, tuple, set, frozenset)) else [raw]
+            for candidate in candidates:
+                normalized = normalized_fact(candidate)
+                if normalized:
+                    values.add(normalized)
+    return values
+
+
+def _fact_keys(template: Template, rule: Rule | None) -> set[str]:
+    keys = {key for key in template.required if isinstance(key, str)}
+    if rule is not None:
+        keys.update(
+            leaf["fact"] for leaf in leaves(rule.conditions)
+            if isinstance(leaf.get("fact"), str)
+        )
+    return keys - {"domain", "object", "goal"}
+
+
+def _collect_evidence(
+    available: tuple[Template, ...],
+    by_id: dict[str, Rule],
+    inferred_facts: dict[str, Any],
+    task_facts: dict[str, Any],
+    matrix_principles: tuple[int, ...] | None,
+) -> dict[int, dict[str, float | None]]:
+    evidence: dict[int, dict[str, float | None]] = {}
+    if matrix_principles:
+        evidence = {n: {"matrix": float(n in matrix_principles)} for n in range(1, 41)}
+    by_principle: dict[int, list[Template]] = defaultdict(list)
+    for template in available:
+        by_principle[template.principle].append(template)
+    task_domain = normalized_fact(task_facts.get("domain"))
+
+    for number in range(1, 41):
+        values = evidence.setdefault(number, {})
+        templates = by_principle.get(number, [])
+        rule_states = []
+        for template in templates:
+            rule = by_id.get(template.rule_id)
+            if rule is not None and rule.enabled:
+                rule_states.append((template, rule, evaluate(rule.conditions, inferred_facts)))
+        if rule_states:
+            states = [state for _, _, state in rule_states]
+            if any(state is Truth.TRUE for state in states):
+                values["rules"] = 1.0
+            elif all(state is Truth.FALSE for state in states):
+                values["rules"] = 0.0
+        domains: set[str] = set()
+        for template in templates:
+            domains.update(_domain_values(template, by_id.get(template.rule_id)))
+        if task_domain and domains:
+            values["domain"] = 1.0 if task_domain in domains else 0.0
+        true_templates = [template for template, _, state in rule_states if state is Truth.TRUE]
+        fact_templates = true_templates or templates
+        keys: set[str] = set()
+        for template in fact_templates:
+            keys.update(_fact_keys(template, by_id.get(template.rule_id)))
+        if keys:
+            known = sum(1 for key in keys if inferred_facts.get(key) is not None)
+            if known:
+                values["facts"] = known / len(keys)
+    return evidence
+
+
+def reassess(result: WorkflowResult, threshold: float) -> WorkflowResult:
+    """Пересчитать отбор 40 приёмов при новом пороге без повторного анализа."""
+    evidence = {item.number: item.evidence for item in result.assessments}
+    return replace(result, assessments=tuple(assess_principles(evidence, threshold=threshold)))
+
+
 def solve(
     facts: dict[str, Any],
     matrix_principles: tuple[int, ...] | None = None,
     *,
     mandatory_constraints_present: bool = True,
     weights: dict[str, float] | None = None,
+    threshold: float = DEFAULT_THRESHOLD,
     requirements: tuple[Requirement, ...] = (),
     solution_facts: dict[str, dict[str, Any]] | None = None,
     answers: dict[str, dict[str, float]] | None = None,
@@ -100,13 +188,8 @@ def solve(
     inferred = infer(list(active), facts)
     by_id = {r.id: r for r in active}
     available = TEMPLATES if templates is None else templates
-    matched = [t for t in available if t.rule_id in inferred.fired_rule_ids]
-    evidence: dict[int, dict[str, float | None]] = {}
-    if matrix_principles:
-        evidence = {n: {"matrix": float(n in matrix_principles)} for n in range(1, 41)}
-    for template in matched:
-        evidence.setdefault(template.principle, {})["rules"] = 1.0
-    assessments = assess_principles(evidence)
+    evidence = _collect_evidence(available, by_id, inferred.facts, facts, matrix_principles)
+    assessments = assess_principles(evidence, threshold=threshold)
     result: list[Recommendation] = []
     exclusions: dict[str, str] = {}
     rejected: dict[int, list[str]] = {}
