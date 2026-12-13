@@ -1,5 +1,6 @@
 """Просмотр классических приёмов и пользовательских описаний."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -16,28 +17,36 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.infrastructure.models import KnowledgeSource, Principle, PrincipleReference
+from triz_dss.style import STYLE
 
 
 class PrincipleDialog(QDialog):
     def __init__(self, engine: Engine) -> None:
         super().__init__()
         self.engine = engine
+        self.setStyleSheet(STYLE)
         self.setWindowTitle("Изобретательские приёмы")
-        self.resize(650, 460)
+        self.resize(700, 520)
         self.selector = QComboBox()
         self.reference = QLabel()
         self.reference.setWordWrap(True)
         self.source = QLabel()
         self.source.setWordWrap(True)
         self.description = QTextEdit()
+        self.description.setMinimumHeight(160)
         self.enabled = QCheckBox("Включён")
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
         form.addRow("Приём", self.selector)
         form.addRow("Справочное описание", self.reference)
         form.addRow("Источник", self.source)
         form.addRow("Ваше описание", self.description)
         form.addRow(self.enabled)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
         layout.addLayout(form)
         save = QPushButton("Сохранить")
         save.clicked.connect(self.save)

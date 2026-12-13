@@ -5,7 +5,11 @@ _ICONS = Path(__file__).resolve().parent / "resources" / "icons"
 STYLE = """
 #root { background: #f4f7fb; }
 QMainWindow { background: #f4f7fb; }
+QDialog { background: #f4f7fb; }
 QWidget { color: #12263a; font-family: "Segoe UI"; font-size: 14px; }
+QMenu { background: #ffffff; color: #12263a; border: 1px solid #dce5ef; padding: 4px; }
+QMenu::item { padding: 6px 12px; border-radius: 6px; }
+QMenu::item:selected { background: #e7f3f2; color: #0b5e57; }
 
 #banner { background: #0b1f33; border-radius: 14px; }
 #brand { color: #ffffff; font-size: 22px; font-weight: 700; }

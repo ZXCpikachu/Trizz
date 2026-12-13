@@ -1,5 +1,6 @@
 """Окно редактирования существующих шаблонов базы знаний."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -27,14 +28,16 @@ from triz_dss.infrastructure.template_editor import (
     list_templates,
     update_template,
 )
+from triz_dss.style import STYLE
 
 
 class TemplateDialog(QDialog):
     def __init__(self, engine: Engine) -> None:
         super().__init__()
         self.engine = engine
+        self.setStyleSheet(STYLE)
         self.setWindowTitle("Шаблоны решений")
-        self.resize(650, 520)
+        self.resize(760, 700)
         self.selector = QComboBox()
         self.title_field = QLineEdit()
         self.text_field = QTextEdit()
@@ -45,6 +48,9 @@ class TemplateDialog(QDialog):
         self.rule_field = QComboBox()
         self.source.setWordWrap(True)
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
         form.addRow("Шаблон", self.selector)
         form.addRow("Название", self.title_field)
         form.addRow("Приём", self.principle_field)
@@ -53,9 +59,13 @@ class TemplateDialog(QDialog):
         form.addRow("Риски", self.risks_field)
         form.addRow("Происхождение", self.source)
         form.addRow(self.enabled_field)
+        self.text_field.setMinimumHeight(110)
+        self.risks_field.setMinimumHeight(90)
         save = QPushButton("Сохранить")
         save.clicked.connect(self.save)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
         layout.addLayout(form)
         expert = QPushButton("Экспертные оценки и обоснование выбранного шаблона")
         expert.clicked.connect(self.edit_evaluation)

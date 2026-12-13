@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from triz_dss.engine.assessment import QUESTIONS
 from triz_dss.engine.constraints import Requirement
+from triz_dss.style import STYLE
 
 DETAIL_FIELDS = {
     "benefit": "Ожидаемое преимущество", "limitations": "Недостатки и ограничения",
@@ -35,9 +36,12 @@ class EvaluationDialog(QDialog):
                  effect: tuple[float, float, float] | None = None,
                  details: dict[str, str] | None = None) -> None:
         super().__init__(parent)
+        self.setStyleSheet(STYLE)
         self.setWindowTitle("Оценка решения" if details is None else "Данные эксперта")
-        self.resize(690, 640)
+        self.resize(760, 800)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(12)
         heading = QLabel()
         heading.setTextFormat(Qt.TextFormat.PlainText)
         heading.setText(title)
@@ -55,6 +59,8 @@ class EvaluationDialog(QDialog):
         page = QWidget()
         form = QFormLayout(page)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+        form.setVerticalSpacing(8)
         area.setWidget(page)
         layout.addWidget(area)
         self.fields: dict[str, QDoubleSpinBox] = {}

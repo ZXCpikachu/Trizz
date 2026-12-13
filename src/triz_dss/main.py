@@ -1306,6 +1306,7 @@ class MainWindow(QMainWindow):
 
 def main() -> int:
     app = QApplication(sys.argv)
+    app.setStyleSheet(STYLE)
     # Инициализация запускается только в реальном сценарии приложения, не при
     # создании окна в тестах. База хранит знания, но не введённые пользователем задачи.
     from alembic.util.exc import CommandError

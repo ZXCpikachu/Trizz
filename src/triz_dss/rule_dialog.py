@@ -1,5 +1,6 @@
 """Форма управления правилами для поддерживаемых серверных фактов."""
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -7,6 +8,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QInputDialog,
     QLabel,
+    QLayout,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -18,14 +20,16 @@ from sqlalchemy.orm import Session
 
 from triz_dss.infrastructure.models import Domain, ProductionRule
 from triz_dss.infrastructure.rule_editor import FACTS, create_rule, delete_rule, set_rule_enabled
+from triz_dss.style import STYLE
 
 
 class RuleDialog(QDialog):
     def __init__(self, engine: Engine) -> None:
         super().__init__()
         self.engine = engine
+        self.setStyleSheet(STYLE)
         self.setWindowTitle("Правила")
-        self.resize(600, 300)
+        self.resize(720, 560)
         self.selector = QComboBox()
         self.fact = QComboBox()
         self.value = QComboBox()
@@ -41,6 +45,10 @@ class RuleDialog(QDialog):
         self.value.addItem("Да", True)
         self.value.addItem("Нет", False)
         form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setFormAlignment(Qt.AlignmentFlag.AlignTop)
+        form.setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
         form.addRow("Существующее правило", self.selector)
         form.addRow(self.enabled)
         form.addRow("Происхождение", self.source)
@@ -80,7 +88,12 @@ class RuleDialog(QDialog):
         self.kind.currentIndexChanged.connect(refresh_fields)
         refresh_fields()
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Для нового правила укажите область, объект и условие."))
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(10)
+        hint = QLabel("Для нового правила укажите область, объект и условие.")
+        hint.setWordWrap(True)
+        hint.setMaximumHeight(40)
+        layout.addWidget(hint)
         layout.addLayout(form)
         for label, slot in (("Создать правило", self.add_rule), ("Сохранить состояние", self.save),
                             ("Удалить правило", self.remove_rule)):
