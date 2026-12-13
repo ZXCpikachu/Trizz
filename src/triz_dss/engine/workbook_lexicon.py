@@ -4,9 +4,37 @@ import re
 from functools import lru_cache
 from typing import Any
 
+from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.text import tokenize
 
-_NEGATIONS = {"не", "без", "нельзя", "недопустимо", "запрещено"}
+_NEGATIONS = {"не", "без", "вместо", "кроме", "нет", "нельзя", "недопустимо", "запрещено"}
+_NEGATION_EXCEPTIONS = {"только", "просто", "лишь"}
+_TRAILING_STEMS = ("нужн", "требова", "использова", "применя", "задействова")
+
+
+def _preceded_by_negation(lemmas: tuple[str, ...]) -> bool:
+    for index, lemma in enumerate(lemmas):
+        if lemma in _NEGATIONS - {"не", "нет"}:
+            return True
+        if lemma == "не":
+            if index + 1 < len(lemmas) and lemmas[index + 1] in _NEGATION_EXCEPTIONS:
+                continue
+            return True
+        if lemma == "нет":
+            return True
+    return False
+
+
+def _negated_after(lemmas: tuple[str, ...]) -> bool:
+    for index, lemma in enumerate(lemmas):
+        if lemma == "не":
+            if index + 1 < len(lemmas) and lemmas[index + 1] in _NEGATION_EXCEPTIONS:
+                continue
+            if any(following.startswith(_TRAILING_STEMS) for following in lemmas[index + 1:index + 3]):
+                return True
+        if lemma == "нет" and index + 1 < len(lemmas) and lemmas[index + 1] == "необходимости":
+            return True
+    return False
 
 
 @lru_cache(maxsize=32768)
@@ -28,8 +56,13 @@ def match_workbook_lexicon(
         kind = entry["kind"]
         if kind not in results or not isinstance(phrase, str) or not phrase.strip():
             continue
-        if (domain and entry.get("domain") and domain != entry["domain"]
-                and domain not in entry.get("related", ())):
+        domain_name = normalized_fact(domain)
+        related = entry.get("related", ())
+        related_names = ({normalized_fact(item) for item in related}
+                         if isinstance(related, (list, tuple, set, frozenset)) else set())
+        if (domain_name and entry.get("domain")
+                and domain_name != normalized_fact(entry["domain"])
+                and domain_name not in related_names):
             continue
         needle = _lemmas(phrase)
         if not needle:
@@ -38,10 +71,13 @@ def match_workbook_lexicon(
             for start in range(len(sentence) - len(needle) + 1):
                 if sentence[start:start + len(needle)] != needle:
                     continue
-                if kind == "goal" and _NEGATIONS.intersection(sentence[:start]):
+                end = start + len(needle)
+                if kind in {"goal", "object"} and (
+                        _preceded_by_negation(sentence[:start])
+                        or _negated_after(sentence[end:])):
                     continue
                 canonical = entry.get("canonical", phrase).casefold()
-                match = (sentence_index, start, start + len(needle), canonical)
+                match = (sentence_index, start, end, canonical)
                 results[kind].add(match)
                 if kind == "object" and "canonical" in entry and entry.get("domain"):
                     origins.setdefault(match, set()).add(entry["domain"])

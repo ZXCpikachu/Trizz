@@ -20,6 +20,12 @@ def test_no_recommendations_without_confirmation():
     assert all(assessment.score is None for assessment in result.assessments)
 
 
+def test_controlled_facts_ignore_case():
+    result = solve({"domain": "Информационные технологии", "object": "Сервер",
+                    "goal": "Повысить производительность", "repeated_operations": True})
+    assert [item.template.id for item in result.recommendations] == ["cache"]
+
+
 def test_new_expert_hypotheses_require_individual_confirmation():
     base = {"domain": "информационные технологии", "object": "сервер", "goal": "повысить производительность"}
     assert not solve(base).recommendations

@@ -42,6 +42,19 @@ def test_negated_goal_does_not_trigger_performance_rules():
         assert not solve(facts).recommendations
 
 
+def test_negated_object_does_not_trigger_server_rules():
+    for text in (("Повысить производительность без сервера. "
+                  "Повторяющиеся вычисления есть."),
+                 ("Не использовать сервер, повысить производительность. "
+                  "Повторяющиеся вычисления есть."),
+                 ("Сервер не нужен, повысить производительность. "
+                  "Повторяющиеся вычисления есть.")):
+        session = analyze(text)
+        facts = dict(session.facts)
+        facts["repeated_operations"] = True
+        assert not solve(facts).recommendations
+
+
 def test_solution_window_explains_unchecked_limits(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)

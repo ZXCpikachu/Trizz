@@ -8,6 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.normalization import normalized_fact
 from triz_dss.infrastructure.models import Domain, Principle, ProductionRule, SolutionTemplate
 
 PROFILE = {"scenarios", "objects", "goals", "rules", "questions", "solutiontemplates",
@@ -146,17 +147,20 @@ def scenario_prompts(db: Session, facts: dict[str, object]) -> list[tuple[str, s
              .where(ProductionRule.flow.is_not(None), ProductionRule.enabled.is_(True),
                     SolutionTemplate.enabled.is_(True), Principle.enabled.is_(True))
              .order_by(ProductionRule.id))
-    active = set(db.scalars(select(Domain.name).where(Domain.enabled.is_(True))))
+    active = {normalized_fact(name) for name in db.scalars(
+        select(Domain.name).where(Domain.enabled.is_(True)))}
     result: dict[str, str] = {}
     for flow in db.scalars(query):
         if not flow:
             continue
-        domain = facts.get("domain")
-        if domain and (domain not in flow["domains"] or domain not in active):
+        domain = normalized_fact(facts.get("domain"))
+        flow_domains = {normalized_fact(name) for name in flow["domains"]}
+        if domain and (domain not in flow_domains or domain not in active):
             continue
-        if not set(flow["domains"]) & active:
+        if not flow_domains & active:
             continue
-        if not any(facts.get(key) == flow[key] for key in ("object", "goal")):
+        if not any(normalized_fact(facts.get(key)) == normalized_fact(flow[key])
+                   for key in ("object", "goal")):
             continue
         for key in (flow["scenario"], flow["application"], flow["resource"]):
             result["xlsx_" + key] = flow["prompts"][key]

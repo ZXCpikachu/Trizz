@@ -28,6 +28,24 @@ class RuleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             evaluate({"fact": "x", "operator": "execute", "value": "code"}, {})
 
+    def test_controlled_facts_ignore_case_but_text_stays_exact(self):
+        self.assertEqual(
+            evaluate({"fact": "object", "operator": "equals", "value": "сервер"},
+                     {"object": "Сервер"}),
+            Truth.TRUE,
+        )
+        self.assertEqual(
+            evaluate({"fact": "goal", "operator": "in",
+                      "value": ["повысить производительность"]},
+                     {"goal": "Повысить производительность"}),
+            Truth.TRUE,
+        )
+        self.assertEqual(
+            evaluate({"fact": "custom_rule_X", "operator": "contains", "value": "Щель"},
+                     {"custom_rule_X": "Есть щель"}),
+            Truth.FALSE,
+        )
+
 
 class RankingTests(unittest.TestCase):
     def test_missing_and_minimized_scores(self):
@@ -60,6 +78,21 @@ class TextTests(unittest.TestCase):
             with self.subTest(problem=problem):
                 self.assertNotIn("goal", analyze(problem).facts)
         self.assertIn("goal", analyze("Необходимо повысить производительность сервера").facts)
+
+    def test_negated_object_is_not_assumed(self):
+        for problem in ("Повысить производительность без сервера",
+                        "Не использовать сервер, повысить производительность",
+                        "Сервер не нужен, повысить производительность",
+                        "Повысить производительность без процессора",
+                        "Не процессор, а контроллер должен быть быстрее",
+                        "Без сервера и процессора",
+                        "Не использовать сервер и процессор"):
+            with self.subTest(problem=problem):
+                self.assertNotIn("object", analyze(problem).facts)
+        self.assertEqual(analyze("Не только сервер, но и процессор").facts.get("object"), "процессор")
+        self.assertEqual(analyze("Не повышать температуру процессора").facts.get("object"), "процессор")
+        self.assertEqual(analyze("Не допускать перегрев процессора").facts.get("object"), "процессор")
+        self.assertEqual(analyze("Сервер не нужен, процессор нужен").facts.get("object"), "процессор")
 
     def test_short_input(self):
         with self.assertRaises(ValueError):

@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.database import create_database_engine, migrate
-from triz_dss.infrastructure.domain_repository import seed_domains
+from triz_dss.infrastructure.domain_repository import create_domain, seed_domains
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge, seed_expert_knowledge
 from triz_dss.infrastructure.rule_editor import create_rule, delete_rule, set_rule_enabled
 from triz_dss.infrastructure.seed import seed_principles
@@ -90,6 +90,34 @@ def test_custom_rule_question_supports_another_domain(qtbot, tmp_path):
     assert "Проверить консультацию" in window.output.toPlainText()
     window.input.setPlainText("Нужно сократить ожидание пациента в клинике")
     assert not window.custom_answers
+
+
+def test_custom_domain_case_is_ignored(qtbot, tmp_path):
+    from triz_dss.main import MainWindow
+
+    engine = create_database_engine(tmp_path / "custom-domain-case.sqlite")
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_domains(session)
+        seed_expert_knowledge(session)
+        create_domain(session, "Медицина", "пациент")
+        create_rule(session, "CASE_1", "custom_condition", True, domain="Медицина",
+                    object_name="пациент", question="Доступна консультация?")
+        create_template(session, "case_template", "Проверить консультацию", 1, "CASE_1",
+                        "Исследовать консультацию", "Требует проверки")
+        session.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText("Нужно сократить ожидание пациента")
+    window.overrides["domain"].setText("медицина")
+    window.overrides["object"].setText("пациент")
+    window.run_analysis()
+    assert "custom_rule_CASE_1" in window.custom_answers
+    window.custom_answers["custom_rule_CASE_1"].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Проверить консультацию" in window.output.toPlainText()
+    engine.dispose()
 
 
 def test_custom_rule_created_using_form(qtbot, tmp_path, monkeypatch):

@@ -19,6 +19,8 @@ class Token:
     original: str
     lemma: str
     part_of_speech: str | None
+    start: int = 0
+    end: int = 0
 
 
 @lru_cache(maxsize=1)
@@ -30,10 +32,79 @@ def tokenize(text: str) -> list[Token]:
     """Сохраняет отрицания и исходную форму наряду с нормальной формой."""
     tokens = []
     analyzer = _morphology()
-    for word in re.findall(r"[А-Яа-яЁёA-Za-z]+|\d+(?:[.,]\d+)?", text):
+    for match in re.finditer(r"[А-Яа-яЁёA-Za-z]+|\d+(?:[.,]\d+)?", text):
+        word = match.group(0)
         parsed = analyzer.parse(word.lower())[0]
-        tokens.append(Token(word, parsed.normal_form, parsed.tag.POS))
+        tokens.append(Token(word, parsed.normal_form, parsed.tag.POS,
+                            match.start(), match.end()))
     return tokens
+
+
+_OBJECT_NEGATION_AFTER = re.compile(
+    r"\b(?:не\s+(?:нужен|нужна|нужно|требуется|используется|применяется|задействован\w*)"
+    r"|не\s+должн\w*\s+(?:быть\s+)?(?:использ\w*|примен\w*|задейств\w*)"
+    r"|нет\s+необходимости)\b",
+    re.IGNORECASE,
+)
+_NEGATION_PREPOSITIONS = frozenset({"без", "вместо", "кроме"})
+_NEGATION_WORDS = frozenset({"не", "нельзя"})
+_NEGATION_EXCEPTIONS = frozenset({"только", "просто", "лишь"})
+_CLAUSE_MARKS = ".!?;,"
+
+
+def _clause_start(text: str, position: int) -> int:
+    return max(text.rfind(mark, 0, position) for mark in _CLAUSE_MARKS) + 1
+
+
+def _sentence_end(text: str, position: int) -> int:
+    endings = [text.find(mark, position) for mark in ".!?;"]
+    found = [ending for ending in endings if ending != -1]
+    return min(found) if found else len(text)
+
+
+def _negated_before(before: list[Token]) -> bool:
+    for index in range(len(before) - 1, max(-1, len(before) - 5), -1):
+        item = before[index]
+        lemma = item.lemma.casefold().replace("ё", "е")
+        if lemma in _NEGATION_PREPOSITIONS:
+            return True
+        if lemma in _NEGATION_WORDS:
+            if (lemma == "не" and index + 1 < len(before)
+                    and before[index + 1].lemma.casefold() in _NEGATION_EXCEPTIONS):
+                continue
+            if any(other.part_of_speech in {"NOUN", "NPRO"} for other in before[index + 1:]):
+                continue
+            return True
+        if item.part_of_speech in {"NOUN", "NPRO"}:
+            return any(
+                token.lemma.casefold().replace("ё", "е") in _NEGATION_PREPOSITIONS
+                for token in before[:index]
+            )
+    return False
+
+
+def _negated_token_indices(tokens: list[Token], text: str) -> set[int]:
+    """Индексы слов в отрицаемом объектном контексте, а не любые отрицания."""
+    result: set[int] = set()
+    for index, token in enumerate(tokens):
+        start = _clause_start(text, token.start)
+        before = [item for item in tokens[:index] if item.start >= start]
+        tail = text[token.end:_sentence_end(text, token.end)]
+        if _negated_before(before) or _OBJECT_NEGATION_AFTER.search(tail):
+            result.add(index)
+    # «Не использовать сервер и процессор»: согласованное дополнение.
+    for index in range(1, len(tokens) - 1):
+        if index - 1 not in result or tokens[index].lemma.casefold() not in {"и", "или"}:
+            continue
+        following = index + 1
+        if tokens[following].part_of_speech in {"ADJF", "ADJS", "PRTF"}:
+            following += 1
+        if following >= len(tokens) or tokens[following].part_of_speech not in {"NOUN", "NPRO"}:
+            continue
+        between = text[tokens[index - 1].end:tokens[following].start]
+        if not re.search(r"[,.;:!?]", between):
+            result.add(following)
+    return result
 
 
 def analyze(
@@ -45,15 +116,18 @@ def analyze(
         raise ValueError("Опишите задачу подробнее: не менее 10 символов.")
     normalized = re.sub(r"\s+", " ", text.lower().replace("ё", "е"))
     session = AnalysisSession(text=text)
-    session.facts["tokens"] = tokenize(text)
+    tokens = tokenize(text)
+    session.facts["tokens"] = tokens
     session.facts["quantities"] = extract_quantities(text)
-    candidates = classify_domains((token.lemma for token in session.facts["tokens"]), domain_terms)
+    negated = _negated_token_indices(tokens, text)
+    positive_lemmas = {token.lemma for index, token in enumerate(tokens) if index not in negated}
+    candidates = classify_domains(positive_lemmas, domain_terms)
     session.facts["domain_candidates"] = candidates
     if candidates and (len(candidates) == 1 or len(candidates[0].matched_terms) > len(candidates[1].matched_terms)):
         session.facts["domain"] = candidates[0].name
-    if re.search(r"\bсервер\w*", normalized):
+    if "сервер" in positive_lemmas:
         session.facts["object"] = "сервер"
-    if any(token.lemma == "процессор" for token in session.facts["tokens"]):
+    if "процессор" in positive_lemmas:
         session.facts["object"] = "процессор"
     # Предполагаем цель только при явном глаголе повышения. Простое упоминание
     # характеристики и отрицание не подтверждают намерение пользователя.

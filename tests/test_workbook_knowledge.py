@@ -88,6 +88,8 @@ def test_scenario_questions_prioritize_matching_object_and_goal_without_confirmi
         key = "workbook_" + entry["scenario_fact"]
         assert unsorted[0][0] != key
         facts = {**base, "object": entry["object"], "goal": entry["goal"]}
+        upper = {**facts, "domain": entry["domain"].upper()}
+        assert key in dict(workbook_scenario_questions(db, upper, matched_only=True))
         prioritized = workbook_scenario_questions(db, facts)
         assert prioritized[0][0] == key
         assert set(prioritized) == set(unsorted)

@@ -7,6 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.workflow import RULES
 from triz_dss.infrastructure.models import Domain, Principle, ProductionRule, SolutionTemplate
 
@@ -153,8 +154,8 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object], *,
     import json
     from importlib.resources import files
 
-    domain = facts.get("domain")
-    if not isinstance(domain, str) or not domain:
+    domain = normalized_fact(facts.get("domain"))
+    if not domain:
         return []
     resource = files("triz_dss.infrastructure").joinpath("data", "workbook_knowledge.json")
     entries = json.loads(resource.read_text(encoding="utf-8"))["rules"]
@@ -170,20 +171,25 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object], *,
 
     def evidence(kind: str) -> set[str]:
         values = matches.get(kind, ())
-        result = {value.casefold().replace("ё", "е").strip()
-                  for value in values if isinstance(value, str)} if isinstance(values, tuple) else set()
-        explicit = facts.get(kind)
-        if isinstance(explicit, str) and explicit.strip():
-            result.add(explicit.casefold().replace("ё", "е").strip())
+        result: set[str] = set()
+        if isinstance(values, tuple):
+            for value in values:
+                if isinstance(value, str):
+                    normalized = normalized_fact(value)
+                    if normalized:
+                        result.add(normalized)
+        explicit = normalized_fact(facts.get(kind))
+        if explicit:
+            result.add(explicit)
         return result
 
     objects, goals = evidence("object"), evidence("goal")
     candidates = [entry for entry in entries
-                  if entry["domain"] == domain.casefold() and "WB_" + entry["id"] in available]
+                  if normalized_fact(entry["domain"]) == domain and "WB_" + entry["id"] in available]
 
     def priority(entry: dict[str, str]) -> tuple[int, str]:
-        object_match = entry["object"].casefold().replace("ё", "е").strip() in objects
-        goal_match = entry["goal"].casefold().replace("ё", "е").strip() in goals
+        object_match = normalized_fact(entry["object"]) in objects
+        goal_match = normalized_fact(entry["goal"]) in goals
         return (-int(object_match) - int(goal_match), entry["id"])
 
     if matched_only:

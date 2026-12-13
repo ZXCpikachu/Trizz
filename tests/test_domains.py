@@ -38,3 +38,12 @@ def test_repetition_does_not_inflate_evidence():
     candidates = classify_domains(["сервер", "сервер", "врач"])
     assert len(DOMAIN_TERMS) == 16
     assert len(candidates[0].matched_terms) == len(candidates[1].matched_terms) == 1
+
+
+def test_negated_domain_terms_are_not_evidence():
+    for text in ("Повысить производительность без сервера",
+                 "Сервер не нужен",
+                 "Не использовать сервер"):
+        assert "domain" not in analyze(text).facts
+    assert analyze("Не только сервер").facts.get("domain") == "информационные технологии"
+    assert analyze("Не повышать температуру процессора").facts.get("domain") == "электроника"

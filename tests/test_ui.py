@@ -81,6 +81,17 @@ def test_manual_correction_changes_recommendations_and_missing_questions(qtbot):
     assert "Кеширование" not in window.output.toPlainText()
 
 
+def test_manual_case_does_not_hide_recommendation(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.overrides["object"].setText("Сервер")
+    window.overrides["goal"].setText("Повысить производительность")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Кеширование" in window.output.toPlainText()
+
+
 def test_changing_task_clears_previous_answers(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)

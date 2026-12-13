@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from triz_dss.domain.models import Rule, Truth
+from triz_dss.engine.normalization import CONTROLLED_FACTS, normalized_fact
 
 
 def leaves(condition: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -54,9 +55,17 @@ def evaluate(condition: dict[str, Any], facts: dict[str, Any]) -> Truth:
         return Truth.UNKNOWN
     left, right = facts[name], condition["value"]
     try:
-        if op == "equals": result = left == right
-        elif op == "not_equals": result = left != right
-        elif op == "in": result = left in right
+        if op == "equals":
+            result = (normalized_fact(left) == normalized_fact(right)
+                      if name in CONTROLLED_FACTS else left == right)
+        elif op == "not_equals":
+            result = (normalized_fact(left) != normalized_fact(right)
+                      if name in CONTROLLED_FACTS else left != right)
+        elif op == "in":
+            if name in CONTROLLED_FACTS and isinstance(right, (list, tuple, set, frozenset)):
+                result = normalized_fact(left) in {normalized_fact(item) for item in right}
+            else:
+                result = left in right
         elif op == "contains": result = right in left
         elif op == "gt": result = left > right
         elif op == "gte": result = left >= right

@@ -42,6 +42,7 @@ from triz_dss.engine.constraints import Requirement
 from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.facts import apply_overrides
 from triz_dss.engine.measurements import MEASURES, task_requirements
+from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
 from triz_dss.engine.text import analyze
@@ -524,8 +525,8 @@ class MainWindow(QMainWindow):
             answer = previous.get("basic_" + gap.fact)
             if isinstance(answer, str) and answer.strip():
                 facts[gap.fact] = answer.strip().lower()
-        is_server = (facts.get("object") == "сервер" and
-                     facts.get("domain") == "информационные технологии")
+        is_server = (normalized_fact(facts.get("object")) == "сервер" and
+                     normalized_fact(facts.get("domain")) == "информационные технологии")
         self.server_keys = set(self.answers) if is_server else set()
         text = self.input.toPlainText() + " " + self.overrides["limits"].text()
         if re.search(r"\bприоритет\w*|\bважнее\b", text, re.IGNORECASE):

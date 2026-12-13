@@ -110,6 +110,20 @@ def test_confirmations_and_reimport(tmp_path):
     engine.dispose()
 
 
+def test_scenario_prompts_ignore_controlled_fact_case(tmp_path):
+    engine = create_database_engine(tmp_path / "case.sqlite")
+    migrate(engine)
+    path = tmp_path / "case.xlsx"
+    write_case(path)
+    with Session(engine) as db:
+        seed_principles(db)
+        apply_dictionary(preview_dictionary(path, db), db)
+        db.commit()
+        prompts = scenario_prompts(db, {"domain": "техника", "object": "Процессор"})
+        assert [key for key, _ in prompts] == ["xlsx_scenario_SCN1"]
+    engine.dispose()
+
+
 def test_question_branch_correction(qtbot, tmp_path):
     from triz_dss.main import MainWindow
 
