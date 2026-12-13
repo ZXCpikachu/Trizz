@@ -363,15 +363,19 @@ class MainWindow(QMainWindow):
         self.solution_measurements.clear()
         self._invalidate_display()
 
-    def _invalidate_display(self) -> None:
+    def _clear_stale_view(self) -> None:
+        """Убрать старые результаты с экрана, сохранив расчёт для пересчёта весов."""
         self.details_button.hide()
         with QSignalBlocker(self.details_button):
             self.details_button.setChecked(False)
         self.table.setRowCount(0)
         self.tabs.setTabEnabled(1, False)
-        self.notice.setText("Запустите анализ или сформируйте решения.")
         self.evaluate_button.setEnabled(False)
         self.solution_choices.clear()
+
+    def _invalidate_display(self) -> None:
+        self._clear_stale_view()
+        self.notice.setText("Запустите анализ или сформируйте решения.")
         self.numeric_requirements = ()
         self.excluded_solution_messages.clear()
         if self.last_result is not None:
@@ -433,6 +437,7 @@ class MainWindow(QMainWindow):
         try:
             self.last_result = reweight(self.last_result, self._session_weights())
         except ValueError:
+            self._clear_stale_view()
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
         self._render_results(self.last_result)
@@ -597,12 +602,14 @@ class MainWindow(QMainWindow):
             combo: QComboBox | TypedAnswer
             if key in specs:
                 combo = TypedAnswer(specs[key], previous.get(key))
-                combo.changed.connect(self._invalidate_display)
+                combo.changed.connect(lambda key=key: self._question_changed(key))
             else:
                 combo = boolean_box()
                 if previous.get(key) is not None:
                     combo.setCurrentIndex(combo.findData(previous[key]))
-                combo.currentIndexChanged.connect(self._invalidate_display)
+                combo.currentIndexChanged.connect(
+                    lambda _index, key=key: self._question_changed(key)
+                )
             self.custom_answers[key] = combo
             prompt = QLabel()
             prompt.setTextFormat(Qt.TextFormat.PlainText)
@@ -610,6 +617,13 @@ class MainWindow(QMainWindow):
             prompt.setWordWrap(True)
             self.custom_form.addRow(prompt, combo)
         self._show_question()
+
+    def _question_changed(self, key: str) -> None:
+        """Базовое уточнение меняет контекст задачи, а не только ветку вопросов."""
+        if key.startswith("basic_"):
+            self._invalidate_results()
+        else:
+            self._invalidate_display()
 
     def _show_question(self) -> None:
         active = [*self.custom_answers, *(key for key in self.answers if key in self.server_keys)]
@@ -844,6 +858,7 @@ class MainWindow(QMainWindow):
 
     def run_solutions(self) -> None:
         self.tabs.setCurrentIndex(0)
+        self._invalidate_display()
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
@@ -922,11 +937,6 @@ class MainWindow(QMainWindow):
         self.excluded_solution_messages = [
             f"Исключено: {titles[key]} — {reason}" for key, reason in result.exclusions.items()
         ]
-        self.solution_choices = {item.template.id: item.template.title for item in result.recommendations}
-        for key in result.exclusions:
-            if key in self.solution_measurements or key in self.confirmations:
-                self.solution_choices[key] = titles[key]
-        self.evaluate_button.setEnabled(bool(self.solution_choices))
         self.last_result = result
         if improving is None or worsening is None:
             self.last_matrix_message = "Ячейка матрицы не выбрана."
@@ -954,6 +964,12 @@ class MainWindow(QMainWindow):
             dialog.exec()
 
     def _render_results(self, result: WorkflowResult) -> None:
+        self.solution_choices = {item.template.id: item.template.title
+                                 for item in result.recommendations}
+        for key in result.exclusions:
+            if key in self.solution_measurements or key in self.confirmations:
+                self.solution_choices[key] = result.titles.get(key, key)
+        self.evaluate_button.setEnabled(bool(self.solution_choices))
         self.notice.setText(
             f"Решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
         )

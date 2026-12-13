@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from triz_dss.engine.synthesis import validate_text
-from triz_dss.engine.workflow import TEMPLATES
+from triz_dss.infrastructure.expert_knowledge import SEEDED_TEMPLATE_IDS
 from triz_dss.infrastructure.models import Principle, ProductionRule, SolutionTemplate
 
 
@@ -69,7 +69,7 @@ def delete_template(session: Session, template_id: str) -> None:
     item = session.get(SolutionTemplate, template_id)
     if item is None:
         raise ValueError("Шаблон не найден.")
-    if template_id in {template.id for template in TEMPLATES}:
-        raise ValueError("Начальный шаблон можно отключить; удаление восстановило бы его при запуске.")
+    if template_id in SEEDED_TEMPLATE_IDS or template_id.startswith(("WB_", "hypothesis_")):
+        raise ValueError("Этот шаблон создаётся при запуске; отключите его вместо удаления.")
     session.delete(item)
     session.flush()

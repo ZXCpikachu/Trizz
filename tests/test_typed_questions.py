@@ -125,6 +125,23 @@ def test_missing_context_unlocks_and_closes_branch(qtbot):
     assert w.answers["repeated_operations"].currentData() is None
 
 
+def test_basic_clarification_clears_solution_scores(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Нужна помощь с задачей")
+    window.run_analysis()
+    assert window.current_question == "basic_domain"
+    window.scores["cache"] = {"goal": 1.0}
+    window.effects["cache"] = (1, 2, 3)
+    window.confirmations["cache"] = {"constraint_text_1": True}
+    window.solution_measurements["cache"] = {"power_w": Decimal(1)}
+    window.custom_answers["basic_domain"].mode.setCurrentIndex(2)
+    assert not window.scores
+    assert not window.effects
+    assert not window.confirmations
+    assert not window.solution_measurements
+
+
 def test_only_enabled_conditions_are_asked(qtbot, tmp_path):
     engine = create_database_engine(tmp_path / "active.sqlite")
     migrate(engine)

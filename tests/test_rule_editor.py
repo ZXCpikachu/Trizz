@@ -30,6 +30,10 @@ def test_rule_creation_and_linked_template(qtbot, tmp_path):
         assert "user_template" in [item.template.id for item in solve(facts, rules=rules, templates=templates).recommendations]
         with pytest.raises(ValueError):
             delete_rule(session, "USER_RULE")
+        with pytest.raises(ValueError):
+            delete_rule(session, "WB_R-001")
+        with pytest.raises(ValueError):
+            delete_rule(session, "CPU_AREA")
         set_rule_enabled(session, "USER_RULE", False)
         session.commit()
         rules, templates = load_expert_knowledge(session)

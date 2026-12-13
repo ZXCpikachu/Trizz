@@ -92,6 +92,41 @@ def test_manual_case_does_not_hide_recommendation(qtbot):
     assert "Кеширование" in window.output.toPlainText()
 
 
+def test_failed_solve_clears_stale_results(qtbot, monkeypatch):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    assert window.last_result is not None
+    assert window.table.rowCount() == 40
+    monkeypatch.setattr("triz_dss.main.solve",
+                        lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad")))
+    window.run_solutions()
+    assert "Ошибка расчёта" in window.output.toPlainText()
+    assert window.last_result is None
+    assert window.table.rowCount() == 0
+    assert not window.solution_choices
+    assert not window.evaluate_button.isEnabled()
+
+
+def test_zero_weights_clear_view_and_restore_from_saved_result(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    for field in window.weight_fields.values():
+        field.setValue(0)
+    assert "Все веса равны нулю" in window.output.toPlainText()
+    assert window.table.rowCount() == 0
+    assert not window.evaluate_button.isEnabled()
+    window.reset_weights()
+    assert "Кеширование" in window.output.toPlainText()
+    assert window.table.rowCount() == 40
+    assert window.evaluate_button.isEnabled()
+
+
 def test_changing_task_clears_previous_answers(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)

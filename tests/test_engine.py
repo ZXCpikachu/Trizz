@@ -94,6 +94,16 @@ class TextTests(unittest.TestCase):
         self.assertEqual(analyze("Не допускать перегрев процессора").facts.get("object"), "процессор")
         self.assertEqual(analyze("Сервер не нужен, процессор нужен").facts.get("object"), "процессор")
 
+    def test_multiple_bez_constraints_are_split(self):
+        session = analyze("Повысить производительность сервера без увеличения шума "
+                          "и без роста затрат.")
+        self.assertEqual([item.description for item in session.constraints],
+                         ["увеличения шума", "роста затрат"])
+        technical = [item for item in session.contradictions if "техническое" in item.kind]
+        self.assertEqual(len(technical), 2)
+        combined = analyze("Повысить производительность сервера без шума и вибрации.")
+        self.assertEqual([item.description for item in combined.constraints], ["шума и вибрации"])
+
     def test_short_input(self):
         with self.assertRaises(ValueError):
             analyze("тест")

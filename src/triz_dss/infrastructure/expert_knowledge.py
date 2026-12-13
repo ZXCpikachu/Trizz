@@ -114,6 +114,15 @@ COOLING = (
 )
 
 
+SEEDED_RULE_IDS = frozenset(
+    {rule.id for rule in RULES} | {item[0] for item in EXTRA + COOLING}
+)
+SEEDED_TEMPLATE_IDS = frozenset(
+    {template.id for template in TEMPLATES}
+    | {f"hypothesis_{item[0]}" for item in EXTRA + COOLING}
+)
+
+
 def seed_expert_knowledge(session: Session) -> None:
     """Вставить отсутствующие записи, не перезаписывая пользовательские изменения."""
     for rule in RULES:

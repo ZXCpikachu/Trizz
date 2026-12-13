@@ -185,7 +185,7 @@ def analyze(
             values = matched[kind]
             if kind not in session.facts and len(values) == 1:
                 session.facts[kind] = values[0]
-    matches = list(re.finditer(r"\bбез\s+([^,.!?;]+)", normalized))
+    matches = list(re.finditer(r"\bбез\s+((?:(?!\s+и\s+без\b)[^,.!?;])+)", normalized))
     for match in matches:
         optional = bool(re.search(r"\b(?:желательно|по возможности)\s*$", normalized[:match.start()]))
         session.constraints.append(Constraint(description=match.group(1).strip(), mandatory=not optional))

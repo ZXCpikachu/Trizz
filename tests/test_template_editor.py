@@ -55,6 +55,10 @@ def test_create_delete_and_protect_builtin_template(tmp_path):
         session.commit()
         with pytest.raises(ValueError):
             delete_template(session, "cache")
+        with pytest.raises(ValueError):
+            delete_template(session, "hypothesis_CPU_AREA")
+        with pytest.raises(ValueError):
+            delete_template(session, "WB_S-081")
         delete_template(session, "user_1")
         session.commit()
         assert session.get(SolutionTemplate, "user_1") is None

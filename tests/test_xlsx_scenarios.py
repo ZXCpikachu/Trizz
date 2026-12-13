@@ -110,6 +110,35 @@ def test_confirmations_and_reimport(tmp_path):
     engine.dispose()
 
 
+def test_reimport_enriches_details_without_overwriting_existing_data(tmp_path):
+    engine = create_database_engine(tmp_path / "enrich.sqlite")
+    migrate(engine)
+    path = tmp_path / "case.xlsx"
+    write_case(path)
+    with Session(engine) as db:
+        seed_principles(db)
+        apply_dictionary(preview_dictionary(path, db), db)
+        db.commit()
+        stored = db.get(SolutionTemplate, "XL_TPL1")
+        stored.evaluation = {
+            "scores": {"goal": 0.8},
+            "generation": {"domain": "Техника"},
+            "details": {"steps": "Пользовательский шаг"},
+        }
+        db.commit()
+        update = preview_dictionary(path, db)
+        assert "XL_TPL1" in update.enrich
+        apply_dictionary(update, db)
+        db.commit()
+        evaluation = db.get(SolutionTemplate, "XL_TPL1").evaluation
+        assert evaluation["scores"] == {"goal": 0.8}
+        assert evaluation["generation"] == {"domain": "Техника"}
+        assert evaluation["details"]["steps"] == "Пользовательский шаг"
+        assert evaluation["details"]["resources"] == "Радиатор"
+        assert not preview_dictionary(path, db).enrich
+    engine.dispose()
+
+
 def test_scenario_prompts_ignore_controlled_fact_case(tmp_path):
     engine = create_database_engine(tmp_path / "case.sqlite")
     migrate(engine)

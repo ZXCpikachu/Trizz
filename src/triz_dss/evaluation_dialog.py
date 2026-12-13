@@ -120,6 +120,8 @@ class EvaluationDialog(QDialog):
             box.setCurrentIndex(0)
         for edit in self.measures:
             edit.clear()
+        for edit in self.texts.values():
+            edit.clear()
 
     def accept(self) -> None:
         if self.use_effect.isChecked():

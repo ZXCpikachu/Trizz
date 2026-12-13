@@ -133,8 +133,13 @@ def parse_scenarios(sheets: dict[str, Any], domains: dict[str, str | None],
                     or any(getattr(solution, k) != getattr(saved[template_id], k) for k in
                            ("title", "principle_id", "rule_id", "recommendation", "risks"))):
                 raise ValueError(f"{rid}: конфликт с локальными данными")
-            if details and not saved[template_id].evaluation:
-                enrich[template_id] = details
+            if details:
+                evaluation = saved[template_id].evaluation
+                settings = evaluation if isinstance(evaluation, dict) else {}
+                existing = settings.get("details")
+                existing_details = existing if isinstance(existing, dict) else {}
+                if any(key not in existing_details for key in details):
+                    enrich[template_id] = details
             continue
         pending.append((new, solution))
     return pending

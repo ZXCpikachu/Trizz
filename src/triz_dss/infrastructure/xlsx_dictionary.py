@@ -166,8 +166,15 @@ def apply_dictionary(plan: DictionaryPlan, db: Session) -> None:
 
     for key, details in plan.enrich.items():
         template = db.get(SolutionTemplate, key)
-        if template is not None and not template.evaluation:
-            template.evaluation = {"details": details}
+        if template is None:
+            continue
+        evaluation = dict(template.evaluation or {})
+        existing = evaluation.get("details")
+        existing_details = existing if isinstance(existing, dict) else {}
+        merged = {**details, **existing_details}
+        if merged != existing_details:
+            evaluation["details"] = merged
+            template.evaluation = evaluation
     db.add_all([rule for rule, _ in plan.pairs])
     db.flush()
     db.add_all([template for _, template in plan.pairs])

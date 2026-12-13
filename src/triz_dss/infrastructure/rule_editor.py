@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from triz_dss.engine.normalization import normalized_fact
-from triz_dss.engine.workflow import RULES
+from triz_dss.infrastructure.expert_knowledge import SEEDED_RULE_IDS
 from triz_dss.infrastructure.models import Domain, Principle, ProductionRule, SolutionTemplate
 
 FACTS = {
@@ -96,8 +96,8 @@ def delete_rule(session: Session, rule_id: str) -> None:
     rule = session.get(ProductionRule, rule_id)
     if rule is None:
         raise ValueError("Правило не найдено.")
-    if rule_id in {item.id for item in RULES}:
-        raise ValueError("Начальное правило можно отключить; при удалении оно будет восстановлено.")
+    if rule_id in SEEDED_RULE_IDS or rule_id.startswith("WB_"):
+        raise ValueError("Это правило создаётся при запуске; отключите его вместо удаления.")
     if session.scalar(select(SolutionTemplate.id).where(SolutionTemplate.rule_id == rule_id).limit(1)) is not None:
         raise ValueError("Сначала удалите или измените связанные шаблоны.")
     session.delete(rule)

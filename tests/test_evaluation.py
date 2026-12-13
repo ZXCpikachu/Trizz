@@ -22,6 +22,14 @@ SERVER = {"domain": "информационные технологии", "object
           "goal": "повысить производительность", "repeated_operations": True}
 
 
+def test_details_clear_removes_text_fields(qtbot):
+    dialog = EvaluationDialog(None, "Проверка", {}, details={"steps": "Измерить",
+                                                            "rationale": "Причина"})
+    qtbot.addWidget(dialog)
+    dialog.clear()
+    assert not any(field.text() for field in dialog.texts.values())
+
+
 def test_eight_scores_are_local_and_reweightable():
     result = solve(
         {**SERVER, "variable_load": True},
