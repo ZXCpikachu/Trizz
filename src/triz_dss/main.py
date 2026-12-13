@@ -6,16 +6,18 @@ from decimal import Decimal, InvalidOperation
 from html import escape
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl
+from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QCompleter,
     QDoubleSpinBox,
     QFormLayout,
+    QFrame,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QLabel,
     QLayout,
@@ -24,9 +26,12 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QTextBrowser,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -84,13 +89,17 @@ class MainWindow(QMainWindow):
         self.numeric_requirements: tuple[Requirement, ...] = ()
         self.excluded_solution_messages: list[str] = []
         self.setWindowTitle("TRIZ DSS — Анализ задачи")
-        self.resize(1240, 820)
+        self.resize(1360, 880)
+        self.setMinimumSize(1024, 700)
         self.input = QTextEdit()
-        self.input.setFixedHeight(108)
+        self.input.setFixedHeight(118)
         self.input.setAcceptRichText(False)
         self.input.setPlaceholderText("Опишите задачу на русском языке")
-        self.output = QTextEdit()
-        self.output.setReadOnly(True)
+        self.input.setAccessibleName("Текст задачи")
+        self.output = QTextBrowser()
+        self.output.setOpenLinks(False)
+        self.output.setOpenExternalLinks(False)
+        self.output.anchorClicked.connect(self._result_link)
         self.answers: dict[str, QComboBox] = {}
         form = QFormLayout()
         self.server_form = QFormLayout()
@@ -99,11 +108,16 @@ class MainWindow(QMainWindow):
         self.custom_answers: dict[str, QComboBox | TypedAnswer] = {}
         self.same_questions: dict[str, str] = {}
         self.custom_form = QFormLayout()
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.AllNonFixedFieldsGrow)
+        form.setLabelAlignment(Qt.AlignmentFlag.AlignLeft)
         for key, label in (("domain", "Предметная область"), ("object", "Объект"),
                            ("component", "Компонент"), ("goal", "Цель"), ("resources", "Доступные ресурсы"),
                            ("limits", "Недопустимые изменения")):
             field = QLineEdit()
             field.setPlaceholderText("Уточните при необходимости")
+            field.setMinimumWidth(0)
+            field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             self.overrides[key] = field
             if key == "domain":
                 self.domain_choice = QComboBox()
@@ -112,6 +126,8 @@ class MainWindow(QMainWindow):
                     QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
                 )
                 self.domain_choice.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+                self.domain_choice.setMinimumWidth(0)
+                self.domain_choice.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
                 self.domain_choice.setLineEdit(field)
                 completer = QCompleter(self.domain_choice.model(), self.domain_choice)
                 completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
@@ -171,11 +187,13 @@ class MainWindow(QMainWindow):
         self.weights_status = QLabel(settings_notice)
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
+        button.setAccessibleName("Проанализировать задачу")
         button.clicked.connect(self.run_analysis)
         solve_button = QPushButton("Сформировать решения")
+        solve_button.setAccessibleName("Сформировать решения")
         solve_button.clicked.connect(self.run_solutions)
         measurement_button = QPushButton("Внести измерение для решения")
-        measurement_button.clicked.connect(self.enter_solution_measurement)
+        measurement_button.clicked.connect(lambda: self.enter_solution_measurement())
         reset_button = QPushButton("Новая задача")
         reset_button.clicked.connect(self.reset_task)
         edit_button = QPushButton("Редактировать шаблоны решений")
@@ -195,7 +213,7 @@ class MainWindow(QMainWindow):
             "Необходимо увеличить производительность сервера без увеличения энергопотребления."
         ))
         example.setToolTip("Заменяет текст задачи примером. Для него подтвердите повторяющиеся вычисления.")
-        task_group = QGroupBox("01    Описание задачи")
+        task_group = QGroupBox("Описание задачи")
         task_layout = QVBoxLayout(task_group)
         task_layout.addWidget(self.input)
         actions = QHBoxLayout()
@@ -203,7 +221,7 @@ class MainWindow(QMainWindow):
             actions.addWidget(action)
         task_layout.addLayout(actions)
 
-        questions_group = QGroupBox("02    Уточнения")
+        questions_group = QGroupBox("Уточнения")
         questions_layout = QVBoxLayout(questions_group)
         hint = QLabel("Исправьте распознанные сведения при необходимости. Если ответа нет, оставьте «Неизвестно».")
         hint.setWordWrap(True)
@@ -222,8 +240,10 @@ class MainWindow(QMainWindow):
         card.addWidget(self.finished)
         navigation = QHBoxLayout()
         self.back_button = QPushButton("Назад")
+        self.back_button.setAccessibleName("Предыдущий вопрос")
         self.back_button.clicked.connect(self._previous_question)
         self.next_button = QPushButton("Далее")
+        self.next_button.setAccessibleName("Следующий вопрос")
         self.next_button.clicked.connect(self._next_question)
         navigation.addWidget(self.back_button)
         navigation.addWidget(self.next_button)
@@ -232,50 +252,78 @@ class MainWindow(QMainWindow):
 
         root = QWidget()
         root.setObjectName("root")
-        root.setStyleSheet(STYLE)
+        self.setStyleSheet(STYLE)
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(18, 16, 18, 16)
+        layout.setContentsMargins(20, 18, 20, 14)
         layout.setSpacing(14)
         banner = QWidget()
         banner.setObjectName("banner")
         top = QHBoxLayout(banner)
-        top.setContentsMargins(20, 12, 16, 12)
-        top.setSpacing(20)
+        top.setContentsMargins(22, 14, 18, 14)
+        top.setSpacing(16)
         brand = QLabel("ТРИЗ  /  DSS")
         brand.setObjectName("brand")
         top.addWidget(brand)
         subtitle = QLabel("Система поддержки принятия решений")
         subtitle.setObjectName("subtitle")
         top.addWidget(subtitle, 1)
+        self.db_badge = QLabel("Локальная база" if engine is not None else "Демо-режим")
+        self.db_badge.setObjectName("badge")
+        self.db_badge.setToolTip(
+            "Работает локальная SQLite-база знаний" if engine is not None
+            else "Окно запущено без базы знаний, доступны встроенные сценарии"
+        )
+        top.addWidget(self.db_badge)
         top.addWidget(reset_button)
         layout.addWidget(banner)
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        layout.addLayout(body, 1)
-        left = QVBoxLayout()
-        left.setSpacing(10)
-        body.addLayout(left, 9)
+        self.splitter = QSplitter(Qt.Orientation.Horizontal)
+        self.splitter.setObjectName("workspace")
+        self.splitter.setAccessibleName("Рабочая область")
+        self.splitter.setChildrenCollapsible(False)
+        self.splitter.setHandleWidth(8)
+        layout.addWidget(self.splitter, 1)
+        left_panel = QWidget()
+        left_panel.setObjectName("leftPanel")
+        left = QVBoxLayout(left_panel)
+        left.setContentsMargins(0, 0, 0, 0)
+        left.setSpacing(12)
+        self.splitter.addWidget(left_panel)
         task_page = QWidget()
         stack = QVBoxLayout(task_page)
-        stack.setSizeConstraint(QLayout.SizeConstraint.SetMinAndMaxSize)
+        stack.setSizeConstraint(QLayout.SizeConstraint.SetDefaultConstraint)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(12)
         stack.addWidget(task_group)
         stack.addWidget(questions_group)
         stack.addStretch()
         scroll = QScrollArea()
-        scroll.setMinimumWidth(440)
+        scroll.setObjectName("taskScroll")
+        scroll.setMinimumWidth(340)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         scroll.setWidgetResizable(True)
         scroll.setWidget(task_page)
-        left.addWidget(scroll)
+        left.addWidget(scroll, 1)
         left.addWidget(self.question_card)
+        action_bar = QFrame()
+        action_bar.setObjectName("actionBar")
+        action_layout = QVBoxLayout(action_bar)
+        action_layout.setContentsMargins(0, 0, 0, 0)
+        action_layout.setSpacing(6)
+        action_hint = QLabel("Можно ответить на вопросы или сразу сформировать решения.")
+        action_hint.setObjectName("hint")
+        action_hint.setWordWrap(True)
+        action_layout.addWidget(action_hint)
         solve_button.setObjectName("primary")
-        left.addWidget(solve_button)
+        solve_button.setMinimumHeight(44)
+        action_layout.addWidget(solve_button)
+        left.addWidget(action_bar)
 
         results = QWidget()
         results_layout = QVBoxLayout(results)
-        results_layout.setContentsMargins(16, 16, 16, 16)
+        results_layout.setContentsMargins(20, 20, 20, 18)
         results_layout.setSpacing(12)
         self.notice = QLabel("Опишите задачу или подставьте пример для анализа.")
         self.notice.setObjectName("status")
@@ -294,14 +342,16 @@ class MainWindow(QMainWindow):
         rating_actions = QHBoxLayout()
         self.evaluate_button = QPushButton("Оценить решение")
         self.evaluate_button.setEnabled(False)
-        self.evaluate_button.clicked.connect(self.evaluate_solution)
+        self.evaluate_button.setMinimumHeight(36)
+        self.evaluate_button.clicked.connect(lambda: self.evaluate_solution())
         measurement_button.setText("Внести измерение")
+        measurement_button.setMinimumHeight(36)
         rating_actions.addWidget(self.evaluate_button)
         rating_actions.addWidget(measurement_button)
         results_layout.addLayout(rating_actions)
-        self.table = QTableWidget(0, 8)
+        self.table = QTableWidget(0, 7)
         self.table.setHorizontalHeaderLabels(
-            ["Приём", "Оценка", "Отбор", "Матрица", "Правила", "Область", "Факты", "Основание отбора"]
+            ["Приём", "Оценка", "Отбор", "Матрица", "Правила", "Область", "Факты"]
         )
         self.table.verticalHeader().hide()
         self.table.setAlternatingRowColors(True)
@@ -309,9 +359,18 @@ class MainWindow(QMainWindow):
         self.table.cellDoubleClicked.connect(self.show_reason)
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setToolTip("Прочерк означает отсутствие данных. Двойной щелчок открывает причины отбора.")
+        self.table.setAccessibleName("Оценки сорока приёмов")
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
 
         settings_page = QWidget()
         settings_layout = QVBoxLayout(settings_page)
+        settings_layout.setContentsMargins(20, 20, 20, 20)
+        settings_layout.setSpacing(12)
+        settings_heading = QLabel("Параметры расчёта")
+        settings_heading.setObjectName("heading")
+        settings_layout.addWidget(settings_heading)
         settings_layout.addWidget(QLabel("Выбор ячейки матрицы необязателен."))
         settings_layout.addLayout(settings_form)
         settings_layout.addWidget(reset_weights)
@@ -321,23 +380,43 @@ class MainWindow(QMainWindow):
 
         knowledge_page = QWidget()
         knowledge_layout = QVBoxLayout(knowledge_page)
+        knowledge_layout.setContentsMargins(20, 20, 20, 20)
+        knowledge_layout.setSpacing(10)
+        knowledge_heading = QLabel("База знаний")
+        knowledge_heading.setObjectName("heading")
+        knowledge_layout.addWidget(knowledge_heading)
+        knowledge_hint = QLabel("Правила, шаблоны, приёмы и словари хранятся локально.")
+        knowledge_hint.setObjectName("hint")
+        knowledge_hint.setWordWrap(True)
+        knowledge_layout.addWidget(knowledge_hint)
         for action in (edit_button, rules_button, principles_button, domains_button):
+            action.setMinimumHeight(38)
             knowledge_layout.addWidget(action)
         self.import_button = DictionaryButton(engine)
+        self.import_button.setMinimumHeight(38)
         self.import_button.imported.connect(self._dictionary_changed)
         knowledge_layout.addWidget(self.import_button)
         knowledge_layout.addStretch()
 
         settings_scroll = QScrollArea()
+        settings_scroll.setObjectName("pageScroll")
+        settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setWidget(settings_page)
         self.tabs = QTabWidget()
+        self.tabs.setObjectName("workspaceTabs")
+        self.tabs.setAccessibleName("Разделы рабочей области")
+        self.tabs.setDocumentMode(True)
+        self.tabs.setMinimumWidth(520)
         self.tabs.addTab(results, "Результаты")
         self.tabs.addTab(self.table, "40 приёмов")
         self.tabs.setTabEnabled(1, False)
         self.tabs.addTab(settings_scroll, "Матрица и оценка")
         self.tabs.addTab(knowledge_page, "База знаний")
-        body.addWidget(self.tabs, 12)
+        self.splitter.addWidget(self.tabs)
+        self.splitter.setStretchFactor(0, 0)
+        self.splitter.setStretchFactor(1, 1)
+        self.splitter.setSizes([470, 770])
         self._refresh_domains()
         self._hide_server_questions()
         self.domain_choice.activated.connect(self._domain_selected)
@@ -355,6 +434,24 @@ class MainWindow(QMainWindow):
         self.overrides["limits"].setToolTip(
             "Разделяйте условия точкой с запятой. Для пожелания начните с «Желательно»."
         )
+        self.statusBar().setSizeGripEnabled(False)
+        self.statusBar().showMessage("Готово")
+        self.shortcuts: list[QShortcut] = []
+        self._install_shortcuts()
+
+    def _install_shortcuts(self) -> None:
+        for sequence, slot in (
+            ("Ctrl+Return", self.run_analysis),
+            ("Ctrl+Shift+Return", self.run_solutions),
+            ("Ctrl+N", self.reset_task),
+        ):
+            shortcut = QShortcut(QKeySequence(sequence), self)
+            shortcut.activated.connect(slot)
+            self.shortcuts.append(shortcut)
+        for index in range(4):
+            shortcut = QShortcut(QKeySequence(f"Ctrl+{index + 1}"), self)
+            shortcut.activated.connect(lambda index=index: self.tabs.setCurrentIndex(index))
+            self.shortcuts.append(shortcut)
 
     def _invalidate_results(self) -> None:
         self.scores.clear()
@@ -376,6 +473,7 @@ class MainWindow(QMainWindow):
     def _invalidate_display(self) -> None:
         self._clear_stale_view()
         self.notice.setText("Запустите анализ или сформируйте решения.")
+        self.statusBar().showMessage("Ожидание анализа")
         self.numeric_requirements = ()
         self.excluded_solution_messages.clear()
         if self.last_result is not None:
@@ -457,6 +555,7 @@ class MainWindow(QMainWindow):
 
     def _report_database_error(self, exc: SQLAlchemyError, *, modal: bool = True) -> None:
         message = f"Ошибка базы знаний: {exc}"
+        self.statusBar().showMessage("Ошибка базы знаний")
         if modal:
             QMessageBox.warning(self, "Ошибка базы знаний", message)
         else:
@@ -729,12 +828,15 @@ class MainWindow(QMainWindow):
 
     def run_analysis(self) -> None:
         self._invalidate_display()
+        self.statusBar().showMessage("Анализ задачи…")
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
+            self.statusBar().showMessage("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         if not self._valid_answers():
+            self.statusBar().showMessage("Проверьте ответы")
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
@@ -786,15 +888,21 @@ class MainWindow(QMainWindow):
         else:
             self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
         self.output.setPlainText("\n".join(lines))
+        self.statusBar().showMessage("Анализ завершён")
 
-    def evaluate_solution(self) -> None:
+    def evaluate_solution(self, template_id: str | None = None) -> None:
         if not self.solution_choices:
             return
-        labels = [f"{k} — {v}" for k, v in self.solution_choices.items()]
-        selected, ok = QInputDialog.getItem(self, "Оценка", "Выберите вариант", labels, 0, False)
-        if not ok:
-            return
-        key = list(self.solution_choices)[labels.index(selected)]
+        if template_id is not None:
+            if template_id not in self.solution_choices:
+                return
+            key = template_id
+        else:
+            labels = [f"{k} — {v}" for k, v in self.solution_choices.items()]
+            selected, ok = QInputDialog.getItem(self, "Оценка", "Выберите вариант", labels, 0, False)
+            if not ok:
+                return
+            key = list(self.solution_choices)[labels.index(selected)]
         requirements = self.requirements
         if self.last_result:
             for item in self.last_result.recommendations:
@@ -815,19 +923,27 @@ class MainWindow(QMainWindow):
             self.effects[key] = dialog.effect
         self.run_solutions()
 
-    def enter_solution_measurement(self) -> None:
+    def enter_solution_measurement(self, template_id: str | None = None) -> None:
         """Пользователь указывает измерение именно для выбранного варианта."""
         if not self.solution_choices or not self.numeric_requirements:
             QMessageBox.information(self, "Измерение", "Сначала сформируйте рекомендации для задачи "
                                     "с распознанным числовым ограничением.")
             return
-        labels = [f"{key} — {title}" for key, title in self.solution_choices.items()]
-        selected, accepted = QInputDialog.getItem(self, "Решение", "Выберите решение", labels, 0, False)
-        if not accepted:
+        if template_id is None:
+            labels = [f"{key} — {title}" for key, title in self.solution_choices.items()]
+            selected, accepted = QInputDialog.getItem(self, "Решение", "Выберите решение",
+                                                      labels, 0, False)
+            if not accepted:
+                return
+            template_id = selected.split(" — ", 1)[0]
+        if template_id is None or template_id not in self.solution_choices:
             return
-        template_id = selected.split(" — ", 1)[0]
         keys = sorted({item.condition["fact"] for item in self.numeric_requirements
                        if item.condition.get("fact") in MEASURES})
+        if not keys:
+            QMessageBox.information(self, "Измерение", "В задаче нет числового показателя, "
+                                    "для которого поддерживается измерение.")
+            return
         metric_labels = [f"{MEASURES[key].label} ({MEASURES[key].unit})" for key in keys]
         metric, accepted = QInputDialog.getItem(self, "Показатель", "Выберите показатель",
                                                 metric_labels, 0, False)
@@ -859,12 +975,15 @@ class MainWindow(QMainWindow):
     def run_solutions(self) -> None:
         self.tabs.setCurrentIndex(0)
         self._invalidate_display()
+        self.statusBar().showMessage("Расчёт решений…")
         try:
             session = self._analyze()
         except (ValueError, SQLAlchemyError) as exc:
+            self.statusBar().showMessage("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
             return
         if not self._valid_answers():
+            self.statusBar().showMessage("Проверьте ответы")
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
@@ -902,6 +1021,7 @@ class MainWindow(QMainWindow):
             return
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
+            self.statusBar().showMessage("Все веса равны нулю")
             return
         requirements = self.requirements
         for key in ("cost_rub", "duration_s"):
@@ -931,6 +1051,7 @@ class MainWindow(QMainWindow):
                            answers=self.scores, effects=self.effects, fact_labels=labels)
         except (ValueError, TypeError) as exc:
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
+            self.statusBar().showMessage("Ошибка расчёта")
             return
         self.numeric_requirements = numeric
         titles = result.titles
@@ -951,6 +1072,13 @@ class MainWindow(QMainWindow):
         self.skipped_labels = [labels.get(key, key) for key in sorted(skipped)]
         self.unknown_context = [labels[q.fact] for q in missing_questions(facts, set()) if q.required]
         self._render_results(result)
+
+    def _result_link(self, url: QUrl) -> None:
+        action, _, key = url.toString().partition(":")
+        if action == "evaluate":
+            self.evaluate_solution(key)
+        elif action == "measure":
+            self.enter_solution_measurement(key)
 
     def show_reason(self, row: int, column: int) -> None:
         cell = self.table.item(row, column)
@@ -973,6 +1101,10 @@ class MainWindow(QMainWindow):
         self.notice.setText(
             f"Решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
         )
+        self.statusBar().showMessage(
+            f"Готово · Решений: {len(result.recommendations)} · "
+            f"Оценено приёмов: {len(result.assessments)}"
+        )
         self.table.setRowCount(len(result.assessments))
         for row, item_score in enumerate(result.assessments):
             decision = "Прошёл" if item_score.accepted else (
@@ -989,7 +1121,7 @@ class MainWindow(QMainWindow):
                 reason = "Нет подходящих вариантов"
             else:
                 reason = "Нет активного шаблона"
-            cells = [f"{number}. {self.principle_names[number]}", scores[0], decision, *scores[1:], reason]
+            cells = [f"{number}. {self.principle_names[number]}", scores[0], decision, *scores[1:]]
             reason = f"{decision}. {reason}. Порог применимости: 50%."
             if item_score.score is None:
                 reason += " Ни матрица, ни сработавшие правила не дали оценки."
@@ -998,6 +1130,9 @@ class MainWindow(QMainWindow):
                 cell.setToolTip(reason + "\n" + "\n".join(reasons))
                 self.table.setItem(row, column, cell)
         self.table.resizeColumnsToContents()
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
         self.tabs.setTabEnabled(1, True)
         detailed = self.details_button.isChecked()
         self.details_button.setVisible(bool(result.recommendations))
@@ -1021,6 +1156,9 @@ class MainWindow(QMainWindow):
             chosen = [self.weight_names[k] for k, v in self._session_weights().items() if v != self._weights()[k]]
             parts.append("<p>Удвоен вес выбранных критериев — " + ", ".join(chosen) + ".</p>")
         if not result.recommendations:
+            parts.append('<table width="100%" cellspacing="0" cellpadding="18" '
+                         'style="background-color:#ffffff; border:1px solid #dce5ef;">'
+                         '<tr><td>')
             if self.excluded_solution_messages:
                 parts.append("<h3>Для выдачи решений нужны уточнения или другие условия</h3>")
             elif self.current_question:
@@ -1030,6 +1168,7 @@ class MainWindow(QMainWindow):
                 parts.append("<h3>Подходящих решений пока нет</h3>"
                              "<p>Проверьте объект, цель и область задачи. Возможно, в базе ещё нет "
                              "подходящего правила.</p>")
+            parts.append("</td></tr></table>")
         for position, item in enumerate(result.recommendations, 1):
             score = "не определён" if item.rating.score is None else f"{item.rating.score:.1f}"
             known = sum(v is not None for v in item.rating.normalized.values())
@@ -1039,7 +1178,25 @@ class MainWindow(QMainWindow):
             text = item.template.recommendation.strip()
             if text == title or text.startswith((title + " ", title + "\n", title + ". ")):
                 text = text[len(title):].lstrip(" .\n")
-            parts.append(f'<h3 style="color:#00796e">{position}. {escape(title)} — {status_text}</h3>')
+            parts.append('<table width="100%" cellspacing="0" cellpadding="14" '
+                         'style="margin:0 0 12px 0; background-color:#ffffff; '
+                         'border:1px solid #dce5ef;"><tr><td>')
+            badge_bg = "#fef3c7" if item.conditional else "#e7f6f3"
+            badge_fg = "#92400e" if item.conditional else "#0b5e57"
+            parts.append(
+                f'<p style="margin:0;"><span style="background-color:{badge_bg}; '
+                f'color:{badge_fg}; padding:3px 8px;">{status_text}</span> '
+                f'<span style="color:#5b6b7c;">Приём № {number} · '
+                f'{escape(self.principle_names[number])}</span></p>'
+            )
+            parts.append(f'<h3 style="color:#12263a; margin:6px 0 4px 0;">'
+                         f'{position}. {escape(title)}</h3>')
+            parts.append(
+                f'<p style="margin:0 0 8px 0;">'
+                f'<a href="evaluate:{item.template.id}" style="color:#0f766e;">Оценить</a>'
+                f' · <a href="measure:{item.template.id}" style="color:#0f766e;">'
+                f'Внести измерение</a></p>'
+            )
             if item.evidence_text:
                 parts.append("<p><b>Учтённые ответы</b><br>" + escape(item.evidence_text).replace("\n", "<br>") + "</p>")
             details = dict(item.template.details)
@@ -1100,7 +1257,7 @@ class MainWindow(QMainWindow):
                 level = "Обязательно" if req.mandatory else "Желательно"
                 parts.append(f"{level} · {escape(req.description)} — <b>{status}</b><br>")
             if not detailed:
-                parts.append("<hr>")
+                parts.append("</td></tr></table>")
                 continue
             weights = self._session_weights()
             denominator = sum(weights[k] for k, v in item.rating.normalized.items() if v is not None)
@@ -1121,11 +1278,16 @@ class MainWindow(QMainWindow):
                 parts.append("<p>Не хватает данных: " + ", ".join(missing) + ".</p>")
             if not denominator:
                 parts.append("<p>Нет оценённых критериев с положительным весом.</p>")
-            parts.append("<hr>")
+            parts.append("</td></tr></table>")
         if self.skipped_labels:
             parts.append("<p>Отмечено «Не применимо». Эти ответы не подтверждают условия правил.</p>")
             parts.extend(f"<p>• {escape(label)}</p>" for label in self.skipped_labels)
-        parts.extend(f"<p>{escape(line)}</p>" for line in self.excluded_solution_messages)
+        if self.excluded_solution_messages:
+            parts.append('<table width="100%" cellspacing="0" cellpadding="12" '
+                         'style="margin:12px 0; background-color:#fff7ed; '
+                         'border:1px solid #fed7aa;"><tr><td><b>Исключённые варианты</b><br>')
+            parts.extend(f"{escape(line)}<br>" for line in self.excluded_solution_messages)
+            parts.append("</td></tr></table>")
         if detailed or self.last_matrix_message != "Ячейка матрицы не выбрана.":
             parts.append(f"<p>{escape(self.last_matrix_message)}</p>")
         if result.recommendations:

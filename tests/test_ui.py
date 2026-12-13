@@ -10,6 +10,31 @@ from triz_dss.infrastructure.seed import (
 from triz_dss.main import MainWindow
 
 
+def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    assert window.splitter.count() == 2
+    assert window.minimumWidth() >= 1024
+    assert window.tabs.tabText(0) == "Результаты"
+    assert window.statusBar().currentMessage() == "Готово"
+    assert window.input.accessibleName() == "Текст задачи"
+    shortcuts = {shortcut.key().toString() for shortcut in window.shortcuts}
+    assert "Ctrl+Return" in shortcuts
+    assert "Ctrl+Shift+Return" in shortcuts
+    assert window.table.columnCount() == 7
+
+
+def test_result_cards_offer_evaluate_and_measure_links(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    html = window.output.toHtml()
+    assert "evaluate:cache" in html
+    assert "measure:cache" in html
+
+
 def test_analysis_window(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
