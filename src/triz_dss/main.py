@@ -450,11 +450,21 @@ class MainWindow(QMainWindow):
             return
         super().closeEvent(event)
 
+    def _report_database_error(self, exc: SQLAlchemyError, *, modal: bool = True) -> None:
+        message = f"Ошибка базы знаний: {exc}"
+        if modal:
+            QMessageBox.warning(self, "Ошибка базы знаний", message)
+        else:
+            self.notice.setText(message)
+
     def _refresh_domains(self) -> None:
         names = sorted(DOMAIN_TERMS)
         if self.engine is not None:
-            with Session(self.engine) as db:
-                names = sorted(load_domain_terms(db))
+            try:
+                with Session(self.engine) as db:
+                    names = sorted(load_domain_terms(db))
+            except SQLAlchemyError as exc:
+                self._report_database_error(exc, modal=False)
         field = self.overrides["domain"]
         current = field.text()
         with QSignalBlocker(self.domain_choice), QSignalBlocker(field):
@@ -493,10 +503,14 @@ class MainWindow(QMainWindow):
     def edit_domains(self) -> None:
         self._invalidate_results()
         if self.engine is not None:
-            from triz_dss.domain_dialog import DomainDialog
+            try:
+                from triz_dss.domain_dialog import DomainDialog
 
-            dialog = DomainDialog(self.engine)
-            dialog.exec()
+                dialog = DomainDialog(self.engine)
+                dialog.exec()
+            except SQLAlchemyError as exc:
+                self._report_database_error(exc)
+                return
             self._refresh_domains()
             self._clear_custom_questions()
             self._hide_server_questions()
@@ -647,26 +661,35 @@ class MainWindow(QMainWindow):
     def edit_principles(self) -> None:
         self._invalidate_results()
         if self.engine is not None:
-            from triz_dss.principle_dialog import PrincipleDialog
+            try:
+                from triz_dss.principle_dialog import PrincipleDialog
 
-            dialog = PrincipleDialog(self.engine)
-            dialog.exec()
+                dialog = PrincipleDialog(self.engine)
+                dialog.exec()
+            except SQLAlchemyError as exc:
+                self._report_database_error(exc)
 
     def edit_rules(self) -> None:
         self._invalidate_results()
         if self.engine is not None:
-            from triz_dss.rule_dialog import RuleDialog
+            try:
+                from triz_dss.rule_dialog import RuleDialog
 
-            dialog = RuleDialog(self.engine)
-            dialog.exec()
+                dialog = RuleDialog(self.engine)
+                dialog.exec()
+            except SQLAlchemyError as exc:
+                self._report_database_error(exc)
 
     def edit_templates(self) -> None:
         self._invalidate_results()
         if self.engine is not None:
-            from triz_dss.template_dialog import TemplateDialog
+            try:
+                from triz_dss.template_dialog import TemplateDialog
 
-            dialog = TemplateDialog(self.engine)
-            dialog.exec()
+                dialog = TemplateDialog(self.engine)
+                dialog.exec()
+            except SQLAlchemyError as exc:
+                self._report_database_error(exc)
 
     def reset_task(self) -> None:
         """Очистить только текущую сессию, не изменяя базу знаний."""
@@ -701,7 +724,11 @@ class MainWindow(QMainWindow):
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
-        self._sync_custom_questions(facts)
+        try:
+            self._sync_custom_questions(facts)
+        except SQLAlchemyError as exc:
+            self._report_database_error(exc)
+            return
         detected = session.facts.get("domain")
         self.overrides["domain"].setPlaceholderText(
             f"Предположение: {detected}" if detected else "Выберите область или введите свою"
@@ -826,32 +853,38 @@ class MainWindow(QMainWindow):
             return
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
-        self._sync_custom_questions(facts)
-        facts.update({key: widget.currentData() for key, widget in self.answers.items()
-                      if key in self.server_keys})
-        facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
-        skipped = {key for key, value in facts.items() if value is Skip.NA}
-        for key in skipped:
-            facts.pop(key)
-        facts.update({key: facts[primary] for key, primary in self.same_questions.items() if primary in facts})
-        matrix = None
-        improving = self.improving.currentData()
-        worsening = self.worsening.currentData()
-        for name, selected in (("improving_parameter", improving), ("worsening_parameter", worsening)):
-            if selected is not None:
-                facts[name] = PARAMETERS[selected - 1]
-        if len(session.contradictions) == 1:
-            conflict = session.contradictions[0]
-            facts.setdefault("improving_parameter", conflict.improving)
-            facts.setdefault("worsening_parameter", conflict.worsening)
-        if self.engine is not None and improving is not None and worsening is not None:
-            with Session(self.engine) as db:
-                matrix = lookup_matrix(db, improving, worsening)
-        rules = templates = None
-        if self.engine is not None:
-            with Session(self.engine) as db:
-                rules, templates = load_expert_knowledge(db)
-                self.principle_names.update({p.id: p.name for p in db.query(Principle)})
+        try:
+            self._sync_custom_questions(facts)
+            facts.update({key: widget.currentData() for key, widget in self.answers.items()
+                          if key in self.server_keys})
+            facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
+            skipped = {key for key, value in facts.items() if value is Skip.NA}
+            for key in skipped:
+                facts.pop(key)
+            facts.update({key: facts[primary] for key, primary in self.same_questions.items()
+                          if primary in facts})
+            matrix = None
+            improving = self.improving.currentData()
+            worsening = self.worsening.currentData()
+            for name, selected in (("improving_parameter", improving),
+                                   ("worsening_parameter", worsening)):
+                if selected is not None:
+                    facts[name] = PARAMETERS[selected - 1]
+            if len(session.contradictions) == 1:
+                conflict = session.contradictions[0]
+                facts.setdefault("improving_parameter", conflict.improving)
+                facts.setdefault("worsening_parameter", conflict.worsening)
+            if self.engine is not None and improving is not None and worsening is not None:
+                with Session(self.engine) as db:
+                    matrix = lookup_matrix(db, improving, worsening)
+            rules = templates = None
+            if self.engine is not None:
+                with Session(self.engine) as db:
+                    rules, templates = load_expert_knowledge(db)
+                    self.principle_names.update({p.id: p.name for p in db.query(Principle)})
+        except SQLAlchemyError as exc:
+            self._report_database_error(exc)
+            return
         if not any(self._weights().values()):
             self.output.setPlainText("Все веса равны нулю. Укажите хотя бы один положительный вес.")
             return
