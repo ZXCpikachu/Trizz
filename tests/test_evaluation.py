@@ -198,3 +198,48 @@ def test_draft_scores_are_fallbacks_for_unchanged_templates(tmp_path):
         assert by_id[base].rating.normalized["complexity"] == 0.75
         assert by_id[base].rating.normalized["feasibility"] == 1
         assert not by_id[base + "_ALT"].template.draft
+
+
+def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QLabel
+    from triz_dss.infrastructure.domain_repository import seed_domains
+
+    engine = create_database_engine(tmp_path / "server.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_domains(db)
+        seed_expert_knowledge(db)
+        db.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера без увеличения энергопотребления")
+    for key in ("repeated_operations", "independent_operations", "precomputation_possible"):
+        window.answers[key].setCurrentIndex(1)
+    window.run_solutions()
+    result = window.last_result
+    assert [r.template.id for r in result.recommendations] == ["cache", "precompute", "parallel"]
+    assert len({r.rating.score for r in result.recommendations}) == 1
+    assert reweight(result, DEFAULT_WEIGHTS).recommendations[-1].template.id == "parallel"
+    assert window.output.toPlainText().count("Возможный конфликт с условием") == 1
+    assert "Какой ущерб вызовет выдача" in window.output.toPlainText()
+
+    def confirm(dialog):
+        assert any("конкуренция за общий ввод-вывод" in label.text()
+                   for label in dialog.findChildren(QLabel))
+        dialog.checks["constraint_text_1"].setCurrentIndex(1)
+        dialog.fields["risks"].setValue(100)
+        return 1
+
+    monkeypatch.setattr(EvaluationDialog, "exec", confirm)
+    window.evaluate_solution("parallel")
+    first = window.last_result.recommendations[0]
+    assert first.template.id == "parallel"
+    assert first.rating.normalized["risks"] == 0
+    assert first.rating.normalized["constraints"] == 1
+    assert not first.conflicts
+    assert "Возможный конфликт с условием" not in window.output.toPlainText()
+    assert "конкуренция за общий ввод-вывод" not in window.output.toPlainText()
+    window.confirmations["parallel"]["constraint_text_1"] = False
+    window.run_solutions()
+    assert "parallel" in window.last_result.exclusions

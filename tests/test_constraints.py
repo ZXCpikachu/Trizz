@@ -40,3 +40,23 @@ def test_unknown_optional_constraint_does_not_claim_complete_score():
     )
     result = solve(facts, requirements=requirements, solution_facts={"cache": {"cost": 5}})
     assert result.recommendations[0].rating.normalized["constraints"] is None
+
+
+def test_risk_matching_respects_direction_and_unknown_status():
+    from triz_dss.engine.constraints import risk_conflicts, textual_requirements
+
+    limits = textual_requirements(("без увеличения уровня шума", "без роста энергопотребления"))
+    checks = check_constraints(limits, {})
+    assert risk_conflicts(checks, "Возможен рост шума.") == (limits[0],)
+    assert risk_conflicts(checks, "Увеличение потребления электроэнергии") == (limits[1],)
+    assert not risk_conflicts(checks, "Без увеличения шума. Снижение энергопотребления.")
+    assert not risk_conflicts(checks, "Рост мощности и задержек.")
+    assert not risk_conflicts(checks, "Нет роста шума. Энергопотребление не вырастет.")
+    assert risk_conflicts(checks, "Энергопотребление может увеличиться.") == (limits[1],)
+    assert not risk_conflicts(check_constraints(limits, {"constraint_text_1": True}), "Рост шума")
+    power = Requirement("watts", "Мощность не менее 80 Вт",
+                        {"fact": "power_w", "operator": "gte", "value": 80})
+    assert not risk_conflicts(check_constraints((power,), {}), "Рост мощности")
+    maximum = Requirement("watts", "Мощность не более 80 Вт",
+                          {"fact": "power_w", "operator": "lte", "value": 80})
+    assert risk_conflicts(check_constraints((maximum,), {}), "Рост мощности") == (maximum,)

@@ -1,5 +1,6 @@
 """Проверка формализованных ограничений без предположений о неизвестном."""
 
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -40,3 +41,44 @@ def textual_requirements(descriptions: tuple[str, ...]) -> tuple[Requirement, ..
         )
         for index, description in enumerate(descriptions, start=1) if description.strip()
     )
+
+
+# Совпадение направления и показателя — повод для проверки, не доказательство нарушения.
+_METRICS = (
+    r"энергопотреблени\w*|потреблени\w* (?:электро)?энергии|расход\w* (?:электро)?энергии",
+    r"(?:уров\w+ )?шум\w*",
+    r"мощност\w*",
+    r"стоимост\w*|затрат\w*|расход\w* на оборудование",
+    r"масс(?:а|ы|у|ой)?|вес(?:а|ом)?",
+    r"температур\w*|нагрев\w*",
+    r"(?:расход\w* |потреблени\w* |объем\w* )?(?:оперативной )?памяти",
+    r"задерж\w*|времени ответа",
+)
+_GROWTH = r"(?:рост|увеличени|повышени|увеличить|повысить)\w*"
+
+
+def risk_conflicts(checks: tuple[ConstraintCheck, ...], risks: str) -> tuple[Requirement, ...]:
+    pending = [c.requirement for c in checks if c.status is ConstraintStatus.UNKNOWN]
+    if not pending or not risks:
+        return ()
+    text = " ".join(risks.casefold().replace("ё", "е").split())
+    conflicts = []
+    for req in pending:
+        limit = " ".join(req.description.casefold().replace("ё", "е").split())
+        for metric in _METRICS:
+            term = rf"\b(?:{metric})\b"
+            if req.condition.get("operator") in {"lt", "lte"}:
+                restricted = re.search(term, limit)
+            else:
+                restricted = re.search(
+                    rf"\b(?:без (?:роста|увеличения|повышения)|не увеличивать|не повышать) {term}"
+                    rf"|{term} (?:не более|не выше|не долж(?:ен|на|но) расти)\b", limit
+                )
+            if restricted and re.search(
+                rf"(?<!без )(?<!не )(?<!нет )(?<!не будет )\b{_GROWTH} {term}"
+                rf"|{term} (?:может |могут )?(?:вырасти|возрасти|увеличиться|возрастет|вырастет)\b",
+                text,
+            ):
+                conflicts.append(req)
+                break
+    return tuple(conflicts)

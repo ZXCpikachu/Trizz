@@ -6,7 +6,7 @@ from typing import Any
 
 from triz_dss.domain.models import ConstraintStatus, Rule, Truth
 from triz_dss.engine.assessment import scores_for, verified_checks
-from triz_dss.engine.constraints import ConstraintCheck, Requirement
+from triz_dss.engine.constraints import ConstraintCheck, Requirement, risk_conflicts
 from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED, Rating, rank
 from triz_dss.engine.rules import evaluate, infer, leaves
@@ -58,6 +58,21 @@ class Recommendation:
     constraint_checks: tuple[ConstraintCheck, ...] = ()
     sources: dict[str, str] = field(default_factory=dict)
     evidence_text: str = ""
+
+    @property
+    def conflicts(self) -> tuple[Requirement, ...]:
+        return risk_conflicts(self.constraint_checks, self.template.risks)
+
+    @property
+    def pending_mandatory(self) -> bool:
+        return any(check.requirement.mandatory and check.status is ConstraintStatus.UNKNOWN
+                   for check in self.constraint_checks)
+
+
+def _solution_order(item: Recommendation) -> tuple[bool, bool, float, bool, bool, str]:
+    conflicts = item.conflicts
+    return (item.pending_mandatory, item.rating.score is None, -(item.rating.score or 0),
+            any(req.mandatory for req in conflicts), bool(conflicts), item.template.id)
 
 
 @dataclass(frozen=True)
@@ -322,7 +337,7 @@ def solve(
                                *(c for c in item.constraint_checks if c not in previous.constraint_checks)),
             evidence_text=merge_text(previous.evidence_text, item.evidence_text),
             explanation=merge_text(previous.explanation, item.explanation))
-    unique = sorted(grouped.values(), key=lambda x: (x.rating.score is None, -(x.rating.score or 0), x.template.id))
+    unique = sorted(grouped.values(), key=_solution_order)
     can_combine = all(facts.get(k) for k in ("domain", "object", "goal")) and not (
         mandatory_constraints_present and not requirements
     )
@@ -356,6 +371,5 @@ def reweight(result: WorkflowResult, weights: dict[str, float]) -> WorkflowResul
         raw = {name: (1 - value if value is not None and name in MINIMIZED else value)
                for name, value in item.rating.normalized.items()}
         recommendations.append(replace(item, rating=rank(raw, weights)))
-    recommendations.sort(key=lambda item: (item.rating.score is None,
-                                             -(item.rating.score or 0), item.template.id))
+    recommendations.sort(key=_solution_order)
     return replace(result, recommendations=tuple(recommendations))

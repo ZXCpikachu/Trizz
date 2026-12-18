@@ -1187,13 +1187,17 @@ class MainWindow(QMainWindow):
                 return
             key = list(self.solution_choices)[labels.index(selected)]
         requirements = self.requirements
+        prompts = {}
         if self.last_result:
             for item in self.last_result.recommendations:
                 if item.template.id == key:
                     requirements = tuple(c.requirement for c in item.constraint_checks)
+                    prompts = {k: q for k, q in item.template.draft.get("unknown", {}).items()
+                               if item.rating.normalized[k] is None}
                     break
         dialog = EvaluationDialog(self, self.solution_choices[key], self.scores.get(key, {}),
                                   requirements=requirements, confirmations=self.confirmations.get(key),
+                                  prompts=prompts,
                                   effect=self.effects.get(key))
         if not dialog.exec():
             return
@@ -1438,6 +1442,11 @@ class MainWindow(QMainWindow):
                 ("resource", "Доступно"), ("constraint", "Условия")) if result.context.get(key)]
             if info:
                 parts.append("<p>" + "<br>".join(info) + "</p>")
+            if len({r.pending_mandatory for r in result.recommendations}) > 1:
+                parts.append("<p>Сначала показаны варианты с проверенными обязательными условиями.</p>")
+            if any(r.conflicts for r in result.recommendations):
+                parts.append("<p>При равных баллах в одной группе ниже показаны варианты "
+                             "с возможным конфликтом. Числовой штраф за риск не добавляется.</p>")
             for first, second in result.combinations:
                 parts.append("<p><b>Совместное испытание</b><br>1. " + escape(result.titles[first])
                              + "<br>2. " + escape(result.titles[second])
@@ -1541,6 +1550,7 @@ class MainWindow(QMainWindow):
                         parts.append("<p>В расчёте применимости отсутствуют: " + ", ".join(absent) + ".</p>")
                     parts.append("<p><b>Допущение:</b> вариант требует проверки. "
                                  "Неизвестные данные не подтверждают соблюдение ограничений.</p>")
+            conflicts = item.conflicts
             if item.constraint_checks:
                 parts.append("<h4>Проверка ограничений</h4>")
             for check in item.constraint_checks:
@@ -1553,7 +1563,23 @@ class MainWindow(QMainWindow):
                     status += f" по введённому значению {measured} {MEASURES[key].unit}"
                 level = "Обязательно" if req.mandatory else "Желательно"
                 parts.append(f"{level} · {escape(req.description)} — <b>{status}</b><br>")
+                if req in conflicts:
+                    parts.append('<p style="color:#92400e"><b>Возможный конфликт с условием.</b> '
+                                 'В рисках указан рост этого показателя. Нарушение не подтверждено.</p>')
+                if check.status is ConstraintStatus.UNKNOWN:
+                    if req.id.startswith("text_"):
+                        parts.append(f'<a href="evaluate:{item.template.id}">'
+                                     'Соблюдается ли условие для этого варианта?</a><br>')
+                    elif req.id.startswith("numeric_"):
+                        parts.append(f'<a href="measure:{item.template.id}">'
+                                     'Какое значение получено при измерении?</a><br>')
             if not detailed:
+                for key in ("risks", "resources", "feasibility"):
+                    prompt = draft.get("unknown", {}).get(key)
+                    if prompt and item.rating.normalized[key] is None:
+                        parts.append(f'<p><b>Уточнение.</b> {escape(prompt)} '
+                                     f'<a href="evaluate:{item.template.id}">Уточнить оценку</a></p>')
+                        break
                 parts.append("</td></tr></table>")
                 continue
             weights = self._session_weights()

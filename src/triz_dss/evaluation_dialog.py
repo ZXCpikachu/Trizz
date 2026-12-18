@@ -33,6 +33,7 @@ class EvaluationDialog(QDialog):
     def __init__(self, parent: QWidget, title: str, scores: dict[str, float], *,
                  requirements: tuple[Requirement, ...] = (),
                  confirmations: dict[str, bool] | None = None,
+                 prompts: dict[str, str] | None = None,
                  effect: tuple[float, float, float] | None = None,
                  details: dict[str, str] | None = None) -> None:
         super().__init__(parent)
@@ -63,30 +64,8 @@ class EvaluationDialog(QDialog):
         form.setVerticalSpacing(8)
         area.setWidget(page)
         layout.addWidget(area)
-        self.fields: dict[str, QDoubleSpinBox] = {}
-        for key, question in QUESTIONS.items():
-            field = QDoubleSpinBox()
-            field.setRange(-1, 100)
-            field.setDecimals(2)
-            field.setSpecialValueText("Не задано")
-            field.setValue(scores[key] * 100 if key in scores else -1)
-            self.fields[key] = field
-            form.addRow(question, field)
         self.checks: dict[str, QComboBox] = {}
-        self.texts: dict[str, QLineEdit] = {}
-        self.measures: list[QLineEdit] = []
-        self.effect: tuple[float, float, float] | None = None
-        self.use_effect = QCheckBox("Эффективность по измерениям в одинаковых единицах")
         if details is None:
-            form.addRow(self.use_effect)
-            for i, caption in enumerate(("До изменения", "Целевое значение", "После изменения")):
-                edit = QLineEdit("" if effect is None else str(effect[i]))
-                self.measures.append(edit)
-                form.addRow(caption, edit)
-                self.use_effect.toggled.connect(edit.setEnabled)
-                edit.setEnabled(effect is not None)
-            self.use_effect.toggled.connect(self.fields["effectiveness"].setDisabled)
-            self.use_effect.setChecked(effect is not None)
             for req in requirements:
                 if not req.id.startswith("text_"):
                     continue
@@ -101,10 +80,41 @@ class EvaluationDialog(QDialog):
                 label = QLabel()
                 label.setTextFormat(Qt.TextFormat.PlainText)
                 label.setWordWrap(True)
-                label.setText(("Обязательно: " if req.mandatory else "Желательно: ") + req.description)
+                kind = "Обязательное" if req.mandatory else "Желательное"
+                label.setText(f"{kind} условие «{req.description}» соблюдено?")
                 label.setFixedWidth(310)
                 label.setMinimumHeight(label.heightForWidth(310))
                 form.addRow(label, box)
+        self.fields: dict[str, QDoubleSpinBox] = {}
+        for key, question in QUESTIONS.items():
+            field = QDoubleSpinBox()
+            field.setRange(-1, 100)
+            field.setDecimals(2)
+            field.setSpecialValueText("Не задано")
+            field.setValue(scores[key] * 100 if key in scores else -1)
+            self.fields[key] = field
+            prompt = (prompts or {}).get(key)
+            if prompt and key not in scores and not (key == "effectiveness" and effect):
+                hint = QLabel()
+                hint.setTextFormat(Qt.TextFormat.PlainText)
+                hint.setText(prompt)
+                hint.setWordWrap(True)
+                form.addRow(hint)
+            form.addRow(question, field)
+        self.texts: dict[str, QLineEdit] = {}
+        self.measures: list[QLineEdit] = []
+        self.effect: tuple[float, float, float] | None = None
+        self.use_effect = QCheckBox("Эффективность по измерениям в одинаковых единицах")
+        if details is None:
+            form.addRow(self.use_effect)
+            for i, caption in enumerate(("До изменения", "Целевое значение", "После изменения")):
+                edit = QLineEdit("" if effect is None else str(effect[i]))
+                self.measures.append(edit)
+                form.addRow(caption, edit)
+                self.use_effect.toggled.connect(edit.setEnabled)
+                edit.setEnabled(effect is not None)
+            self.use_effect.toggled.connect(self.fields["effectiveness"].setDisabled)
+            self.use_effect.setChecked(effect is not None)
         else:
             for key, label_text in DETAIL_FIELDS.items():
                 edit = QLineEdit(details.get(key, ""))
