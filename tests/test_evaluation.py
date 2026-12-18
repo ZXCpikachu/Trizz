@@ -138,6 +138,7 @@ def test_dialog_filters_then_restores_and_resets(qtbot, monkeypatch):
 
     def edit(dialog):
         for key in QUESTIONS:
+            dialog.choices[key].setCurrentIndex(dialog.choices[key].findData("manual"))
             dialog.fields[key].setValue(50)
         dialog.checks["constraint_text_1"].setCurrentIndex(next(choices))
         dialog.use_effect.setChecked(True)
@@ -228,7 +229,7 @@ def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
         assert any("конкуренция за общий ввод-вывод" in label.text()
                    for label in dialog.findChildren(QLabel))
         dialog.checks["constraint_text_1"].setCurrentIndex(1)
-        dialog.fields["risks"].setValue(100)
+        dialog.choices["risks"].setCurrentText("Возможен необратимый ущерб")
         return 1
 
     monkeypatch.setattr(EvaluationDialog, "exec", confirm)
@@ -243,3 +244,60 @@ def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
     window.confirmations["parallel"]["constraint_text_1"] = False
     window.run_solutions()
     assert "parallel" in window.last_result.exclusions
+
+
+def test_word_answers_are_local_explained_and_overridden_by_measurements():
+    from triz_dss.engine.assessment import ANSWER_OPTIONS
+
+    assert ANSWER_OPTIONS.keys() == QUESTIONS.keys()
+    for key, options in ANSWER_OPTIONS.items():
+        assert set(options.values()) == {0, .25, .5, .75, 1}
+        for answer, score in options.items():
+            item = solve(SERVER, answers={"cache": {key: answer}}).recommendations[0]
+            assert answer in item.sources[key]
+            expected = 1 - score if key in {"resources", "risks", "complexity"} else score
+            assert item.rating.normalized[key] == expected
+    with pytest.raises(ValueError, match="Неизвестный ответ"):
+        solve(SERVER, answers={"cache": {"goal": "Хватит небольшого резерва"}})
+    item = solve(SERVER, answers={"cache": {"effectiveness": "Улучшения не ожидаю"}},
+                 effects={"cache": (100, 50, 75)}).recommendations[0]
+    assert item.rating.normalized["effectiveness"] == .5
+    assert "Улучшения не ожидаю" not in item.sources["effectiveness"]
+
+
+def test_answer_without_numbers_recalculates_and_can_be_cleared(qtbot, monkeypatch):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText("Повысить производительность сервера")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.answers["independent_operations"].setCurrentIndex(1)
+    window.run_solutions()
+    before = window.last_result
+    answer = "Возможна длительная остановка работы"
+
+    def respond(dialog):
+        assert not dialog.answers()
+        assert all(field.isHidden() for field in dialog.fields.values())
+        dialog.choices["risks"].setCurrentText(answer)
+        dialog.choices["resources"].setCurrentText("Хватит небольшого резерва")
+        return 1
+
+    monkeypatch.setattr(EvaluationDialog, "exec", respond)
+    window.evaluate_solution("cache")
+    other, cache = window.last_result.recommendations
+    assert other.template.id == "parallel" and other.rating.normalized["risks"] is None
+    assert cache.template.id == "cache" and cache.rating.normalized["risks"] == .25
+    assert cache.rating.normalized["resources"] == .75
+    assert cache.rating.score < other.rating.score
+    window.details_button.click()
+    assert answer in window.output.toPlainText()
+
+    def clear(dialog):
+        assert dialog.choices["risks"].currentText() == answer
+        dialog.clear()
+        assert not dialog.answers()
+        return 1
+
+    monkeypatch.setattr(EvaluationDialog, "exec", clear)
+    window.evaluate_solution("cache")
+    assert window.last_result.recommendations == before.recommendations

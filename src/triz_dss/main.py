@@ -90,7 +90,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.engine = engine
         self.last_result: WorkflowResult | None = None
-        self.scores: dict[str, dict[str, float]] = {}
+        self.scores: dict[str, dict[str, float | str]] = {}
         self.effects: dict[str, tuple[float, float, float]] = {}
         self.confirmations: dict[str, dict[str, bool]] = {}
         self.requirements: tuple[Requirement, ...] = ()
@@ -1193,7 +1193,7 @@ class MainWindow(QMainWindow):
                 if item.template.id == key:
                     requirements = tuple(c.requirement for c in item.constraint_checks)
                     prompts = {k: q for k, q in item.template.draft.get("unknown", {}).items()
-                               if item.rating.normalized[k] is None}
+                               if item.rating.normalized[k] is None or k in self.scores.get(key, {})}
                     break
         dialog = EvaluationDialog(self, self.solution_choices[key], self.scores.get(key, {}),
                                   requirements=requirements, confirmations=self.confirmations.get(key),
@@ -1201,7 +1201,7 @@ class MainWindow(QMainWindow):
                                   effect=self.effects.get(key))
         if not dialog.exec():
             return
-        self.scores[key] = dialog.scores()
+        self.scores[key] = dialog.answers()
         self.confirmations[key] = {k: box.currentData() for k, box in dialog.checks.items()
                                    if box.currentData() is not None}
         if dialog.effect is None:
@@ -1496,7 +1496,7 @@ class MainWindow(QMainWindow):
                          f'{position}. {escape(title)}</h3>')
             parts.append(
                 f'<p style="margin:0 0 8px 0;">'
-                f'<a href="evaluate:{item.template.id}" style="color:#0f766e;">Оценить</a>'
+                f'<a href="evaluate:{item.template.id}" style="color:#0f766e;">Ответить на вопросы</a>'
                 f' · <a href="measure:{item.template.id}" style="color:#0f766e;">'
                 f'Внести измерение</a></p>'
             )
@@ -1578,7 +1578,7 @@ class MainWindow(QMainWindow):
                     prompt = draft.get("unknown", {}).get(key)
                     if prompt and item.rating.normalized[key] is None:
                         parts.append(f'<p><b>Уточнение.</b> {escape(prompt)} '
-                                     f'<a href="evaluate:{item.template.id}">Уточнить оценку</a></p>')
+                                     f'<a href="evaluate:{item.template.id}">Ответить</a></p>')
                         break
                 parts.append("</td></tr></table>")
                 continue

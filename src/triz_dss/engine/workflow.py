@@ -1,6 +1,7 @@
 """Ограниченный сквозной сценарий с явно обозначенными экспертными гипотезами."""
 
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -182,7 +183,7 @@ def solve(
     threshold: float = DEFAULT_THRESHOLD,
     requirements: tuple[Requirement, ...] = (),
     solution_facts: dict[str, dict[str, Any]] | None = None,
-    answers: dict[str, dict[str, float]] | None = None,
+    answers: Mapping[str, Mapping[str, float | str]] | None = None,
     effects: dict[str, tuple[float, float, float]] | None = None,
     fact_labels: dict[str, str] | None = None,
     rules: tuple[Rule, ...] | None = None,
