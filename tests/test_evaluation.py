@@ -169,10 +169,16 @@ def test_draft_scores_are_fallbacks_for_unchanged_templates(tmp_path):
         seed_expert_knowledge(db)
         rules, templates = load_expert_knowledge(db)
         drafts = {t.id: t.draft for t in templates if t.draft}
-        assert len(drafts) == 40
-        assert sum(len(d["scores"]) for d in drafts.values()) == 85
+        assert len(drafts) == len(templates) == 421
+        assert sum(bool(d["scores"]) for d in drafts.values()) == 414
+        assert sum(len(d["scores"]) for d in drafts.values()) == 970
         for draft in drafts.values():
             assert draft["status"] == "draft"
+            assert "effectiveness" in draft["unknown"]
+            assert all(type(v) in (float, int) and v in (0, .25, .5, .75, 1)
+                       for v in draft["scores"].values())
+            assert all(text.strip() for text in (*draft["reasons"].values(),
+                                                  *draft["unknown"].values()))
             assert draft["scores"].keys() == draft["reasons"].keys()
             assert draft["scores"].keys().isdisjoint(draft["unknown"])
             assert draft["scores"].keys() | draft["unknown"].keys() == QUESTIONS.keys() - {"goal"}
