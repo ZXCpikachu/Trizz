@@ -24,7 +24,9 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
         seed_expert_knowledge(db)
         db.commit()
         rules, templates = load_expert_knowledge(db)
-        assert len(rules) == len(templates) == 221
+        assert len(rules) == 221
+        assert len(templates) == 261
+        covered = set()
         for entry in entries:
             rid = "WB_" + entry["id"]
             scenario = "workbook_" + entry["scenario_fact"]
@@ -42,7 +44,15 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
                 facts[condition] = answer
                 assert rid not in solve(facts, rules=rules, templates=templates).fired_rules
             facts[condition] = True
-            assert rid in solve(facts, rules=rules, templates=templates).fired_rules
+            result = solve(facts, rules=rules, templates=templates)
+            assert rid in result.fired_rules
+            variants = [r.template for r in result.recommendations if r.template.rule_id == rid]
+            if len(variants) > 1:
+                assert len({v.title for v in variants}) == 2
+                assert all(v.principle == entry["principle"] and v.risks
+                           and "Обоснование:" in v.recommendation for v in variants)
+                covered.add(entry["principle"])
+        assert covered == set(range(1, 41))
 
 
 def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
@@ -66,6 +76,10 @@ def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
     assert "WB_R-001" not in window.output.toPlainText()
     window.custom_answers["custom_rule_WB_R-001"].setCurrentIndex(1)
     window.run_solutions()
+    output = window.output.toPlainText()
+    assert "Выделить независимо развёртываемые модули" in output
+    assert "Разделить сборку и тесты" in output
+    assert "Независимые функции можно проверять параллельно" in output
     window.details_button.click()
     assert "WB_R-001" in window.output.toPlainText()
     window.overrides["goal"].setText("другая цель")

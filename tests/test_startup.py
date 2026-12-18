@@ -38,7 +38,7 @@ raise SystemExit(main())
     with Session(engine) as session:
         assert session.scalar(select(func.count()).select_from(PrincipleReference)) == 40
         assert session.scalar(select(func.count()).select_from(ProductionRule)) == 221
-        assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 221
+        assert session.scalar(select(func.count()).select_from(SolutionTemplate)) == 261
         assert lookup_matrix(session, 39, 34) == (1, 10, 25, 32)
         assert lookup_matrix(session, 4, 16) == (1, 35, 40)
         assert lookup_matrix(session, 1, 4) == ()

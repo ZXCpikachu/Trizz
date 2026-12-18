@@ -163,8 +163,10 @@ def seed_expert_knowledge(session: Session) -> None:
             ))
 
     session.flush()
-    resource = files("triz_dss.infrastructure").joinpath("data", "workbook_knowledge.json")
+    data = files("triz_dss.infrastructure").joinpath("data")
+    resource = data.joinpath("workbook_knowledge.json")
     records = json.loads(resource.read_text(encoding="utf-8"))["rules"]
+    alternatives = json.loads(data.joinpath("alternatives.json").read_text(encoding="utf-8"))
     for entry in records:
         rule_id = "WB_" + entry["id"]
         fact = f"custom_rule_{rule_id}"
@@ -192,6 +194,16 @@ def seed_expert_knowledge(session: Session) -> None:
                 id=template_id, title=entry["idea"], principle_id=entry["principle"],
                 rule_id=rule_id, recommendation=details, risks=entry["risks"], enabled=True,
                 provenance="Данные пользователя TRIZ-KB 1.0; авторская гипотеза; требует проверки",
+            ))
+        alternative = alternatives.get(entry["id"])
+        variant_id = template_id + "_ALT"
+        if alternative and session.get(SolutionTemplate, variant_id) is None:
+            session.add(SolutionTemplate(
+                id=variant_id, title=alternative["title"], principle_id=entry["principle"],
+                rule_id=rule_id, enabled=True, provenance=PROVENANCE,
+                recommendation=("Обоснование: " + alternative["rationale"]
+                                + "\nПроверка: " + alternative["check"]),
+                risks=alternative["risks"],
             ))
     session.flush()
 
