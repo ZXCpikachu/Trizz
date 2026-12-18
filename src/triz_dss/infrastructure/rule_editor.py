@@ -116,6 +116,8 @@ def _question_rules(session: Session, facts: dict[str, object]) -> set[str]:
         if domain and facts.get("domain") and domain.casefold() != str(facts["domain"]).casefold():
             continue
         needed.add(rule_id)
+        if rule_id.startswith("WB_R-"):
+            needed.add(rule_id.removesuffix("_ALT"))
         if settings.get("blocked_by"):
             needed.add(settings["blocked_by"])
     return needed
@@ -132,6 +134,8 @@ def applicable_questions(session: Session, facts: dict[str, object],
              .where(ProductionRule.enabled.is_(True), ProductionRule.question.is_not(None),
                     ProductionRule.id.in_(_question_rules(session, facts)))
              .order_by(ProductionRule.id))
+    # Родительское правило WB_R-NNN предшествует WB_R-NNN_ALT в порядке id.
+    confirmed = dict(facts)
     for rule in session.scalars(query):
         children = rule.conditions.get("all", [])
         if not isinstance(children, list):
@@ -141,7 +145,9 @@ def applicable_questions(session: Session, facts: dict[str, object],
         preconditions = [item for item in children if item not in custom]
         if len(custom) != 1 or not preconditions or not all(isinstance(item, dict) for item in preconditions):
             continue
-        if rule.question is not None and all(evaluate(item, facts) is Truth.TRUE for item in preconditions):
+        if rule.question is not None and all(evaluate(item, confirmed) is Truth.TRUE for item in preconditions):
+            if rule.id.startswith("WB_R-") and evaluate(custom[0], facts) is Truth.TRUE:
+                confirmed.update(rule.conclusion)
             if specs is not None and rule.answer_spec:
                 specs[f"custom_rule_{rule.id}"] = rule.answer_spec
             result.append((f"custom_rule_{rule.id}", rule.question))
@@ -166,6 +172,10 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object], *,
         .where(ProductionRule.enabled.is_(True), SolutionTemplate.enabled.is_(True),
                Principle.enabled.is_(True))
     ))
+    parents = {rid.removesuffix("_ALT") for rid in available if rid.endswith("_ALT")}
+    if parents:
+        available.update(session.scalars(select(ProductionRule.id).where(
+            ProductionRule.id.in_(parents), ProductionRule.enabled.is_(True))))
     matches = facts.get("workbook_matches")
     matches = matches if isinstance(matches, dict) else {}
 

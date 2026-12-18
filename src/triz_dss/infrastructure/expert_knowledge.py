@@ -197,10 +197,25 @@ def seed_expert_knowledge(session: Session) -> None:
             ))
         alternative = alternatives.get(entry["id"])
         variant_id = template_id + "_ALT"
-        if alternative and session.get(SolutionTemplate, variant_id) is None:
+        if not alternative:
+            continue
+        variant_rule = rule_id
+        if condition := alternative.get("condition"):
+            variant_rule = rule_id + "_ALT"
+            if session.get(ProductionRule, variant_rule) is None:
+                session.add(ProductionRule(
+                    id=variant_rule, conditions={"all": [
+                        {"fact": f"matched_{rule_id}", "operator": "equals", "value": True},
+                        {"fact": f"custom_rule_{variant_rule}", "operator": "equals", "value": True},
+                    ]}, conclusion={f"matched_{variant_rule}": True}, priority=0, enabled=True,
+                    question=f"Для варианта «{alternative['title']}» подтверждается условие «{condition.rstrip('.')}»?",
+                    provenance=PROVENANCE,
+                ))
+                session.flush()
+        if session.get(SolutionTemplate, variant_id) is None:
             session.add(SolutionTemplate(
                 id=variant_id, title=alternative["title"], principle_id=entry["principle"],
-                rule_id=rule_id, enabled=True, provenance=PROVENANCE,
+                rule_id=variant_rule, enabled=True, provenance=PROVENANCE,
                 recommendation=("Обоснование: " + alternative["rationale"]
                                 + "\nПроверка: " + alternative["check"]),
                 risks=alternative["risks"],

@@ -24,9 +24,11 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
         seed_expert_knowledge(db)
         db.commit()
         rules, templates = load_expert_knowledge(db)
-        assert len(rules) == 221
-        assert len(templates) == 261
-        covered = set()
+        assert len(rules) == 346
+        assert len(templates) == 421
+        alternatives = json.loads(resource.parent.joinpath("alternatives.json").read_text(encoding="utf-8"))
+        assert set(alternatives) == {entry["id"] for entry in entries}
+        assert sum("condition" in a for a in alternatives.values()) == 125
         for entry in entries:
             rid = "WB_" + entry["id"]
             scenario = "workbook_" + entry["scenario_fact"]
@@ -46,13 +48,20 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
             facts[condition] = True
             result = solve(facts, rules=rules, templates=templates)
             assert rid in result.fired_rules
-            variants = [r.template for r in result.recommendations if r.template.rule_id == rid]
-            if len(variants) > 1:
-                assert len({v.title for v in variants}) == 2
-                assert all(v.principle == entry["principle"] and v.risks
-                           and "Обоснование:" in v.recommendation for v in variants)
-                covered.add(entry["principle"])
-        assert covered == set(range(1, 41))
+            if "condition" in alternatives[entry["id"]]:
+                extra = condition + "_ALT"
+                assert extra in dict(applicable_questions(db, facts))
+                assert len(result.recommendations) == 1
+                facts[extra] = False
+                rejected = solve(facts, rules=rules, templates=templates)
+                assert [v.template.rule_id for v in rejected.recommendations] == [rid]
+                facts[extra] = True
+                result = solve(facts, rules=rules, templates=templates)
+                assert rid + "_ALT" in result.fired_rules
+            variants = [r.template for r in result.recommendations]
+            assert len(variants) == len({v.title for v in variants}) == 2
+            assert all(v.principle == entry["principle"] and v.risks
+                       and "Обоснование:" in v.recommendation for v in variants)
 
 
 def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
@@ -113,3 +122,34 @@ def test_scenario_questions_prioritize_matching_object_and_goal_without_confirmi
         assert not any(name.startswith("workbook_G-") for name in facts)
         rules, templates = load_expert_knowledge(db)
         assert "WB_R-121" not in solve(facts, rules=rules, templates=templates).fired_rules
+
+
+def test_conditional_pickup_in_window(qtbot, tmp_path):
+    engine = create_database_engine(tmp_path / "pickup.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_expert_knowledge(db)
+        db.commit()
+    window = MainWindow(engine)
+    qtbot.addWidget(window)
+    window.input.setPlainText("Нужно сократить задержку поставки заказа")
+    window.overrides["domain"].setText("логистика")
+    window.overrides["object"].setText("Заказ")
+    window.run_analysis()
+    window.custom_answers["workbook_G-004"].setCurrentIndex(1)
+    window.run_analysis()
+    base = "custom_rule_WB_R-004"
+    extra = base + "_ALT"
+    assert extra not in window.custom_answers
+    window.custom_answers[base].setCurrentIndex(1)
+    window.run_solutions()
+    assert "Разделить поставку" in window.output.toPlainText()
+    assert "с самовывозом готовой части" not in window.output.toPlainText()
+    window.custom_answers[extra].setCurrentIndex(1)
+    window.run_solutions()
+    assert "с самовывозом готовой части" in window.output.toPlainText()
+    window.custom_answers[base].setCurrentIndex(0)
+    window.run_solutions()
+    assert extra not in window.custom_answers
+    assert not window.last_result.recommendations
