@@ -58,6 +58,7 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
                 facts[extra] = True
                 result = solve(facts, rules=rules, templates=templates)
                 assert rid + "_ALT" in result.fired_rules
+            assert all(r.rating.normalized["goal"] == 1 for r in result.recommendations)
             variants = [r.template for r in result.recommendations]
             assert len(variants) == len({v.title for v in variants}) == 2
             assert all(v.principle == entry["principle"] and v.risks
@@ -89,7 +90,11 @@ def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
     assert "Выделить независимо развёртываемые модули" in output
     assert "Разделить сборку и тесты" in output
     assert "Независимые функции можно проверять параллельно" in output
+    assert "учтены предварительные оценки" in output
+    assert "оценено 4 из 8" in output
     window.details_button.click()
+    assert "Независимые границы функций" in window.output.toPlainText()
+    assert "Сколько компонентов и сред" in window.output.toPlainText()
     assert "WB_R-001" in window.output.toPlainText()
     window.overrides["goal"].setText("другая цель")
     assert not window.custom_answers

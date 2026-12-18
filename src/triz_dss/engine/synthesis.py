@@ -30,6 +30,7 @@ class Template:
     partners: tuple[str, ...] = ()
     generic_texts: tuple[str, ...] = ()
     action_group: str = ""
+    draft: dict[str, Any] = field(default_factory=dict)
 
 
 def validate_text(*texts: str) -> None:

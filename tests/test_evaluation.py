@@ -157,3 +157,38 @@ def test_dialog_filters_then_restores_and_resets(qtbot, monkeypatch):
     assert window.effects["cache"] == (90, 70, 75)
     window.reset_task()
     assert not (window.effects or window.scores or window.confirmations)
+
+
+def test_draft_scores_are_fallbacks_for_unchanged_templates(tmp_path):
+    from triz_dss.infrastructure.models import SolutionTemplate
+
+    engine = create_database_engine(tmp_path / "draft.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_expert_knowledge(db)
+        rules, templates = load_expert_knowledge(db)
+        drafts = {t.id: t.draft for t in templates if t.draft}
+        assert len(drafts) == 40
+        assert sum(len(d["scores"]) for d in drafts.values()) == 85
+        for draft in drafts.values():
+            assert draft["status"] == "draft"
+            assert draft["scores"].keys() == draft["reasons"].keys()
+            assert draft["scores"].keys().isdisjoint(draft["unknown"])
+            assert draft["scores"].keys() | draft["unknown"].keys() == QUESTIONS.keys() - {"goal"}
+        facts = {"domain": "информационные технологии", "workbook_G-001": True,
+                 "custom_rule_WB_R-001": True}
+        result = solve(facts, rules=rules, templates=templates)
+        base = "WB_S-001"
+        by_id = {r.template.id: r for r in result.recommendations}
+        assert by_id[base].rating.normalized["complexity"] == 0.25
+        assert by_id[base].rating.normalized["effectiveness"] is None
+        assert by_id[base].rating.score < by_id[base + "_ALT"].rating.score
+        db.get(SolutionTemplate, base).evaluation = {"scores": {"complexity": 0.25}}
+        db.get(SolutionTemplate, base + "_ALT").risks = "Изменены условия эксплуатации"
+        rules, templates = load_expert_knowledge(db)
+        result = solve(facts, rules=rules, templates=templates, answers={base: {"feasibility": 1}})
+        by_id = {r.template.id: r for r in result.recommendations}
+        assert by_id[base].rating.normalized["complexity"] == 0.75
+        assert by_id[base].rating.normalized["feasibility"] == 1
+        assert not by_id[base + "_ALT"].template.draft

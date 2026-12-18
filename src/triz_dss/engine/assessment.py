@@ -9,6 +9,8 @@ from triz_dss.engine.constraints import ConstraintCheck, Requirement, check_cons
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS
 from triz_dss.engine.rules import evaluate, leaves
 
+DRAFT_SOURCE = "Предварительная оценка"
+
 QUESTIONS = {
     "goal": "Насколько вариант соответствует цели?",
     "feasibility": "Насколько выполним вариант в имеющихся условиях?",
@@ -58,6 +60,8 @@ def scores_for(rule: Rule, facts: dict[str, Any], principle: float | None,
                checks: tuple[ConstraintCheck, ...], expert: dict[str, float],
                answers: dict[str, float], flow: dict[str, Any],
                effect: tuple[float, float, float] | None,
+               draft: dict[str, Any] | None = None,
+               parent_scenario_confirmed: bool = False,
                ) -> tuple[dict[str, float | None], dict[str, str]]:
     validate_scores(expert)
     validate_scores(answers)
@@ -68,6 +72,10 @@ def scores_for(rule: Rule, facts: dict[str, Any], principle: float | None,
         scores[key] = value
         sources[key] = reason
 
+    if draft:
+        validate_scores(draft["scores"])
+        for key, value in draft["scores"].items():
+            put(key, value, f"{DRAFT_SOURCE}. {draft['reasons'][key]}")
     for key, value in expert.items():
         put(key, value, "Экспертная оценка шаблона")
     if principle is not None:
@@ -76,8 +84,10 @@ def scores_for(rule: Rule, facts: dict[str, Any], principle: float | None,
     if any(c["fact"] == "goal" and c["operator"] in ("equals", "in")
            and evaluate(c, facts) is Truth.TRUE for c in conditions):
         put("goal", 1.0, "Цель совпала с условием правила")
-    if any(c["fact"].startswith(("workbook_", "xlsx_scenario_"))
-           and facts.get(c["fact"]) is True for c in conditions):
+    if parent_scenario_confirmed or any(
+        c["fact"].startswith(("workbook_", "xlsx_scenario_"))
+        and facts.get(c["fact"]) is True for c in conditions
+    ):
         put("goal", 1.0, "Подтверждена цель сценария")
     if flow and all(facts.get("xlsx_" + flow[key]) is True for key in ("application", "resource")):
         put("feasibility", 1.0, "Подтверждены условие применимости и доступность ресурсов")

@@ -1,5 +1,6 @@
 """Хранение начальных авторских гипотез и загрузка их в предметное ядро."""
 
+import hashlib
 import json
 from importlib.resources import files
 from typing import Any
@@ -233,6 +234,9 @@ def load_expert_knowledge(session: Session) -> tuple[tuple[Rule, ...], tuple[Tem
     flows = {rule.id: rule.flow or {} for rule in stored_rules}
     generic = {p.id: (p.name, p.description) for p in session.scalars(select(Principle))}
 
+    resource = files("triz_dss.infrastructure").joinpath("data", "draft_scores.json")
+    drafts = {row["template_id"]: row for row in json.loads(resource.read_text(encoding="utf-8"))}
+
     def settings(item: SolutionTemplate) -> dict[str, Any]:
         options = (item.evaluation or {}).get("generation", {})
         default = next((t for t in TEMPLATES if t.id == item.id and t.rule_id == item.rule_id
@@ -244,7 +248,13 @@ def load_expert_knowledge(session: Session) -> tuple[tuple[Rule, ...], tuple[Tem
             ("WB_S-081", "Применить многоярусные стеллажи по проекту"),
             ("XL_TPL000098", "Использовать вертикальный резерв с подходящими стеллажными секциями"),
         }
-        return {"generic_texts": generic[item.principle_id],
+        draft = drafts.get(item.id)
+        if draft:
+            # Правки пользователя могут изменить смысл решения при том же идентификаторе.
+            content = [item.rule_id, item.principle_id, item.title, item.recommendation, item.risks]
+            if hashlib.sha256(json.dumps(content).encode()).hexdigest() != draft["template_sha256"]:
+                draft = None
+        return {"generic_texts": generic[item.principle_id], "draft": draft or {},
                 "action_group": options.get("action_group", "warehouse.vertical-storage" if shelving else ""),
                 "domain": options.get("domain", ""), "required": tuple(options.get("required", [])),
                 "blocked_by": options.get("blocked_by", ""), "partners": tuple(options.get("partners", default.partners if default else ()))}

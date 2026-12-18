@@ -46,6 +46,7 @@ from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
 from triz_dss.construction_dialog import ConstructionDialog
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
+from triz_dss.engine.assessment import DRAFT_SOURCE
 from triz_dss.engine.constraints import Requirement
 from triz_dss.engine.domains import DOMAIN_TERMS
 from triz_dss.engine.facts import apply_overrides
@@ -1507,6 +1508,9 @@ class MainWindow(QMainWindow):
                 parts.append(f"<p><b>Риски</b> · {escape(item.template.risks)}</p>")
             parts.append(f"<p><b>Рейтинг: {score}</b> · оценено {known} из 8 критериев "
                          f"({item.rating.completeness:.1%})</p>")
+            draft = item.template.draft
+            if any(source.startswith(DRAFT_SOURCE) for source in item.sources.values()):
+                parts.append("<p>В рейтинге учтены предварительные оценки. Их обоснования доступны в подробностях.</p>")
             if known < 8:
                 parts.append("<p>Учтены только известные данные. Дополнить их можно через «Оценить решение».</p>")
             if detailed:
@@ -1569,6 +1573,14 @@ class MainWindow(QMainWindow):
             missing = [self.weight_names[k] for k, v in item.rating.normalized.items() if v is None]
             if missing:
                 parts.append("<p>Не хватает данных: " + ", ".join(missing) + ".</p>")
+            if draft:
+                parts.append("<p><b>Ожидаемый эффект и проверка</b><br>"
+                             + escape(draft["expected_effect"]) + "</p>")
+                parts.append("<p><b>Допущения предварительной оценки</b><br>"
+                             + "<br>".join(map(escape, draft["assumptions"])) + "</p>")
+                for key, question in draft["unknown"].items():
+                    if item.rating.normalized[key] is None:
+                        parts.append(f"<p><b>{self.weight_names[key]}</b> · {escape(question)}</p>")
             if not denominator:
                 parts.append("<p>Нет оценённых критериев с положительным весом.</p>")
             parts.append("</td></tr></table>")

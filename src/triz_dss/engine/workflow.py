@@ -249,9 +249,15 @@ def solve(
             exclusions[template.id] = "Нарушено обязательное условие: " + ", ".join(violations)
             rejected.setdefault(template.principle, []).append(f"{rule.id}: {exclusions[template.id]}")
             continue
+        parent_scenario_confirmed = any(
+            key.startswith("workbook_") and value is True
+            for parent in inferred.dependencies[rule.id]
+            for key, value in inferred.inputs[parent].items()
+        )
         raw, sources = scores_for(rule, inferred.facts, assessment.score, checks, template.expert,
                                   (answers or {}).get(template.id, {}), template.flow,
-                                  (effects or {}).get(template.id))
+                                  (effects or {}).get(template.id), template.draft,
+                                  parent_scenario_confirmed=parent_scenario_confirmed)
         rating = rank(raw, weights)
         conditional = (mandatory_constraints_present or bool(assessment.missing)
                        or any(not facts.get(key) for key in ("domain", "object", "goal"))
