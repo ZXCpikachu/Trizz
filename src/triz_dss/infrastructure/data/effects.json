@@ -1,0 +1,1643 @@
+{
+  "version": "2026.12.2",
+  "cards": [
+    {
+      "id": "acoustic-levitation",
+      "name": "Акустическая левитация",
+      "goal": "Удержать каплю без опоры",
+      "summary": "Стоячая ультразвуковая волна удерживает капли и лёгкие частицы в воздухе.",
+      "question": "Достаточна ли акустическая сила для удержания образца заданной массы и размера?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "hold|particles",
+        "move|liquid",
+        "move|particles",
+        "orient|liquid",
+        "orient|particles",
+        "orient|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Levitation_(Technik)#Akustische_Levitation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Acoustic levitation",
+        "description": "A sample such as polystyrene beads or water droplets can be made to levitate by standing ultrasonic waves. The standing wave field is based on forces acting on the levitating body in the alternating pressure field of the ultrasonic waves.",
+        "example": "Ultrasonic air bearings",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "acoustic-streaming",
+      "name": "Акустические течения",
+      "goal": "Перемешать жидкость без мешалки",
+      "summary": "Звуковая волна передаёт среде импульс и создаёт устойчивое течение.",
+      "question": "Не мешают ли вязкость среды и геометрия сосуда образованию устойчивого течения?",
+      "domain": "physics",
+      "functions": [
+        "deform|gas",
+        "mix|gas",
+        "mix|liquid",
+        "move|gas",
+        "move|liquid",
+        "move|particles",
+        "vibrate|gas",
+        "vibrate|liquid",
+        "vibrate|solid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Acoustic_streaming"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Acoustic streaming",
+        "description": "Acoustic streaming refers to a time-averaged, steady motion of liquids or gases induced by sound waves. Due to the attenuation of sound in the medium or near a boundary surface, momentum is transferred, so that a permanent flow is superimposed on the rapid oscillations. This effect can be observed, for example, in the vicinity of ultrasound sources or as flow vortices in the standing sound field of a Kundt's tube.",
+        "example": "Kundt's tube",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "air-classification",
+      "name": "Воздушная классификация",
+      "goal": "Разделить порошок потоком воздуха",
+      "summary": "Восходящий поток уносит частицы с малой скоростью осаждения, а остальные падают.",
+      "question": "Не слипаются ли влажные частицы и достаточно ли различаются скорости их осаждения?",
+      "domain": "process-engineering",
+      "functions": [
+        "dilute|particles",
+        "remove|particles",
+        "separate|particles"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Air_classifier",
+        "https://doi.org/10.1002/jsfa.2740350510"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Air Classification",
+        "description": "An upward gas stream generates aerodynamic drag forces on particles that counteract gravity. Because these forces depend on the geometry, mass, and aerodynamics of the solids, light or large-surface particles ascend while heavy or compact ones sink. Separation occurs within the fluid medium based on the settling of velocity to flow velocity.",
+        "example": "Circulating air classifier for cement grinding, cascade classifier for plastic sorting, zig-zag classifier for shredder light fraction, air separation channel in municipal waste recycling, seed winnower",
+        "conditions": "",
+        "limits": "Excessive moisture causes particles to agglomerate, which prevents separation based on individual physical properties. Nearly identical settling velocities among different materials impede a clean fractionation.",
+        "sideEffects": "Fine dust contaminates the exhaust air, requiring downstream filter systems or cyclones. High particle velocities induce abrasive wear on the chamber walls."
+      }
+    },
+    {
+      "id": "archimedes-screw",
+      "name": "Архимедов винт",
+      "goal": "Поднять воду или сыпучий материал",
+      "summary": "При вращении наклонного винта порции материала перемещаются вверх между витками.",
+      "question": "Подходят ли наклон и шаг винта для перемещаемого материала?",
+      "domain": "geometry",
+      "functions": [
+        "move|liquid",
+        "move|particles",
+        "remove|liquid",
+        "remove|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Archimedische_Schraube"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Archimedes' screw",
+        "description": "The Archimedes' screw is mainly known from children's playgrounds, where it is used to transport water upwards with a rotating movement.",
+        "example": "Screw conveyor",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "atomization",
+      "name": "Распыление жидкости",
+      "goal": "Получить мелкие капли",
+      "summary": "Струя жидкости распадается на капли под действием аэродинамических или механических сил.",
+      "question": "Позволяют ли вязкость и поверхностное натяжение получить капли нужного размера?",
+      "domain": "process-engineering",
+      "functions": [
+        "disassemble|liquid",
+        "mix|gas",
+        "remove|liquid"
+      ],
+      "sources": [
+        "https://www.spektrum.de/lexikon/chemie/zerstaeuben/10094",
+        "https://de.wikipedia.org/wiki/Zerst%C3%A4uben",
+        "https://www.lechler.com/de/service-support/technologie/grundlagen-duesentechnik/zerstaeubungsverfahren",
+        "https://www.lechler.com/fileadmin/media/kataloge/pdfs/industrie/broschueren/DE/lechler_prospekt_planungshilfen.pdf",
+        "https://de.wikipedia.org/wiki/Aerosol",
+        "https://publikationen.dguv.de/widgets/pdf/download/article/3360"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Atomization",
+        "description": "Atomization (also known as liquid breakup or spraying) in process engineering refers to the fine dispersion of a liquid into very small droplets within a surrounding gas phase (e.g., air), creating a spray or aerosol. The primary goal of the process is to significantly increase the surface area of the liquid to substantially accelerate heat and mass transfer as well as chemical reactions, evaporation, drying, or combustion. Technically, atomization is achieved, among other methods, using pressure nozzles (single-fluid nozzles), twin-fluid nozzles with compressed air, high-speed rotary atomizers, or ultrasound. Typical applications include fuel injection in engines, painting, spray drying (e.g., milk powder), medical inhalers, and crop protection.",
+        "example": "Diesel injector, gasoline injector, ultrasonic nebulizer, spray dryer, airbrush gun, medical inhaler, high-pressure cleaner, cooling spray",
+        "conditions": "",
+        "limits": "The limits of atomization lie primarily in the material properties of the liquid, the energy input, and equipment constraints. High viscosity and surface tension inhibit the breakup of the liquid jet, resulting in larger, non-uniform droplets or filaments; conventional single-fluid pressure nozzles therefore usually reach their limits starting at around 30–50 mPa·s. Furthermore, solids or suspensions can clog fine nozzle orifices and cause wear, while non-Newtonian fluids (e.g., polymer solutions) exhibit breakup behavior that is difficult to control.",
+        "sideEffects": "The fine dispersion of liquids simultaneously creates significant follow-on problems regarding health, occupational safety, the environment, and plant operation. Because fine aerosols remain suspended in the air for a long time, they can easily be inhaled, penetrate deep into the respiratory tract and alveoli, and cause mucosal irritation, allergies, or toxic effects there. When atomizing flammable liquids such as oils, paints, or solvents, there is also an acute risk of fire and explosion, as fine mist-air mixtures can be ignited by sparks or hot surfaces even below the liquid's regular flash point due to their large surface area."
+      }
+    },
+    {
+      "id": "barometric-flow",
+      "name": "Сифонный эффект",
+      "goal": "Перелить жидкость через край",
+      "summary": "Сифон переносит жидкость по заполненной трубке из верхнего резервуара в нижний за счёт разности уровней.",
+      "question": "Сохранится ли непрерывный столб жидкости при заданной высоте подъёма?",
+      "domain": "physics",
+      "functions": [
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Simon-Effekt",
+        "https://en.wikipedia.org/wiki/Barometric_formula"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Barometric Flow",
+        "description": "The siphon effect enables the automatic transfer of a liquid from a higher reservoir to a lower one across an intervening barrier. This is achieved using a pre-filled pipe or hose, where the difference in hydrostatic pressure between the two liquid levels drives a continuous flow. Once the flow is initiated, the falling liquid column in the longer discharge arm creates a partial vacuum that continuously draws in new medium.",
+        "example": "U-bend odour trap under a sink, siphoning a vehicle fuel tank",
+        "conditions": "",
+        "limits": "The effect stops if air enters the tubing system or if the highest point of the conduit exceeds the maximum geodetic suction lift of the respective liquid.",
+        "sideEffects": "There is a risk of accidental draining of containers if the flow starts unintentionally, as well as the danger of back-siphoning contaminated fluids into clean systems."
+      }
+    },
+    {
+      "id": "capillary-action",
+      "name": "Капиллярный эффект",
+      "goal": "Подать жидкость без насоса",
+      "summary": "В узком канале уровень жидкости меняется под действием поверхностного натяжения и смачивания.",
+      "question": "Смачивает ли жидкость стенки канала и достаточна ли высота капиллярного подъёма?",
+      "domain": "physics",
+      "functions": [
+        "absorb|liquid",
+        "hold|liquid",
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Kapillareffekt"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Capillary action",
+        "description": "The capillary effect causes liquids to rise or fall on their own in narrow tubes, crevices, or pores relative to the surrounding liquid level. Surface tension and the wetting of the adjacent solid surface are crucial in this process, together determining the direction and strength of the effect. This allows, for example, water to penetrate absorbent paper or melted wax to reach the flame through a candle wick.",
+        "example": "Candle wick, fountain pen, paper, blood sampling, soldering, cleaning cloth",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "cavitation",
+      "name": "Кавитация",
+      "goal": "Воздействовать на поверхность в жидкости",
+      "summary": "При местном падении давления образуются паровые полости. Их схлопывание создаёт локальные импульсы давления и может вызвать эрозию.",
+      "question": "Допустима ли эрозия поверхности при схлопывании полостей?",
+      "domain": "physics",
+      "functions": [
+        "destroy|liquid",
+        "disassemble|liquid",
+        "expand|liquid",
+        "mix|liquid",
+        "remove|liquid",
+        "remove|solid",
+        "vibrate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Kavitation",
+        "https://en.wikipedia.org/wiki/Cavitation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Cavitation",
+        "description": "Local pressure drops in flowing liquids lead to the formation of vapor bubbles as soon as the static pressure falls below the vapor pressure. If the pressure rises again further downstream, the vapor condenses abruptly and the cavities collapse implosively. This collapse generates extreme, localized pressure pulses and liquid jets with high destructive power.",
+        "example": "Ultrasonic cleaning bath, ultrasonic scaler, shockwave lithotripter, supercavitating torpedo, homogenizer, cavitation reactor",
+        "conditions": "",
+        "limits": "The effect does not occur if the static pressure in the system remains constantly above the material-specific vapor pressure of the liquid or if high viscosity prevents rapid bubble growth.",
+        "sideEffects": "It causes severe material wear due to surface fatigue, loud flow noise, vibrations, and a reduction in the efficiency of fluid machinery."
+      }
+    },
+    {
+      "id": "centrifugal-force",
+      "name": "Центробежная сила",
+      "goal": "Разделить компоненты вращением",
+      "summary": "Во вращающейся системе отсчёта центробежная сила направлена от оси. Это позволяет ускорить разделение компонентов разной плотности.",
+      "question": "Достаточна ли разница плотностей для разделения компонентов за заданное время?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "move|liquid",
+        "remove|liquid",
+        "rotate|liquid",
+        "separate|liquid",
+        "separate|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Zentrifugalkraft"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Centrifugal force",
+        "description": "Centrifugal force describes an outward inertial effect that occurs from the perspective of an observer that co-rotates. Its magnitude increases proportionally to the body mass and the distance from axis of rotation, and quadratically with the angular velocity of the reference system. This effect is clearly demonstrated by a swing ride, whose seats swing outward during rotation.",
+        "example": "Separation of water and lettuce in a salad spinner; Washing machine spin cycle; Two-wheeler rider leaning into a curve; Rotating liquid rising up the walls of the glass; Roller coaster; Centrifugal clutch; Centrifuge; Centrifugal governor",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "combustion",
+      "name": "Горение",
+      "goal": "Получить тепло химической реакцией",
+      "summary": "Топливо реагирует с окислителем и выделяет тепло.",
+      "question": "Допустимы ли тепловая нагрузка и продукты горения?",
+      "domain": "chemistry",
+      "functions": [
+        "destroy|particles",
+        "heat|gas",
+        "produce|gas"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Combustion",
+        "https://doi.org/10.1016/j.pecs.2004.02.003"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Combustion",
+        "description": "During combustion, a fuel reacts exothermically with an oxidant, releasing heat and light. The chemical chain reaction requires initial activation energy and subsequently sustains itself through the released energy. If the oxygen supply is insufficient or the temperature drops below the flash point locally, incompletely oxidized byproducts form.",
+        "example": "Spark-ignition engine, Diesel engine, Gas turbine, Coal-fired power plant, Waste incineration plant, Rocket engine, Gas boiler",
+        "conditions": "",
+        "limits": "A lack of oxygen or insufficient fuel concentrations interrupt the chain reaction. Intense cooling removes the necessary heat from the reaction zone and extinguishes the flame.",
+        "sideEffects": "Incomplete reactions produce toxic carbon monoxide and soot. High combustion temperatures in atmospheric air cause the formation of nitrogen oxides and subject components to severe thermal stress."
+      }
+    },
+    {
+      "id": "coriolis-effect",
+      "name": "Эффект Кориолиса",
+      "goal": "Измерить массовый расход",
+      "summary": "Движение вещества в колеблющейся трубке вызывает кориолисовы силы. По деформации трубки можно оценить расход.",
+      "question": "Можно ли отделить сигнал расходомера от внешней вибрации?",
+      "domain": "physics",
+      "functions": [
+        "dilute|particles",
+        "move|gas",
+        "move|liquid",
+        "orient|solid",
+        "rotate|gas",
+        "rotate|liquid",
+        "rotate|particles",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Corioliskraft"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Coriolis effect",
+        "description": "The Coriolis force describes an apparent deflection of moving bodies from the perspective of a co-rotating observer. Unless the movement occurs exclusively along the axis of rotation, this inertial force acts transversely to the direction of movement and thereby changes the direction, but not directly the speed. On Earth, the Coriolis effect primarily influences large-scale air and ocean currents, thus shaping the circulation in the atmosphere and oceans.",
+        "example": "Coriolis mass flow meter, Coriolis scale, centrifugal pumps, gyroscopes",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "cryogenic-grinding",
+      "name": "Криогенное измельчение",
+      "goal": "Измельчить эластичный материал",
+      "summary": "При сильном охлаждении некоторые упругие материалы становятся хрупкими и легче разрушаются.",
+      "question": "Становится ли материал хрупким при достижимой температуре?",
+      "domain": "process-engineering",
+      "functions": [
+        "change-phase|solid",
+        "cool|solid",
+        "deform|solid",
+        "disassemble|particles",
+        "disassemble|solid",
+        "preserve|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Kaltvermahlung",
+        "https://en.wikipedia.org/wiki/Cryogenic_grinding",
+        "https://doi.org/10.1016/j.minpro.2004.07.032"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Cryogenic Grinding",
+        "description": "Deep cooling, usually with liquid nitrogen, turns tough, elastic or soft materials brittle below their glass transition or brittle-fracture temperature. During subsequent mechanical comminution, the material then fractures into a fine powder without plastic deformation or sticking.",
+        "example": "Grinding of spices, comminution of rubber and plastics for recycling, comminution of biological samples, preparation of tooth and bone samples for DNA analysis",
+        "conditions": "",
+        "limits": "The material must fracture in a brittle manner at the lowest temperatures attainable. Materials that remain ductile even at the boiling point of the coolant (e.g., copper or aluminum) cannot be comminuted this way. In open systems, moisture from the ambient air causes icing and clumping of the ground material.",
+        "sideEffects": "Equipment materials become brittle and lubricants fail at low temperatures, which increases wear on moving parts. The continuous consumption of liquid nitrogen raises operating costs. Escaping nitrogen can create a risk of asphyxiation in enclosed spaces."
+      }
+    },
+    {
+      "id": "deposition-phase-transition",
+      "name": "Десублимация",
+      "goal": "Осадить твёрдый слой из пара",
+      "summary": "Вещество переходит из газообразного состояния прямо в твёрдое, минуя жидкую фазу.",
+      "question": "Позволяют ли давление и температура получить твёрдую фазу без образования жидкости?",
+      "domain": "physics",
+      "functions": [
+        "change-phase|gas",
+        "change-phase|solid",
+        "join|gas",
+        "produce|solid",
+        "remove|gas"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Resublimieren",
+        "https://en.wikipedia.org/wiki/Deposition_(phase_transition)"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Desublimation",
+        "description": "A substance transitions directly from the gaseous to a new solid state at pressures and temperatures below its triple point. This exothermic phase transition releases the enthalpy of sublimation without creating an intermediate liquid phase. Crystallization usually occurs on cool surfaces or condensation nuclei.",
+        "example": "Electron beam evaporation, thermal evaporation, ice deposition on the condenser during freeze-drying",
+        "conditions": "",
+        "limits": "Requires system pressures and temperatures strictly below the triple point. Exceeding these thresholds causes the material to melt or transition primarily into the liquid phase.",
+        "sideEffects": "Released heat of solidification increases the local temperature and can slow down the deposition process. Grown solid layers form thermal insulation layers or clog flow cross-sections."
+      }
+    },
+    {
+      "id": "dielectrophoresis",
+      "name": "Диэлектрофорез",
+      "goal": "Сортировать незаряженные частицы",
+      "summary": "Неоднородное электрическое поле поляризует частицы и перемещает их в зависимости от свойств частиц и среды.",
+      "question": "Не подавляет ли броуновское движение направленный перенос мелких частиц?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "move|liquid",
+        "move|particles",
+        "orient|liquid",
+        "orient|particles",
+        "separate|liquid",
+        "separate|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Dielektrophorese",
+        "https://en.wikipedia.org/wiki/Dielectrophoresis"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Dielectrophoresis",
+        "description": "A non-uniform electric field polarizes neutral particles within a medium, thereby inducing a dipole moment. The unequal field strengths at the poles of the particle result in a net force that moves the particle along the field gradient. Depending on the relative polarizability of medium and particle, the latter migrates toward regions of higher or lower field intensity.",
+        "example": "Dielectrophoretic field cage, cell sorter, nanowire alignment device, virus detection system, impedance spectroscopy chip",
+        "conditions": "",
+        "limits": "Very small particles below the micrometer scale evade manipulation because thermal Brownian motion overrides the acting force. Additionally, highly conductive media shield the electric field and prevent polarization.",
+        "sideEffects": "Strong electric fields heat the surrounding medium via Joule heating, which triggers disruptive convective currents. Furthermore, electrochemical reactions and gas formation can occur at the electrode surfaces."
+      }
+    },
+    {
+      "id": "electro-osmotic-flow",
+      "name": "Электроосмотическое течение",
+      "goal": "Переместить жидкость в капилляре",
+      "summary": "Электрическое поле действует на подвижные ионы у стенок капилляра. Ионы увлекают жидкость.",
+      "question": "Подходят ли свойства стенок капилляра и состав жидкости для электроосмоса?",
+      "domain": "physics",
+      "functions": [
+        "move|liquid",
+        "orient|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Elektroosmose"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electroosmotic flow",
+        "description": "In an electric field, liquid moves. Occurs in capillaries under the application of a voltage.",
+        "example": "Nanopump",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "electroactive-polymers-eap",
+      "name": "Электроактивные полимеры",
+      "goal": "Получить движение без шарниров",
+      "summary": "Электроактивный полимер меняет форму или размеры под действием электрического поля.",
+      "question": "Совместимы ли требования полимера к напряжению и влажности с условиями работы?",
+      "domain": "materials-science",
+      "functions": [
+        "deform|solid",
+        "expand|solid",
+        "move|solid",
+        "vibrate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Elektroaktive_Polymere",
+        "https://en.wikipedia.org/wiki/Electroactive_polymer"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electroactive Polymers (EAP)",
+        "description": "Electroactive polymers undergo a change in shape or size when an electric voltage is applied. This deformation is driven either by the migration of ions within the material or by electrostatic forces between electrodes that compress the polymer.",
+        "example": "Artificial muscle, adaptive building shading, adjustable optical aperture, acoustic transducer, piezoelectric sensor",
+        "conditions": "",
+        "limits": "Dielectric types require operating voltages in the kilovolt range. Ionic types function at low voltages but depend on a wet environment and exhibit slow response times.",
+        "sideEffects": "High operating voltages necessitate complex electrical insulation and increase the risk of dielectric breakdown. In ionic systems, solvent evaporation over time limits the operational lifetime."
+      }
+    },
+    {
+      "id": "electrohydrodynamic-ehd-flow",
+      "name": "Электрогидродинамическое течение",
+      "goal": "Создать поток электрическим полем",
+      "summary": "Силы, действующие на заряды в газе или жидкости, передают импульс окружающей среде.",
+      "question": "Подходят ли электропроводность среды и допустимая напряжённость поля?",
+      "domain": "physics",
+      "functions": [
+        "cool|solid",
+        "move|gas",
+        "move|liquid",
+        "move|particles",
+        "rotate|gas",
+        "rotate|liquid",
+        "rotate|particles",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Electrohydrodynamics"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electrohydrodynamic (EHD) Flow",
+        "description": "An electric field exerts forces on charged particles or polarizable molecules within a fluid, thereby inducing motion. This direct interaction between the field and the charge carriers generates a mechanical flow without any moving parts.",
+        "example": "Electrohydrodynamic ion-drag blower, Electrohydrodynamic thruster, Microfluidic pump, Electrostatic paint sprayer, Electrospinning",
+        "conditions": "",
+        "limits": "The process requires a minimum field strength for ionization and fails if the electrical conductivity of the medium is too high, which causes a short circuit.",
+        "sideEffects": "The high electrical voltages generate ozone and lead to material wear due to electrochemical reactions at the electrodes."
+      }
+    },
+    {
+      "id": "electrophoresis",
+      "name": "Электрофорез",
+      "goal": "Разделить заряженные частицы",
+      "summary": "Частицы перемещаются в электрическом поле с разной подвижностью.",
+      "question": "Сохраняют ли частицы заряд и достаточно ли различается их подвижность?",
+      "domain": "physics",
+      "functions": [
+        "concentrate|liquid",
+        "hold|liquid",
+        "move|liquid",
+        "move|solid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Elektrophorese"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electrophoresis",
+        "description": "In electrophoresis, an electric field causes charged particles or molecules to move in a directed motion relative to the surrounding medium. How fast they migrate depends, among other things, on their charge, their size, and the properties of the carrier material. These differences make it possible, for example, to separate DNA fragments or proteins from one another in a gel and subsequently analyze them.",
+        "example": "Analysis in biology and medicine, preparative protein purification",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "electrophoretic-expansion-electro-osmosis",
+      "name": "Перенос жидкости в двойном электрическом слое (электроосмос)",
+      "goal": "Перераспределить жидкость у заряженной поверхности",
+      "summary": "У границы раздела образуется двойной электрический слой. Движение ионов под действием поля вызывает перенос жидкости.",
+      "question": "Достаточно ли малы каналы, чтобы перенос у стенок влиял на весь поток?",
+      "domain": "physics",
+      "functions": [
+        "expand|liquid",
+        "move|liquid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Elektroosmose"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electrophoretic Expansion (Electro-osmosis)",
+        "description": "An electrochemical double layer with excess ions forms in a liquid adjacent to a charged solid surface. Applying an electric field parallel to this interface causes these mobile charge carriers to migrate, dragging the surrounding fluid along via viscous shear. This generates a uniform flow profile across the entire cross-section of thin channels.",
+        "example": "capillary electrophoresis, electroosmotic micropump, electro-osmotic damp-proofing, clay dewatering system",
+        "conditions": "",
+        "limits": "The effect is restricted to narrow channels or pores in the nanometer to micrometer range, as viscous friction and bulk volume effects dominate in larger dimensions. Additionally, electrically conductive wall materials short-circuit the required electric field.",
+        "sideEffects": "The high electric voltages can trigger unwanted electrolysis at the electrodes and cause thermal heating of the fluid. Furthermore, the flow rate varies significantly with the pH value and the ionic concentration of the medium."
+      }
+    },
+    {
+      "id": "electrostatic-levitation",
+      "name": "Электростатическая левитация",
+      "goal": "Удержать заряженное тело без контакта",
+      "summary": "Сила электрического поля компенсирует вес заряженного тела.",
+      "question": "Может ли объект сохранять заряд и достаточна ли сила поля для компенсации веса?",
+      "domain": "physics",
+      "functions": [
+        "hold|particles",
+        "move|particles",
+        "move|solid",
+        "stabilise|particles",
+        "vibrate|particles"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Electrostatic_levitation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electrostatic Levitation",
+        "description": "An electric field counteracts the gravitational force of an electrically charged object and keeps it suspended. Since static charge configurations cannot provide stable equilibrium as described in Earnshaw's theorem, an active control system continuously adjusts the field strength.",
+        "example": "Millikan oil drop experiment, gyroscope suspension in Gravity Probe B, electrostatic levitation furnace, electrostatic dust fountain on the Moon",
+        "conditions": "",
+        "limits": "The process fails in a vacuum with uncharged objects or those that rapidly discharge to the environment. Very heavy objects require extremely high electric field strengths, which lead to electrical breakdown.",
+        "sideEffects": "The required high voltage creates a high risk of sparking and ionization of the surrounding air. Additionally, the strong electric fields interfere with sensitive measuring instruments near the levitated object."
+      }
+    },
+    {
+      "id": "electrowetting",
+      "name": "Электросмачивание",
+      "goal": "Управлять формой капли",
+      "summary": "Изменение напряжения позволяет менять краевой угол смачивания.",
+      "question": "Допускает ли поверхность обратимое изменение угла смачивания?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "move|liquid",
+        "orient|liquid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Elektrobenetzung"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Electrowetting",
+        "description": "Electrowetting refers to the targeted modification of the wetting behavior of liquids by applying an electrical voltage. This usually reduces the contact angle of a droplet, causing it to spread flatter and cover a larger area. The effect enables, for example, electrically controllable liquid lenses whose focal length is adjusted by changing the shape of the liquid.",
+        "example": "Microfluidics, liquid lens, smartphone, endoscope, barcode scanner",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "entrainment",
+      "name": "Увлечение потоком",
+      "goal": "Унести капли потоком газа",
+      "summary": "Движущийся газ захватывает мелкие капли с поверхности жидкости и переносит их.",
+      "question": "Достаточна ли скорость газа для захвата капель при заданной вязкости?",
+      "domain": "process-engineering",
+      "functions": [
+        "change-phase|liquid",
+        "move|liquid",
+        "separate|gas"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Neufriedstein"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Entrainment",
+        "description": "A flowing gas phase entrains fine droplets upon contact with a liquid surface or when passing through a liquid. This occurs due to shear forces at the phase interface that agitate the liquid and detach particles from the liquid phase. The result is a two-phase mixture of gas and dispersed liquid droplets.",
+        "example": "Tray column, evaporator system, gas scrubber, wet scrubber, steam drum, spray nozzle carburetor",
+        "conditions": "",
+        "limits": "The effect requires a minimum gas velocity to overcome the surface tension of the liquid. With highly viscous media or extremely low flow velocities, entrainment does not occur.",
+        "sideEffects": "The entrained liquid contaminates downstream equipment components and leads to material losses. Additionally, there is a risk of corrosion and erosive wear on pipelines and turbine blades."
+      }
+    },
+    {
+      "id": "exothermic-reaction",
+      "name": "Экзотермическая реакция",
+      "goal": "Выделить энергию в ходе реакции",
+      "summary": "Экзотермическая реакция передаёт энергию окружающей среде в виде тепла.",
+      "question": "Можно ли контролировать и отводить выделяющееся тепло?",
+      "domain": "chemistry",
+      "functions": [
+        "heat|liquid",
+        "keep-temp|liquid",
+        "produce|gas"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Exotherme_Reaktion",
+        "https://en.wikipedia.org/wiki/Exothermic_reaction"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Exothermic reaction",
+        "description": "This chemical or nuclear process releases energy to the environment because the final products have a lower energy level than the starting materials. Most often, this excess energy manifests as a spontaneous heating of the system. Often only a small activation energy is required to start the process, after which it continues independently.",
+        "example": "Aluminothermic welding, concrete hydration, hand warmer, nuclear fission reactor, hydrogen combustion, polyurethane foaming",
+        "conditions": "",
+        "limits": "The release stops as soon as the starting materials are completely consumed or the temperature reaches a level where the chemical bonds of the end products are thermally cleaved again.",
+        "sideEffects": "Uncontrolled temperature increases can lead to a thermal explosion, the melting of reaction vessels, or undesired thermal decomposition processes."
+      }
+    },
+    {
+      "id": "freezing",
+      "name": "Замерзание",
+      "goal": "Временно зафиксировать форму жидкости",
+      "summary": "При замерзании жидкость переходит в твёрдое состояние.",
+      "question": "Можно ли отвести необходимое количество тепла за допустимое время?",
+      "domain": "physics",
+      "functions": [
+        "change-phase|liquid",
+        "hold|liquid",
+        "preserve|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Erstarren",
+        "https://en.wikipedia.org/wiki/Freezing"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Freezing",
+        "description": "This physical process describes the transition of a substance from a liquid to a solid state through the extraction of thermal energy. During this phase change, the molecules usually arrange themselves into a rigid lattice structure, while the temperature of the system remains stable until solidification is complete. For most substances, this is accompanied by a decrease in volume and an increase in density.",
+        "example": "Food preservation by deep-freezing",
+        "conditions": "",
+        "limits": "The process requires that sufficient heat can be extracted from the system, and under extremely high pressure, the transition point shifts to significantly lower temperatures.",
+        "sideEffects": "In water-based media, the volume expansion during the phase transition leads to enormous mechanical stress, which can destroy pipelines or containers."
+      }
+    },
+    {
+      "id": "friction",
+      "name": "Трение",
+      "goal": "Замедлить относительное движение",
+      "summary": "Сила трения препятствует скольжению поверхностей и позволяет передавать усилие через контакт.",
+      "question": "Как изменятся трение и износ при рабочей температуре и нагрузке?",
+      "domain": "physics",
+      "functions": [
+        "hold|solid",
+        "move|solid",
+        "stop|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Reibung",
+        "https://en.wikipedia.org/wiki/Friction"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Friction",
+        "description": "When two solid bodies or particles touch under pressure, a force acts on the contact surfaces against the direction of relative motion. This force inhibits the sliding, rolling, or static adhesion of the partners. Overcoming this resistance requires mechanical work, which is converted into heat or deformation.",
+        "example": "Disc brake, tire tread, friction clutch, plain bearing, V-belt, sandpaper, cable winch",
+        "conditions": "",
+        "limits": "At extremely high temperatures, the contact surfaces melt, which alters the material properties. Extremely smooth surfaces in a vacuum lead to adhesion, which blocks movement instead of merely inhibiting it.",
+        "sideEffects": "Unwanted heat and material abrasion occur on the surfaces. This leads to energy losses within the system and shortens the lifespan of the components."
+      }
+    },
+    {
+      "id": "gelation",
+      "name": "Гелеобразование",
+      "goal": "Удержать жидкость в объёме",
+      "summary": "В жидкости образуется пространственная сетка, которая придаёт материалу упругость.",
+      "question": "Сохранит ли гель структуру при нагреве и механической нагрузке?",
+      "domain": "chemistry",
+      "functions": [
+        "change-phase|liquid",
+        "hold|liquid",
+        "join|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Gel",
+        "https://en.wikipedia.org/wiki/Gelation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Gelation",
+        "description": "Liquid systems transform into an elastic, three-dimensional network through the cross-linking of macromolecules or particles. This structure immobilizes the surrounding medium, causing the viscosity to rise abruptly and creating a viscoelastic system between liquid and solid. The transition occurs at the gel point via either physical interactions or covalent chemical bonds.",
+        "example": "Gel electrophoresis, hair gel, toothpaste, pudding, non-drip paint, gel filling in bicycle saddles, gel pen ink, pharmaceutical gels",
+        "conditions": "",
+        "limits": "Physically cross-linked gels (e.g., made from gelatin or pectin) liquefy again upon heating and release the liquid. Covalently cross-linked gels, on the other hand, are irreversible: The network no longer dissolves, but it can swell. Gelation only sets in when the cross-linking reaches a critical conversion level.",
+        "sideEffects": "Irreversible solidification can permanently clog pipelines and valves. In addition, aging gels are prone to syneresis, causing fluid to exude uncontrollably from the network."
+      }
+    },
+    {
+      "id": "high-shear-mixing",
+      "name": "Смешивание при высоком сдвиге",
+      "goal": "Диспергировать капли или частицы",
+      "summary": "Большой перепад скорости между соседними слоями жидкости создаёт сдвиговые напряжения и дробит включения.",
+      "question": "Будет ли вязкая среда поступать в зону сдвига без разрывов потока?",
+      "domain": "process-engineering",
+      "functions": [
+        "disassemble|liquid",
+        "mix|liquid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/High-shear_mixer"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "High-shear Mixing",
+        "description": "A fast-spinning impeller creates extreme velocity differentials within the fluid in combination with a stationary stator. The resulting shear forces break down particles or droplets and distribute them throughout a continuous phase. A narrow clearance between rotor and stator maximizes the shear rate within a confined space.",
+        "example": "Rotor-stator homogenizer, Inline shear disperser, Wet comminution mill, Colloid mill, High-shear granulator, Inline powder inductor",
+        "conditions": "",
+        "limits": "Extremely high-viscosity pastes cause flow disruption, preventing the material from feeding into the mixing zone. High polymers or delicate cellular structures are destroyed by the mechanical stress.",
+        "sideEffects": "The high energy input causes significant heating of the mixture, requiring active cooling. Mechanical friction inside the tight shearing gap leads to wear on the rotor and stator."
+      }
+    },
+    {
+      "id": "hydro-abrasive-machining",
+      "name": "Гидроабразивная обработка",
+      "goal": "Разрезать материал с малым нагревом",
+      "summary": "Струя воды ускоряет абразивные частицы, которые удаляют материал с поверхности.",
+      "question": "Допустимы ли конусность реза и снижение энергии струи с глубиной?",
+      "domain": "process-engineering",
+      "functions": [
+        "deform|solid",
+        "disassemble|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Wasserstrahlschneiden",
+        "https://en.wikipedia.org/wiki/Water_jet_cutter"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Abrasive Water Jet Machining",
+        "description": "A high-pressure water jet accelerates admixed abrasive solid particles to high velocity. On impact with the workpiece, the particles detach fine material fragments by micro-cutting in ductile materials and by crack formation and chipping in brittle ones.",
+        "example": "Abrasive water jet cutting of metal, stone, glass, ceramics and fiber composites, contour cutting of thick plates, cutting of heat-sensitive materials without a heat-affected zone",
+        "conditions": "",
+        "limits": "The energy of the jet decreases with depth, so kerfs become tapered and the jet lags behind. The achievable cutting depth is limited. In fiber composites and brittle materials such as glass, piercing can cause delamination and chipping.",
+        "sideEffects": "Abrasive, water and removed particles accumulate as slurry that must be disposed of or reprocessed. The mixing tube wears heavily due to particle contact. The process is loud, and abrasive grains can become embedded in the cut surface."
+      }
+    },
+    {
+      "id": "hydrostatic-pressure",
+      "name": "Гидростатическое давление",
+      "goal": "Измерить уровень по давлению",
+      "summary": "В покоящейся жидкости давление растёт с глубиной и зависит от плотности.",
+      "question": "Насколько меняется плотность среды в пределах измеряемой высоты?",
+      "domain": "physics",
+      "functions": [
+        "compress|liquid",
+        "detect|liquid",
+        "hold|liquid",
+        "measure|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Hydrostatischer_Druck",
+        "https://en.wikipedia.org/wiki/Hydrostatic_pressure"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Hydrostatic Pressure",
+        "description": "In a static fluid, the gravitational force of the overhead mass generates a mechanical pressure that propagates uniformly in all directions. This pressure increases linearly with the depth and density of the medium and always acts perpendicular to any contacting surface. Since fluids at rest cannot transmit shear stresses, the state of stress remains purely isotropic.",
+        "example": "Hydraulic press, vehicle lift",
+        "conditions": "",
+        "limits": "The linear relationship no longer holds during extreme depth changes in gases due to their compressibility, or under extreme pressures that alter the density of liquids.",
+        "sideEffects": "High pressure loads necessitate massive wall thicknesses for containment vessels and can lead to increased friction and rapid wear in moving seals."
+      }
+    },
+    {
+      "id": "impeller-mixing",
+      "name": "Перемешивание мешалкой",
+      "goal": "Выровнять состав смеси",
+      "summary": "Вращающиеся лопасти передают жидкости энергию и обеспечивают циркуляцию в ёмкости.",
+      "question": "Обеспечит ли мешалка циркуляцию во всём объёме при заданной вязкости?",
+      "domain": "process-engineering",
+      "functions": [
+        "mix|particles",
+        "move|gas",
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/R%C3%BChrkessel",
+        "https://doi.org/10.1016/j.cherd.2018.06.005"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Impeller Mixing",
+        "description": "By rotating mechanical mixing tools inside a vessel, kinetic energy is transferred to fluid media. This generates currents and turbulence that accelerate mass and heat transfer processes and homogenize phases.",
+        "example": "Stirred-tank reactor in the chemical industry",
+        "conditions": "",
+        "limits": "The process reaches its limits with extremely highly viscous or pasty media, as sufficient flow fields can no longer develop under these conditions.",
+        "sideEffects": "Undesired vortex formation and high shear forces can occur, which may damage sensitive substances, and the mechanical input leads to significant wear on shaft seals."
+      }
+    },
+    {
+      "id": "induction-heating",
+      "name": "Индукционный нагрев",
+      "goal": "Нагреть проводник без контакта",
+      "summary": "Переменное магнитное поле наводит в проводнике вихревые токи, которые нагревают материал.",
+      "question": "Проводит ли нагреваемый материал электрический ток?",
+      "domain": "physics",
+      "functions": [
+        "heat|liquid",
+        "heat|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Induktive_Erw%C3%A4rmung"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Induction heating",
+        "description": "Induction heating generates eddy current losses in electrically conductive materials, which heat the material. For this purpose, induction heaters are used, which generate an alternating magnetic field with a coil through which an alternating current flows, inducing eddy currents in the material. In ferromagnetic materials below the Curie temperature, hysteresis losses occur.",
+        "example": "Induction cooking, targeted heating for hardening, tool-less wire drawing, active thermography, plasma generation",
+        "conditions": "Only electrically conductive material can be heated this way.",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "joule-thomson-effect",
+      "name": "Эффект Джоуля — Томсона",
+      "goal": "Изменить температуру газа при дросселировании",
+      "summary": "При прохождении через дроссель реальный газ может охлаждаться или нагреваться в зависимости от начальных условий.",
+      "question": "Будет ли данный газ охлаждаться или нагреваться при исходных давлении и температуре?",
+      "domain": "physics",
+      "functions": [
+        "change-phase|gas",
+        "cool|gas",
+        "cool|particles",
+        "cool|solid",
+        "expand|gas"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Joule-Thomson-Effekt",
+        "https://en.wikipedia.org/wiki/Joule%E2%80%93Thomson_effect"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Joule-Thomson Effect",
+        "description": "A real gas changes its temperature when it flows through a throttling restriction without heat exchange with the environment, undergoing a drop in pressure. This temperature change is based on intermolecular forces and the flow work of the gas during isenthalpic expansion. Depending on the initial temperature and the type of gas, the process results in either cooling or heating.",
+        "example": "Linde-process liquefier, snowmaking gun, dry ice production device, compressed gas deodorant spray, whipped cream dispenser",
+        "conditions": "",
+        "limits": "No temperature change occurs in ideal gases due to the absence of particle interactions. Furthermore, the cooling effect reverses into heating if the starting temperature is above the specific inversion temperature of the respective gas.",
+        "sideEffects": "Unwanted icing of valves and pipelines caused by the severe temperature drop. In hydraulic systems, the throttling action leads to undesirable heating of the oil and associated energy losses."
+      }
+    },
+    {
+      "id": "kundtsches-staubrohr",
+      "name": "Трубка Кундта",
+      "goal": "Показать распределение стоячей волны",
+      "summary": "В трубке Кундта мелкие частицы образуют видимый рисунок под действием звуковых колебаний.",
+      "question": "Достаточно ли легки частицы, чтобы сделать распределение колебаний видимым?",
+      "domain": "",
+      "functions": [
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Kundtsches_Staubrohr"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Kundtsches Staubrohr",
+        "description": "Sound waves excite fine particles inside a closed tube into vibration. The particles accumulate at the points of minimal movement, thereby visualizing the nodes of a standing wave.",
+        "example": "Sound velocity meter, resonance frequency meter, acoustic demonstration apparatus, wavelength meter",
+        "conditions": "",
+        "limits": "Excessively heavy particles cannot be displaced by the acoustic energy, whereas overly high sound amplitudes cause uncontrolled turbulent dispersion of the powder.",
+        "sideEffects": "The powder used contaminates the inner wall of the tube and requires regular replacement or drying."
+      }
+    },
+    {
+      "id": "laser-ablation",
+      "name": "Лазерная абляция",
+      "goal": "Удалить тонкий слой материала",
+      "summary": "Сфокусированный лазерный импульс локально удаляет материал с поверхности.",
+      "question": "Можно ли снять нужный слой без недопустимого повреждения основы?",
+      "domain": "physics",
+      "functions": [
+        "change-phase|gas",
+        "change-phase|particles",
+        "change-phase|solid",
+        "disassemble|solid",
+        "produce|gas",
+        "remove|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Laserablation",
+        "https://en.wikipedia.org/wiki/Laser_ablation",
+        "https://doi.org/10.1126/science.279.5348.208"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Laser Ablation",
+        "description": "A short, high-energy, focused laser pulse heats a solid surface so rapidly that a thin layer evaporates or sublimates, and some material is also ejected as melt or particles. At very high power densities, the resulting vapor ionizes into a plasma. In this way, material is removed pulse by pulse in very small, easily controlled steps.",
+        "example": "Laser drilling, laser engraving, laser cleaning (rust and paint removal), laser dentistry, laser-induced breakdown spectroscopy (LIBS), pulsed laser deposition, production of carbon nanotubes and semiconductor nanowires",
+        "conditions": "",
+        "limits": "Below a material-dependent threshold fluence, no removal takes place. At high intensity, the dense plasma above the surface shields the incoming radiation, so removal drops despite the added energy. Highly reflective metals absorb little energy in the infrared; shorter wavelengths (UV) or ultrashort pulses improve this. The removal rate per pulse is small, so large volumes take correspondingly long.",
+        "sideEffects": "The removed material partially condenses as fine dust or melt burrs on adjacent surfaces. With nanosecond pulses, a heat-affected zone forms, which damages the surrounding structure through heat conduction."
+      }
+    },
+    {
+      "id": "magnetic-levitation-maglev",
+      "name": "Магнитная левитация",
+      "goal": "Устранить контакт с опорой",
+      "summary": "Магнитные силы компенсируют вес тела.",
+      "question": "Обеспечены ли устойчивость подвеса и необходимая грузоподъёмность?",
+      "domain": "physics",
+      "functions": [
+        "hold|solid",
+        "move|solid",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Levitation_(Technik)#Magnetische_Levitation",
+        "https://en.wikipedia.org/wiki/Magnetic_levitation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Magnetic Levitation (Maglev)",
+        "description": "Magnetic levitation counteracts gravitational force of an object using non-contact magnetic forces to suspend it in space. Since purely static magnetic fields do not allow for constant equilibrium according to Earnshaw's theorem, stability is enforced by control loops, diamagnetic materials, superconductivity, or dynamic effects such as eddy currents. This eliminates any mechanical friction between the levitating body and its surroundings. Magnetic forces counteract the force of gravity.",
+        "example": "Maglev train, Magnetic bearing, Induction cold crucible, Magnetic coupling for balances, Zippe-type centrifuge",
+        "conditions": "",
+        "limits": "In passive systems without superconductors, low load capacities limit the application to lightweight objects. Active systems require a continuous power supply and fail instantly during power outages or sensor malfunctions.",
+        "sideEffects": "The alternating currents used for stabilization and field generation induce unwanted eddy currents, leading to severe heating of the components. Additionally, active control requires complex electronic circuitry and generates electromagnetic interference."
+      }
+    },
+    {
+      "id": "magnetic-stirring",
+      "name": "Магнитное перемешивание",
+      "goal": "Перемешать содержимое закрытой ёмкости",
+      "summary": "Внешнее вращающееся магнитное поле приводит в движение магнитный элемент внутри ёмкости.",
+      "question": "Не приведёт ли вязкость жидкости к срыву магнитной связи?",
+      "domain": "process-engineering",
+      "functions": [
+        "mix|liquid",
+        "move|liquid",
+        "move|particles",
+        "rotate|gas",
+        "rotate|liquid",
+        "rotate|particles",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Magnetr%C3%BChrer",
+        "https://en.wikipedia.org/wiki/Plate_tectonics",
+        "https://doi.org/10.1016/j.talanta.2010.11.076"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Magnetic Stirring",
+        "description": "A contactless mixing method where an externally generated, rotating magnetic field drives a magnetic element inside a vessel. This coupling sets the surrounding liquid in motion without any direct mechanical connection to the outside. This allows for hermetically sealed stirring without wear-prone shaft seals.",
+        "example": "Magnetic stirrer in the chemistry lab, reaction mixture under inert gas, sterile media preparation in pharmaceuticals",
+        "conditions": "",
+        "limits": "The process reaches its limits with highly viscous media, as the frictional forces exceed the magnetic coupling force, causing the stirring element to decouple. Furthermore, power transmission is severely restricted by thick vessel walls or highly shielding materials.",
+        "sideEffects": "Mechanical abrasion can occur at the bottom of the vessel due to the rotating stirring element. Additionally, there is a risk of decoupling (spinning out of control), which leads to incomplete mixing and noise."
+      }
+    },
+    {
+      "id": "magnetohydrodynamics-mhd",
+      "name": "Магнитная гидродинамика",
+      "goal": "Управлять проводящей жидкостью",
+      "summary": "Магнитное поле взаимодействует с электрическим током в жидкости и создаёт объёмную силу.",
+      "question": "Достаточна ли электрическая проводимость жидкости для создания нужного усилия?",
+      "domain": "physics",
+      "functions": [
+        "deform|gas",
+        "heat|gas",
+        "move|gas",
+        "move|liquid",
+        "stabilise|liquid",
+        "vibrate|liquid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Magnetohydrodynamics"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Magnetohydrodynamics (MHD)",
+        "description": "The magnetohydrodynamic effect describes a interaction between magnetic fields and electrically conductive fluids or plasmas. If an electric current flows through such a medium, the Lorentz force in a magnetic field can drive, decelerate, or redirect its flow. This principle is used, for example, for pumping liquid metals and in experimental marine propulsion systems that operate without mechanically moving propulsion parts.",
+        "example": "Magnetic confinement fusion, plasma confinement, liquid-metal cooling in nuclear reactors, electromagnetic casting",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "magnus-effect",
+      "name": "Эффект Магнуса",
+      "goal": "Отклонить вращающееся тело в потоке",
+      "summary": "Вращение тела меняет обтекание и создаёт поперечную силу.",
+      "question": "Достаточны ли скорости вращения и обтекания для получения поперечной силы?",
+      "domain": "physics",
+      "functions": [
+        "move|solid",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Magnus-Effekt"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Magnus Effect",
+        "description": "A rotating round body in a passing fluid or gas experiences a force perpendicular to the direction of flow. On the side where the surface of the body moves in the direction of the flow, the flow velocity increases, while it decreases on the opposite side. The resulting pressure difference deflects the body laterally.",
+        "example": "Flettner rotor, Flettner double rotor, Flettner rotor wing, spin-stabilized projectile, curveball, topspin tennis ball, dimpled golf ball",
+        "conditions": "",
+        "limits": "The force effect collapses if the flow velocity is too low or if the viscosity of the medium prevents the formation of the boundary layer. At extremely high rotational speeds or rough surfaces, the flow may detach prematurely, weakening or reversing the effect.",
+        "sideEffects": "The rotation generates additional mechanical vibrations and requires a continuous drive for the rotating body. Furthermore, the aerodynamic drag in the direction of travel increases significantly."
+      }
+    },
+    {
+      "id": "marangoni-effect",
+      "name": "Эффект Марангони",
+      "goal": "Создать течение на свободной поверхности",
+      "summary": "Разность поверхностного натяжения вызывает движение жидкости вдоль границы раздела.",
+      "question": "Удастся ли поддерживать перепад поверхностного натяжения на границе сред?",
+      "domain": "physics",
+      "functions": [
+        "deform|liquid",
+        "mix|liquid",
+        "move|liquid",
+        "orient|liquid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Marangoni_effect",
+        "https://meetings-archive.aps.org/dfd/2023/x41/5"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Marangoni effect",
+        "description": "The Marangoni effect refers to a fluid flow caused by local differences in surface tension. Triggers include, for example, temperature differences or an uneven distribution of substances, whereby the liquid flows along the surface towards areas of higher surface tension. A well-known example is the tears of wine, where the evaporation of alcohol pulls liquid up the glass wall before it runs back down in droplets.",
+        "example": "Marangoni drying of wafers",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "mechanical-sieving",
+      "name": "Механическое просеивание",
+      "goal": "Разделить гранулы по размеру",
+      "summary": "Через отверстия сита проходят частицы, размеры и форма которых позволяют им пройти сквозь ячейки.",
+      "question": "Не забьют ли влажные или липкие частицы отверстия сита?",
+      "domain": "process-engineering",
+      "functions": [
+        "orient|particles",
+        "separate|particles",
+        "vibrate|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Siebmaschine"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Mechanical Sieving",
+        "description": "Mechanical screening separates a granular mixture based on particle size using perforated plates or wire mesh. Vibrating screen decks, a rotor, or an air stream continuously tumble the material so that grains smaller than the mesh size fall through the openings. Material that is too coarse remains on top and is discharged separately.",
+        "example": "Sorting gravel, sand, and crushed stone by grain size in a building materials plant, separating coarse lumps upstream of the crusher, sieving flour and sugar in food production, dewatering wet bulk solids, determining particle size distribution of samples in the laboratory.",
+        "conditions": "",
+        "limits": "Wet, sticky, or agglomerating material adheres to the screen media and blinds the openings. Meshes with openings under approximately 20 µm are not available, preventing the classification of finer dusts. Elongated, flat, or fibrous particles pass through or are retained depending on their orientation, which blurs the cut point. In drives with unbalanced masses, the stroke amplitude decreases as the load on the deck increases.",
+        "sideEffects": "The vibrating motion introduces alternating forces into the frame and foundation, requiring counterweights or elastic mounts. High noise levels are generated during operation. The screen media wears out and must be replaced periodically, during which the mesh expands and the cut point shifts. Friction on the bulk material generates abrasion and dust, which must be captured by an extraction system."
+      }
+    },
+    {
+      "id": "microwave-heating",
+      "name": "Микроволновый нагрев",
+      "goal": "Нагреть материал в объёме",
+      "summary": "Материал поглощает энергию микроволнового поля и преобразует её в тепло.",
+      "question": "Поглощает ли материал энергию на рабочей частоте и насколько равномерно он нагреется?",
+      "domain": "physics",
+      "functions": [
+        "heat|liquid",
+        "heat|solid",
+        "remove|liquid",
+        "remove|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Mikrowellenherd",
+        "https://www.weltderphysik.de/thema/hinter-den-dingen/mikrowellenherd/"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Microwave heating",
+        "description": "In microwave heating, a material absorbs energy from electromagnetic waves and converts it into heat. The rapidly alternating electric field induces rotational movements particularly in polar molecules such as water, whereby their interactions with neighboring molecules contribute to the heating. Since the radiation can penetrate into the material, heat is also generated below the surface, which is used for heating food as an example.",
+        "example": "Microwave oven, therapeutic tissue heating, industrial drying, curing of fibre-reinforced composites instead of an autoclave",
+        "conditions": "Water must be present.",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "osmosis",
+      "name": "Осмос",
+      "goal": "Перенести растворитель через мембрану",
+      "summary": "Полупроницаемая мембрана пропускает растворитель. Разность химических потенциалов задаёт направление переноса.",
+      "question": "Пропускает ли мембрана растворитель и удерживает ли растворённое вещество?",
+      "domain": "physics",
+      "functions": [
+        "absorb|liquid",
+        "concentrate|liquid",
+        "dilute|liquid",
+        "remove|liquid",
+        "remove|solid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Osmose",
+        "https://en.wikipedia.org/wiki/Osmosis"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Osmosis",
+        "description": "A solvent moves naturally through a semipermeable membrane toward the side with a higher concentration of dissolved substances. This flow occurs along a gradient of chemical potential and continues until equilibrium is reached. As a result, mechanical pressure builds up on the side with the higher concentration.",
+        "example": "Seawater desalination by reverse osmosis, dialyzer, osmotic power plant, food preservation by salting, molar mass determination via membrane osmometry",
+        "conditions": "",
+        "limits": "The membrane must be permeable to the solvent but impermeable to the dissolved particles. Excessive concentration differences require extremely pressure-resistant membranes and equipment.",
+        "sideEffects": "The pores of the membrane clog due to scaling and biofouling. The high mechanical pressure stresses the components and leads to material fatigue."
+      }
+    },
+    {
+      "id": "peristalsis",
+      "name": "Перистальтика",
+      "goal": "Переместить содержимое гибкого канала",
+      "summary": "Последовательные сокращения стенок продвигают содержимое полого органа.",
+      "question": "Распространяется ли волна сокращения по каналу без обратного перетока?",
+      "domain": "process-engineering",
+      "functions": [
+        "compress|liquid",
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Peristaltik"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Peristalsis",
+        "description": "Peristalsis refers to coordinated muscle movements in hollow organs that transport or mix their contents. In directional transport, successive sections of the organ wall contract, so that a traveling constriction pushes the contents forward. In this way, for example, food passes through the esophagus to the stomach, while peristaltic movements in the intestine also contribute to the mixing of the chyme.",
+        "example": "Peristaltic pump",
+        "conditions": "",
+        "limits": "There is no general temperature or size limit for peristalsis as a transport principle. Transport fails when the traveling constriction no longer generates sufficient propulsion or the channel does not open sufficiently afterwards.",
+        "sideEffects": "Heat: Repeated squeezing and friction heat up the hose. Wear: Material fatigue can lead to cracks, leaks, and decreasing delivery rates."
+      }
+    },
+    {
+      "id": "piston-compression",
+      "name": "Сжатие поршнем",
+      "goal": "Повысить давление газа",
+      "summary": "Поршень уменьшает объём замкнутой полости и сжимает газ.",
+      "question": "Приемлемы ли размеры механизма и пульсации при заданном расходе?",
+      "domain": "process-engineering",
+      "functions": [
+        "compress|gas",
+        "move|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Kolbenkompressor",
+        "https://en.wikipedia.org/wiki/Reciprocating_compressor"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Piston Compression",
+        "description": "Mechanically reducing a closed volume using a movable piston causes a pressure increase in the trapped gas. Valves control the medium intake during volume expansion and the discharge after compression. This process converts mechanical work into potential energy of the gas.",
+        "example": "Pneumatic impact wrench, tire inflator, vapor-compression refrigerator, air brake system, PET bottle blowing machine, diving air compressor",
+        "conditions": "",
+        "limits": "At very high volume flow rates, the oscillating masses and valve control require uneconomically large dimensions. Contaminants in the gas damage the seals and cylinder walls.",
+        "sideEffects": "The compression generates significant heat that requires cooling. Oscillating masses cause vibrations and noise, while wear on the seals increases maintenance requirements."
+      }
+    },
+    {
+      "id": "plasma-incineration",
+      "name": "Плазменное сжигание",
+      "goal": "Удалить органические загрязнения с поверхности",
+      "summary": "Активные частицы плазмы вступают в реакцию с органическими остатками.",
+      "question": "Останутся ли неорганические загрязнения и выдержит ли поверхность нагрев?",
+      "domain": "process-engineering",
+      "functions": [
+        "change-phase|solid",
+        "destroy|gas",
+        "destroy|particles",
+        "produce|gas"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Plasmaveraschung"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Plasma Incineration",
+        "description": "High-energy radicals in a low-pressure plasma react with organic substrate material and convert it into highly volatile gases. The process chemically decomposes surface contamination or polymer layers at low sample or substrate temperatures. A continuous gas flow removes the resulting reaction products from the process chamber.",
+        "example": "Photoresist stripping, Ashing of biological samples for trace element analysis, Degreasing of semiconductor wafers, Cleaning of samples for scanning electron microscopy",
+        "conditions": "",
+        "limits": "Inorganic residues remain on the surface and are not degraded into gaseous form. Excessive plasma density risks thermal or electrostatic damage to sensitive semiconductor structures.",
+        "sideEffects": "Chemical attack by radicals gradually erodes chamber linings and seals. The required vacuum pumps must be protected against aggressive and corrosive exhaust gases."
+      }
+    },
+    {
+      "id": "radiative-cooling",
+      "name": "Радиационное охлаждение",
+      "goal": "Отвести тепло без контакта",
+      "summary": "Тело излучает тепловую энергию. Охлаждение происходит, когда оно излучает больше энергии, чем поглощает.",
+      "question": "Не помешают ли облачность и влажность отводу тепла излучением?",
+      "domain": "physics",
+      "functions": [
+        "cool|gas",
+        "cool|particles",
+        "cool|solid",
+        "keep-temp|solid"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Radiative_cooling"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Radiative Cooling",
+        "description": "A physical body releases thermal energy to its surroundings in the form of electromagnetic radiation. If the emitted power exceeds the absorbed power, the temperature of the body decreases. This process operates without mechanical drive and, in terrestrial applications, utilizes the atmospheric transmission window to direct energy straight into cold outer space.",
+        "example": "Passive cooling for buildings, Infrared space telescope, Radiative cooler for satellites, Dew condenser, Ice making by sky radiation",
+        "conditions": "",
+        "limits": "Clouds, fog, and high humidity block the atmospheric window in the 8 to 13 micrometer wavelength range and stop the heat dissipation. During the day, insufficient reflectance in the visible spectrum prevents cooling below the ambient temperature.",
+        "sideEffects": "Severe cooling causes unwanted condensation or frost to form on horizontal outdoor surfaces, which degrades the optical properties of the coolers. Additionally, the highly reflective surfaces contaminate quickly outdoors, reducing the cooling performance."
+      }
+    },
+    {
+      "id": "schlauchpumpe",
+      "name": "Перистальтический насос",
+      "goal": "Перекачать жидкость в изолированной трубке",
+      "summary": "Ролики последовательно пережимают гибкую трубку и продвигают жидкость без контакта с механизмом.",
+      "question": "Выдержит ли трубка рабочие давление, температуру и многократное сжатие?",
+      "domain": "",
+      "functions": [
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Schlauchpumpe"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Schlauchpumpe",
+        "description": "This pumping principle relies on the continuous squeezing of a flexible tube by rotating rollers or sliding elements. As these pinch points move along the line, the trapped fluid is mechanically pushed forward, while the material's inherent elasticity subsequently draws in new substance. Since the pumped medium only contacts the inside of the tubing, the system remains hermetically clean and requires no internal valves.",
+        "example": "Dialysis machine, heart-lung machine",
+        "conditions": "",
+        "limits": "The operating limits are reached at extreme system pressures exceeding 16 bar and at temperatures that destroy the elasticity and strength of the flexible tubing material.",
+        "sideEffects": "Due to constant mechanical deformation, the elastic material ages rapidly, leading to material fatigue, decreasing dosing accuracy, and fine particulate debris within the pumped medium."
+      }
+    },
+    {
+      "id": "sedimentation",
+      "name": "Седиментация",
+      "goal": "Осветлить суспензию",
+      "summary": "Под действием тяжести или центробежных сил частицы отделяются от жидкости.",
+      "question": "Достаточны ли размер частиц и разность плотностей для осаждения?",
+      "domain": "physics",
+      "functions": [
+        "concentrate|particles",
+        "concentrate|solid",
+        "dilute|particles",
+        "remove|particles",
+        "separate|particles"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Sedimentation",
+        "https://en.wikipedia.org/wiki/Sedimentation",
+        "https://doi.org/10.1039/tf9524800166"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Sedimentation",
+        "description": "Gravity or centrifugal forces pull suspended solids in a fluid toward the bottom or outer wall. When particle densities differ from the surrounding medium, phases separate through settling or floating. Shape, mass, and viscosity determine the rate of subsidence.",
+        "example": "Settling basin, vegetable oil sedimentation tank, sedimentation analysis, photosedimentation, ultracentrifuge",
+        "conditions": "",
+        "limits": "Separation fails if density differences are negligible, colloidal particles are extremely fine, or thermal convection is high. Turbulent fluid flows permanently prevent particles from settling.",
+        "sideEffects": "Compacted bottom deposits harden into sludges that are difficult to remove. Clogged pipes and uneven material distribution within suspensions disrupt continuous operations."
+      }
+    },
+    {
+      "id": "suction",
+      "name": "Всасывание",
+      "goal": "Переместить среду перепадом давления",
+      "summary": "Разность давлений создаёт силу, направленную в сторону меньшего давления.",
+      "question": "Достаточен ли доступный перепад давления с учётом высоты подъёма и потерь?",
+      "domain": "physics",
+      "functions": [
+        "hold|solid",
+        "move|gas",
+        "move|liquid",
+        "move|particles",
+        "move|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Sog_(Saugwirkung)",
+        "https://en.wikipedia.org/wiki/Suction"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Suction",
+        "description": "A pressure difference between two regions generates a force that drives gases or liquids from the higher to the lower pressure. Physically, the lower pressure does not pull the medium, but the higher ambient pressure pushes it into the evacuated space. The maximum pressure difference is limited by reaching a perfect vacuum.",
+        "example": "Ejector pump, Vacuum suction cup, Pipette, Siphon, Drinking straw, Medical suction device, Vacuum cleaner",
+        "conditions": "",
+        "limits": "The maximum suction lift for water is theoretically just over ten meters under atmospheric pressure. The method fails with highly viscous media or extreme temperatures that cause the liquid to boil.",
+        "sideEffects": "Cavitation threatens in liquids, damaging components through imploding vapor bubbles. Additionally, flexible hoses can collapse under the external pressure."
+      }
+    },
+    {
+      "id": "surface-tension",
+      "name": "Поверхностное натяжение",
+      "goal": "Уменьшить площадь свободной поверхности",
+      "summary": "Поверхностное натяжение стремится сократить площадь границы раздела и определяет форму капель.",
+      "question": "Как повлияют температура и примеси на поверхностное натяжение?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Oberfl%C3%A4chenspannung",
+        "https://en.wikipedia.org/wiki/Surface_tension"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Surface Tension",
+        "description": "At the boundary with another medium, the particles of a liquid attract each other more strongly than they are attracted by the neighboring medium. This generates an inward force, causing the liquid to make its surface area minimal and behave like an elastic skin. Macroscopically, this is manifested in the spontaneous formation of spherical droplet shapes.",
+        "example": "Offset printing",
+        "conditions": "",
+        "limits": "The effect loses its efficacy at extremely high temperatures near the critical point of the medium or through the intensive use of surfactants.",
+        "sideEffects": "The minimization of the contact area complicates the uniform wetting of fine structures and can promote unwanted bubble formation in pipelines."
+      }
+    },
+    {
+      "id": "swirling-flow",
+      "name": "Закрученный поток",
+      "goal": "Усилить перемешивание вдоль оси",
+      "summary": "К осевому движению потока добавляется вращение вокруг оси.",
+      "question": "Сохранится ли вращение потока при заданных вязкости и скорости?",
+      "domain": "process-engineering",
+      "functions": [
+        "mix|gas",
+        "mix|liquid",
+        "move|liquid",
+        "rotate|gas",
+        "rotate|liquid",
+        "rotate|particles",
+        "rotate|solid",
+        "separate|particles"
+      ],
+      "sources": [
+        "https://www.ksb.com/de-global/kreiselpumpenlexikon/artikel/drallstroemung-1076376"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Swirling Flow",
+        "description": "A swirling flow superimposes an axial flow with a rotational movement around the longitudinal axis. The resulting centrifugal forces generate radial pressure gradients that intensify mass transfer and mixing. This leads to more stable flame guidance in combustion processes and increases heat transfer at duct walls.",
+        "example": "Cyclone separator, swirl burner, vortex tube, swirl impeller, vortex chamber, vortex shedding flowmeter",
+        "conditions": "",
+        "limits": "With highly viscous media or low flow velocities, the rotational movement collapses quickly due to frictional losses.",
+        "sideEffects": "The flow resistance increases significantly, causing a higher pressure drop in the system and requiring stronger pumps or blowers. Additionally, asymmetric vortices can lead to vibrations and increased wear on the pipe walls."
+      }
+    },
+    {
+      "id": "syneresis",
+      "name": "Синерезис",
+      "goal": "Выделить жидкость из геля",
+      "summary": "При уплотнении структуры гель самопроизвольно выделяет часть жидкой фазы.",
+      "question": "Не прекратится ли выделение жидкости раньше достижения требуемой степени уплотнения?",
+      "domain": "rheology",
+      "functions": [
+        "deform|solid",
+        "move|liquid",
+        "separate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Syn%C3%A4rese_(Physik)",
+        "https://en.wikipedia.org/wiki/Syneresis_(chemistry)"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Syneresis",
+        "description": "During this process, a liquid phase spontaneously separates from a gel or a colloidal dispersion. The contraction of the solid network or the sedimentation of the dispersed particles forces the entrapped liquid outward. This process noticeably alters the structure and volume of the remaining material system.",
+        "example": "Cheese curd processing, Yogurt serum separation, Alginate impression shrinkage, Scrambled egg weeping, Sauce splitting",
+        "conditions": "",
+        "limits": "The process stops once the molecular network reaches its maximum compaction or the driving temperature and concentration gradients are balanced.",
+        "sideEffects": "Material shrinkage leads to dimensional inaccuracies in molds, while the release of liquid impairs the texture of food products or creates unwanted phase boundaries."
+      }
+    },
+    {
+      "id": "taylor-coutte-flow",
+      "name": "Течение Тейлора — Куэтта",
+      "goal": "Получить регулярные вихри в кольцевом зазоре",
+      "summary": "При относительном вращении соосных цилиндров в жидкости между ними при определённых условиях возникают вихревые ячейки.",
+      "question": "Сохранятся ли вихревые ячейки при рабочих скоростях вращения и вязкости?",
+      "domain": "rheology",
+      "functions": [
+        "deform|gas",
+        "mix|gas",
+        "mix|liquid",
+        "move|gas",
+        "move|liquid",
+        "move|particles",
+        "rotate|gas",
+        "rotate|liquid",
+        "rotate|particles",
+        "rotate|solid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Taylor-Couette-Str%C3%B6mung",
+        "https://en.wikipedia.org/wiki/Taylor%E2%80%93Couette_flow"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Taylor-Couette Flow",
+        "description": "In a fluid confined between two concentric, counter-rotating cylinders, toroidal vortices form once a critical rotational speed is exceeded. Centrifugal forces push the medium near the rotating inner cylinder outward, establishing alternating, counter-rotating toroidal flow structures along the axis of rotation.",
+        "example": "Rotational viscometer, mechanical flocculator, dynamic membrane filter for seawater desalination, Taylor-Couette polymerization reactor",
+        "conditions": "",
+        "limits": "The effect collapses if the viscosity of the medium is too high or if the rotational speed difference exceeds the threshold to a fully turbulent flow regime.",
+        "sideEffects": "The formation of vortices increases mechanical frictional resistance and leads to enhanced heating of the fluid."
+      }
+    },
+    {
+      "id": "thermal-expansion-of-liquids",
+      "name": "Тепловое расширение жидкостей",
+      "goal": "Преобразовать изменение температуры в перемещение",
+      "summary": "Изменение объёма жидкости при нагреве позволяет перемещать столб жидкости или подвижную границу.",
+      "question": "Достаточно ли изменения объёма жидкости в рабочем диапазоне температур?",
+      "domain": "physics",
+      "functions": [
+        "expand|liquid",
+        "measure|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/W%C3%A4rmeausdehnung"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Thermal expansion of liquids",
+        "description": "As with solids, heat can also lead to the expansion of liquids. However, the effect is more comparable to the expansion of gases than that of solids.",
+        "example": "Liquid-in-glass thermometer",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "thermosiphon-two-phase",
+      "name": "Двухфазный термосифон",
+      "goal": "Перенести тепло без механического насоса",
+      "summary": "Рабочая жидкость испаряется в нагретой зоне, пар конденсируется в холодной, а жидкость возвращается под действием тяжести.",
+      "question": "Позволяет ли положение устройства конденсату возвращаться под действием тяжести?",
+      "domain": "process-engineering",
+      "functions": [
+        "keep-temp|gas",
+        "move|gas",
+        "move|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Thermosiphon",
+        "https://en.wikipedia.org/wiki/Thermosiphon"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Thermosiphon (Two-Phase)",
+        "description": "This effect utilizes the flow of a fluid in a closed loop for passive heat transfer without a mechanical pump, with or without phase transition. At the hot end, the medium evaporates, rises due to its lower density, condenses at the cold end while releasing heat, and flows back under the influence of gravity.",
+        "example": "Two-phase CPU cooling with radiator",
+        "conditions": "",
+        "limits": "The function collapses if there is no gravity or if the system is oriented in such an unfavorable way that the condensate cannot flow back on its own.",
+        "sideEffects": "Excessive heat input can lead to boiling in the return line, which blocks the liquid flow and causes a sudden drop in cooling performance."
+      }
+    },
+    {
+      "id": "thixotropy",
+      "name": "Тиксотропия",
+      "goal": "Облегчить нанесение вязкого состава",
+      "summary": "При длительном сдвиге вязкость тиксотропного материала падает, а в покое постепенно восстанавливается.",
+      "question": "Восстановится ли вязкость после снятия нагрузки за необходимое время?",
+      "domain": "rheology",
+      "functions": [
+        "hold|liquid",
+        "stabilise|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Thixotropie",
+        "https://en.wikipedia.org/wiki/Thixotropy",
+        "https://doi.org/10.1016/j.cemconres.2011.09.004"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Thixotropy",
+        "description": "This phenomenon describes the time-dependent decrease in the viscosity of a fluid under the influence of continuous mechanical stress such as shaking or stirring. As soon as this external load ceases, the system returns to its original, viscous or solid state after a certain period of rest. This is caused by the reversible degradation of internal structures within the fluid due to the applied shear stress.",
+        "example": "Drilling mud in deep drilling",
+        "conditions": "",
+        "limits": "The effect breaks down if the mechanical stress is too low to overcome the internal binding forces, or if irreversible structural changes occur within the material.",
+        "sideEffects": "During the maritime transport of moist ores, ship vibrations can cause unexpected liquefaction of the cargo, which threatens the ship's stability due to dangerous cargo shifting."
+      }
+    },
+    {
+      "id": "ultraschallluftlager",
+      "name": "Ультразвуковые воздушные подшипники",
+      "goal": "Поддержать деталь на воздушной прослойке",
+      "summary": "Ультразвуковые колебания создают в малом зазоре давление, которое поддерживает деталь.",
+      "question": "Можно ли поддерживать малый зазор при изменении нагрузки?",
+      "domain": "",
+      "functions": [
+        "hold|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Ber%C3%BChrungslose_Handhabung_mit_Ultraschall",
+        "https://zs-handling.com/index.php"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Ultrasonic air bearings",
+        "description": "Due to the near-field effect in the ultrasonic field, an object located close to the ultrasonic source can levitate at a distance of 50-500 µm due to the compression of the gas in the gap (similar to fluid dynamic bearings). By combining it with vacuum, it can also be gripped from above. Objects ranging from a few millimeters in size to 2.5 meter large glass panes can be transported, stored, and gripped.",
+        "example": "Semiconductor industry, ultra-thin glass",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "viscosity",
+      "name": "Вязкость",
+      "goal": "Затормозить движение в жидкости",
+      "summary": "Вязкость характеризует сопротивление среды сдвигу и относительному движению её слоёв.",
+      "question": "Как зависит сопротивление движению от температуры и скорости сдвига?",
+      "domain": "physics",
+      "functions": [
+        "hold|liquid",
+        "mix|liquid",
+        "move|liquid",
+        "stop|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Viskosit%C3%A4t"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Viscosity",
+        "description": "Viscosity is the flow resistance of liquids and gases. The higher the viscosity, the thicker/more viscous the substance. It measures the resistance to irreversible deformation.",
+        "example": "Shock absorber, hydraulic brake, wall paint, varnish, filling line for ketchup, honey and yogurt",
+        "conditions": "",
+        "limits": "",
+        "sideEffects": ""
+      }
+    },
+    {
+      "id": "vortex-flow",
+      "name": "Вихревое течение",
+      "goal": "Создать область пониженного давления у оси",
+      "summary": "Вращение жидкости или газа формирует радиальный перепад давления.",
+      "question": "Не подавит ли вязкость среды устойчивое вращение потока?",
+      "domain": "process-engineering",
+      "functions": [
+        "deform|gas",
+        "mix|liquid",
+        "move|gas",
+        "rotate|gas",
+        "rotate|liquid",
+        "separate|gas",
+        "separate|liquid",
+        "separate|particles",
+        "stop|gas",
+        "vibrate|gas",
+        "vibrate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Wirbel_(Str%C3%B6mungslehre)",
+        "https://en.wikipedia.org/wiki/Vortex"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Vortex Flow",
+        "description": "A rotational movement of fluids around an axis generates high flow velocities in the center while significantly reducing static pressure and temperature. Due to the conservation of angular momentum, stable, tube-like structures form that can transport energy and mass over long distances. Flow obstacles induce periodic shedding whose frequency is proportional to the flow velocity.",
+        "example": "Vortex flowmeter, cyclone separator, Ranque-Hilsch vortex tube, vortex cooler, hydrocyclone sand separator, recirculation nozzle",
+        "conditions": "",
+        "limits": "Highly viscous media heavily damp the rotational motion and prevent the formation of stable vortex structures. At extremely low flow velocities, the kinetic energy is insufficient to overcome inertial forces for a stable circular flow.",
+        "sideEffects": "Significant pressure losses occur in the piping system, along with substantial noise emissions and mechanical vibrations on the pipe walls. Local underpressure in the vortex core can lead to damaging cavitation in liquids."
+      }
+    },
+    {
+      "id": "weissenberg-effect",
+      "name": "Эффект Вайсенберга",
+      "goal": "Поднять вязкоупругую жидкость вдоль стержня",
+      "summary": "При вращении стержня нормальные напряжения в вязкоупругой жидкости заставляют её подниматься вдоль стержня.",
+      "question": "Обладает ли жидкость выраженными упругими свойствами?",
+      "domain": "rheology",
+      "functions": [
+        "move|liquid",
+        "rotate|liquid"
+      ],
+      "sources": [
+        "https://de.wikipedia.org/wiki/Weissenberg-Effekt",
+        "https://en.wikipedia.org/wiki/Weissenberg_effect",
+        "https://doi.org/10.1143/jpsj.13.1200"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Weissenberg Effect",
+        "description": "When stirring viscoelastic, non-Newtonian fluids, the medium rises upward along the rotation axis or a spinning rod instead of being forced outward by centrifugal forces. This is caused by emerging normal stresses that act like an enveloping hoop stress, squeezing the liquid radially inward toward the rotational axis. This behavior is independent of the specific stirrer geometry and occurs even with a bottom-driven setup.",
+        "example": "Dough kneading machine, mixer for viscous doughs",
+        "conditions": "",
+        "limits": "The phenomenon depends on the presence of distinct elastic properties within the fluid and does not occur at all in purely Newtonian liquids like water.",
+        "sideEffects": "In chemical processing plants, the rising medium can contaminate shaft seals, bearings, or drive motors of agitators, leading to blockages or damage."
+      }
+    },
+    {
+      "id": "wet-oxidation",
+      "name": "Мокрое окисление",
+      "goal": "Окислить примеси в воде",
+      "summary": "При повышенных температуре и давлении кислород окисляет растворённые и взвешенные в воде вещества.",
+      "question": "Допустимы ли требуемые температура и давление для имеющегося оборудования?",
+      "domain": "chemistry",
+      "functions": [
+        "destroy|particles",
+        "heat|liquid",
+        "produce|gas"
+      ],
+      "sources": [
+        "https://en.wikipedia.org/wiki/Wet_oxidation"
+      ],
+      "status": "reviewed",
+      "original": {
+        "name": "Wet Oxidation",
+        "description": "Oxygen oxidizes dissolved or suspended substances in water at temperatures above the boiling point and below the critical point. High system pressure prevents the water from evaporating and keeps it liquid. This enables oxidation processes that do not occur under dry conditions at the same temperature.",
+        "example": "Zimpro process, wet air oxidation of sewage sludge, VerTech process, LOPROX process, ATHOS process, wet oxidation of sulfidic spent caustics, regeneration of powdered activated carbon",
+        "conditions": "",
+        "limits": "The reaction requires temperatures between 150 and 320 degrees Celsius and pressures from 10 to 220 bar. Below these ranges, the process fails or remains incomplete.",
+        "sideEffects": "The effluent contains short-chain organic acids and requires biological post-treatment. Aggressive media and high pressures cause severe wear and corrosion on reactors and valves."
+      }
+    }
+  ]
+}

@@ -525,7 +525,9 @@ class MainWindow(QMainWindow):
         constructions_button = QPushButton("Языковые конструкции")
         constructions_button.setEnabled(self.engine is not None)
         constructions_button.clicked.connect(self.edit_constructions)
-        for action in (edit_button, rules_button, principles_button, domains_button,
+        effects_button = QPushButton("Физические эффекты")
+        effects_button.clicked.connect(self.open_effects)
+        for action in (edit_button, rules_button, principles_button, effects_button, domains_button,
                        constructions_button):
             action.setMinimumHeight(38)
             knowledge_layout.addWidget(action)
@@ -1067,6 +1069,20 @@ class MainWindow(QMainWindow):
     def _toggle_details(self, checked: bool) -> None:
         if self.last_result is not None:
             self._render_results(self.last_result)
+
+    def open_effects(self) -> None:
+        from triz_dss.infrastructure.effects import load_catalog
+        from triz_dss.ui.effects_dialog import EffectsDialog
+
+        try:
+            catalog = load_catalog()
+        except (OSError, ValueError):
+            QMessageBox.warning(self, "Физические эффекты",
+                                "Не удалось прочитать справочник. Проверьте файлы приложения.")
+            return
+        dialog = EffectsDialog(self, catalog)
+        dialog.exec()
+        dialog.deleteLater()
 
     def edit_principles(self) -> None:
         self._invalidate_results()
