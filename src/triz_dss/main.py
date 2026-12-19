@@ -916,12 +916,12 @@ class MainWindow(QMainWindow):
             specs["session_priorities"] = {"kind": "multiple", "options": list(self.weight_names.values())}
         known = {req.condition["fact"] for req in self.requirements if req.id.startswith("numeric_")}
         for key, pattern, prompt_text in (
-            ("cost_rub", r"\bбюджет(?:а|у|ом|е|ы|ов)?\b"
-             r"(?!\s*(?:[—–:-]\s*)?(?:не\s*ограничен\w*|без\s+ограничений|любой)\b)",
+            ("cost_rub", (r"\bбюджет(?:а|у|ом|е|ы|ов)?\b"
+             r"(?!\s*(?:[—–:-]\s*)?(?:не\s*ограничен\w*|без\s+ограничений|любой)\b)"),
              "Какой максимальный бюджет допустим, в рублях?"),
-            ("duration_s", r"\b(?:срок(?:а|и|ов|ам|ами|у|ом|ах|е)?\b"
+            ("duration_s", (r"\b(?:срок(?:а|и|ов|ам|ами|у|ом|ах|е)?\b"
              r"(?!\s+(?:службы|годности|хранения|эксплуатации)\b)"
-             r"|ограничен\w* по времени|лимит времени)",
+             r"|ограничен\w* по времени|лимит времени)"),
              "Какое максимальное время допустимо, в секундах?"),
         ):
             if key not in known and re.search(pattern, text, re.IGNORECASE):

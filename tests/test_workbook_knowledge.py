@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from triz_dss.engine.workflow import solve
 from triz_dss.infrastructure.database import create_database_engine, migrate
-from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge, seed_expert_knowledge
+from triz_dss.infrastructure.expert_knowledge import (
+    WORKBOOK_METRICS,
+    load_expert_knowledge,
+    seed_expert_knowledge,
+)
+from triz_dss.infrastructure.models import SolutionTemplate
 from triz_dss.infrastructure.rule_editor import applicable_questions, workbook_scenario_questions
 from triz_dss.infrastructure.seed import seed_principles
 from triz_dss.main import MainWindow
@@ -60,6 +65,11 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
                 assert rid + "_ALT" in result.fired_rules
             assert all(r.rating.normalized["goal"] == 1 for r in result.recommendations)
             variants = [r.template for r in result.recommendations]
+            assert {v.title for v in variants} == {entry["idea"], alternatives[entry["id"]]["title"]}
+            metric = WORKBOOK_METRICS.get(entry["id"], entry["metric"])
+            assert all(r.conditional for r in result.recommendations)
+            assert all("\nПоказатель: " + metric + "\nКритерий: " in v.recommendation for v in variants)
+            assert any("«" + metric + "»" in v.recommendation for v in variants)
             assert len(variants) == len({v.title for v in variants}) == 2
             assert all(v.principle == entry["principle"] and v.risks
                        and "Обоснование:" in v.recommendation for v in variants)
@@ -167,3 +177,30 @@ def test_conditional_pickup_in_window(qtbot, tmp_path):
     qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert extra not in window.custom_answers
     assert not window.last_result.recommendations
+
+
+def test_metric_upgrade_preserves_edits(tmp_path):
+    engine = create_database_engine(tmp_path / "upgrade.sqlite")
+    migrate(engine)
+    with Session(engine) as db:
+        seed_principles(db)
+        seed_expert_knowledge(db)
+        db.commit()
+        base = db.get(SolutionTemplate, "WB_S-170")
+        alt = db.get(SolutionTemplate, "WB_S-170_ALT")
+        edited = db.get(SolutionTemplate, "WB_S-199")
+        assert base and alt and edited
+        current = base.recommendation
+        assert "Стоимость обслуживания" in current
+        base.recommendation = current.replace(WORKBOOK_METRICS["R-170"], "Доступная ёмкость")
+        alt.recommendation = alt.recommendation.split("\nПоказатель:")[0]
+        alt.enabled = False
+        edited.recommendation = "Мой собственный протокол"
+        db.commit()
+        for _ in range(2):
+            seed_expert_knowledge(db)
+            db.commit()
+            assert base.recommendation == current
+            assert alt.recommendation.count("Показатель: Стоимость обслуживания") == 1
+            assert not alt.enabled
+            assert edited.recommendation == "Мой собственный протокол"
