@@ -29,11 +29,11 @@ def test_all_workbook_rules_require_both_confirmations(tmp_path):
         seed_expert_knowledge(db)
         db.commit()
         rules, templates = load_expert_knowledge(db)
-        assert len(rules) == 346
-        assert len(templates) == 421
+        assert len(rules) == 351
+        assert len(templates) == 424
         alternatives = json.loads(resource.parent.joinpath("alternatives.json").read_text(encoding="utf-8"))
         assert set(alternatives) == {entry["id"] for entry in entries}
-        assert sum("condition" in a for a in alternatives.values()) == 125
+        assert sum("condition" in a for a in alternatives.values()) == 127
         for entry in entries:
             rid = "WB_" + entry["id"]
             scenario = "workbook_" + entry["scenario_fact"]

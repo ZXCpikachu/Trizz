@@ -17,6 +17,28 @@ PROVENANCE = "Авторская экспертная гипотеза; треб
 
 
 # Авторские гипотезы требуют подтверждения условий пользователем.
+FIELD_CASES = (
+    ("AIR_LEAK", "производство", "пневмосеть",
+     "Нужно снизить расход сжатого воздуха и можно измерить расход по ветвям при сопоставимой нагрузке?", 1,
+     "Локализовать потери сжатого воздуха по ветвям",
+     ("Сопоставить расход и режимы потребителей по ветвям. Проверить причины остаточного расхода. "
+     "Для подтверждённых утечек запланировать ремонт и повторить измерения на единицу продукции."),
+     "Штатные продувки и изменение загрузки можно ошибочно принять за утечки."),
+    ("BOILER_HEAT", "энергетика", "котельная",
+     "Есть ли одновременная потребность в подогреве воды и подтверждённый запас тепла дымовых газов?", 22,
+     "Оценить экономайзер для подогрева воды теплом дымовых газов",
+     ("Составить тепловой баланс по режимам котельной. Сравнить расход топлива на одинаковую "
+     "полезную тепловую нагрузку с учётом вспомогательной энергии."),
+     "Нужна проектная проверка коррозии, отвода конденсата и влияния на тягу."),
+    ("PALLET_DENSITY", "логистика", "склад",
+     "Есть ли партии однотипных паллет, для которых допустим доступ по каналам без прямого доступа к каждой паллете?", 5,
+     "Сравнить канальное хранение паллет с обычными стеллажами",
+     ("Смоделировать хранение по партиям при той же площади и высоте. Сравнить доступные "
+     "паллетоместа, время отбора и соблюдение порядка выдачи."),
+     "Проверить нагрузки, проходы и требования пожарной безопасности. Разнородные партии снижают заполнение."),
+)
+
+
 EXTRA = (
     ("MFG_BATCH", "производство", "станок",
      "Можно ли объединить однотипные заготовки в одну партию без нарушения срока?",
@@ -215,7 +237,7 @@ def seed_expert_knowledge(session: Session) -> None:
                                          recommendation=template.recommendation, risks=template.risks,
                                          enabled=True, provenance=PROVENANCE))
 
-    for rule_id, domain, obj, question, principle, title, recommendation, risks in EXTRA + COOLING:
+    for rule_id, domain, obj, question, principle, title, recommendation, risks in EXTRA + COOLING + FIELD_CASES:
         goal_checks = ([{"fact": "goal", "operator": "in", "value": COOLING_GOALS}]
                        if rule_id.startswith("CPU_") else [])
         fact = f"custom_rule_{rule_id}"
@@ -299,6 +321,10 @@ def seed_expert_knowledge(session: Session) -> None:
         previous = "Обоснование: " + alternative["rationale"] + "\nПроверка: " + alternative["check"]
         revised = previous + "\nПоказатель: " + metric + "\nКритерий: " + entry["criterion"]
         stored = session.get(SolutionTemplate, variant_id)
+        if (stored is not None and entry["id"] in {"R-081", "R-106"}
+                and stored.rule_id == rule_id and stored.provenance == PROVENANCE
+                and stored.title == alternative["title"] and stored.recommendation in (previous, revised)):
+            stored.rule_id = variant_rule
         if stored is None:
             session.add(SolutionTemplate(
                 id=variant_id, title=alternative["title"], principle_id=entry["principle"],

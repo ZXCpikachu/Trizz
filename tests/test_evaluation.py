@@ -174,7 +174,7 @@ def test_draft_scores_are_fallbacks_for_unchanged_templates(tmp_path):
         seed_expert_knowledge(db)
         rules, templates = load_expert_knowledge(db)
         drafts = {t.id: t.draft for t in templates if t.draft}
-        assert len(drafts) == len(templates) == 421
+        assert len(drafts) == len(templates) == 424
         assert sum(bool(d["scores"]) for d in drafts.values()) == 414
         assert sum(len(d["scores"]) for d in drafts.values()) == 970
         for draft in drafts.values():

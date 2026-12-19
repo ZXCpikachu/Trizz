@@ -317,6 +317,46 @@ def _record_structure_meta(session: AnalysisSession) -> None:
         )
 
 
+def _engineering_context(session: AnalysisSession, text: str, positive: str) -> None:
+    """Распознаём предмет задачи, оставляя применимость на подтверждение."""
+    facts = session.facts
+    if re.search(r"\b(?:нельзя|запрещено|невозможно)\s+(?:увелич\w*|повыш\w*)\s+высоту хранения"
+                 r"|\bбез увеличения высоты хранения", text):
+        facts["fixed_storage_height"] = True
+    if re.search(r"\b(?:нет|без)\s+вытяжного воздуха|вытяжного воздуха[^.!?]{0,40}\bнет\b", text):
+        facts["no_exhaust"] = True
+    if re.search(r"\b(?:нет|без)\s+паллет\b|\bпаллет\s+нет\b", text):
+        facts["no_pallets"] = True
+    if re.search(r"\b(?:утечек|потерь сжатого воздуха)(?: в (?:водопроводе|сети|пневмосети)| воды| сжатого воздуха)?\s+нет\b"
+                 r"|\b(?:утечки|потери сжатого воздуха)(?: в (?:водопроводе|сети|пневмосети)| воды| сжатого воздуха)?\s+отсутствуют\b"
+                 r"|\bнет\s+утечек\b", text):
+        facts["no_leaks"] = True
+    if re.search(r"\bне (?:нужно|требуется) (?:снижать|снизить|уменьшать|уменьшить) расход сжатого воздуха", text):
+        facts["no_air_saving"] = True
+    if facts.get("object") in ("сервер", "процессор"):
+        return
+    contexts = []
+    if (not facts.get("no_air_saving") and not facts.get("no_leaks")
+            and re.search(r"\bсжат\w+ воздух", positive) and re.search(r"расход|утечк|потер", positive)):
+        contexts.append(("производство", "пневмосеть"))
+    if (not facts.get("no_leaks") and re.search(r"водопровод\w*|водоснабжен\w*", positive)
+            and re.search(r"утечк|потер\w* воды", positive)):
+        contexts.append(("водоснабжение", "водопровод"))
+    if re.search(r"дымовых газов|уходящих газов", positive) and re.search(r"подогрев\w* воды", positive):
+        contexts.append(("энергетика", "котельная"))
+    if not facts.get("no_exhaust") and re.search(r"вытяжн\w+ воздух", positive) and re.search(
+            r"приточн\w+ воздух|рекуперац|расход тепла", positive):
+        contexts.append(("энергетика", "вентиляционный выброс"))
+    if len(contexts) != 1:
+        return
+    domain, obj = contexts[0]
+    if facts.get("domain") not in (None, domain) or facts.get("object") not in (None, obj):
+        return
+    for key, value in (("domain", domain), ("object", obj)):
+        if key not in facts:
+            _remember(session, key, value, "правило", 0.8, session.text, force=True)
+
+
 def analyze(
     text: str, domain_terms: dict[str, frozenset[str]] | None = None,
     workbook_lexicon: list[dict[str, Any]] | None = None,
@@ -470,6 +510,7 @@ def analyze(
         source = next((item for item in (*general, *custom) if item.improving), None)
         _remember(session, "goal", next(iter(goals)), "противоречие", 0.65,
                   source.evidence if source is not None else next(iter(goals)), force=True)
+    _engineering_context(session, normalized, _positive_text(text, tokens, negated).lower())
     _extract_components(session, text)
     _extract_problem(session, text)
     _extract_resources(session, text)

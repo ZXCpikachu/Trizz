@@ -136,7 +136,17 @@ def applicable_questions(session: Session, facts: dict[str, object],
              .order_by(ProductionRule.id))
     # Родительское правило WB_R-NNN предшествует WB_R-NNN_ALT в порядке id.
     confirmed = dict(facts)
+    goal = normalized_fact(facts.get("goal")) or ""
+    capacity = "вместимост" in goal or "паллетомест" in goal
     for rule in session.scalars(query):
+        if rule.id == "WAREHOUSE_SLOT" and capacity:
+            continue
+        if rule.id in {"WATER_LEAK", "AIR_LEAK"} and facts.get("no_leaks"):
+            continue
+        if rule.id == "AIR_LEAK" and facts.get("no_air_saving"):
+            continue
+        if rule.id == "PALLET_DENSITY" and (not capacity or facts.get("no_pallets")):
+            continue
         children = rule.conditions.get("all", [])
         if not isinstance(children, list):
             continue
@@ -204,6 +214,12 @@ def workbook_scenario_questions(session: Session, facts: dict[str, object], *,
 
     if matched_only:
         candidates = [entry for entry in candidates if priority(entry)[0] < 0]
+        if any(normalized_fact(entry["object"]) in objects for entry in candidates):
+            candidates = [entry for entry in candidates if normalized_fact(entry["object"]) in objects]
+        candidates = [entry for entry in candidates
+                      if not (entry["id"] == "R-081" and (
+                          facts.get("fixed_storage_height") or "повысить производительность" in goals))
+                      and not (entry["id"] == "R-106" and facts.get("no_exhaust"))]
     candidates.sort(key=priority)
     return [
         (f"workbook_{entry['scenario_fact']}",
