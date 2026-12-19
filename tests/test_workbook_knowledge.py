@@ -77,15 +77,19 @@ def test_workbook_two_step_flow_in_window(qtbot, tmp_path):
     window.input.setPlainText("Нужно ускорить обновления монолитного сервиса")
     window.overrides["domain"].setText("информационные технологии")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "workbook_G-001" in window.custom_answers
     assert "custom_rule_WB_R-001" not in window.custom_answers
     window.custom_answers["workbook_G-001"].setCurrentIndex(1)
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "custom_rule_WB_R-001" in window.custom_answers
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "WB_R-001" not in window.output.toPlainText()
     window.custom_answers["custom_rule_WB_R-001"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     output = window.output.toPlainText()
     assert "Выделить независимо развёртываемые модули" in output
     assert "Разделить сборку и тесты" in output
@@ -142,19 +146,24 @@ def test_conditional_pickup_in_window(qtbot, tmp_path):
     window.overrides["domain"].setText("логистика")
     window.overrides["object"].setText("Заказ")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     window.custom_answers["workbook_G-004"].setCurrentIndex(1)
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     base = "custom_rule_WB_R-004"
     extra = base + "_ALT"
     assert extra not in window.custom_answers
     window.custom_answers[base].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Разделить поставку" in window.output.toPlainText()
     assert "с самовывозом готовой части" not in window.output.toPlainText()
     window.custom_answers[extra].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "с самовывозом готовой части" in window.output.toPlainText()
     window.custom_answers[base].setCurrentIndex(0)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert extra not in window.custom_answers
     assert not window.last_result.recommendations

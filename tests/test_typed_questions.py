@@ -32,6 +32,7 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
     w.overrides["domain"].setText("информационные технологии")
     w.overrides["object"].setText("дом")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     for key in "ABCD":
         assert w.current_question == "custom_rule_" + key
         answer = w.custom_answers[w.current_question]
@@ -41,6 +42,7 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
         if key == "B":
             answer.entry.setText("nan")
             w.next_button.click()
+            qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
             assert w.current_question == "custom_rule_B"
             answer.entry.setText("2,5")
         if key == "C":
@@ -49,6 +51,7 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
             for i in (0, 1):
                 answer.items.item(i).setCheckState(Qt.CheckState.Checked)
         w.next_button.click()
+        qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question is None
     assert set(w.last_result.fired_rules) == set("ABCDE")
     w.details_button.click()
@@ -56,6 +59,7 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
     w.back_button.click()
     w.custom_answers[w.current_question].mode.setCurrentIndex(1)
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert set(w.last_result.fired_rules) == set("ABC")
     assert "Не применимо" in w.output.toPlainText()
     engine.dispose()
@@ -66,21 +70,25 @@ def test_limits_priority_and_unknown(qtbot):
     qtbot.addWidget(w)
     w.input.setPlainText("Повысить производительность сервера. Бюджет ограничен. Есть срок и приоритеты.")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     w.custom_answers["session_priorities"].items.item(0).setCheckState(Qt.CheckState.Checked)
     w.custom_answers["limit_cost_rub"].entry.setText("50")
     w.custom_answers["limit_duration_s"].entry.setText("0")
     w.answers["repeated_operations"].setCurrentIndex(1)
     w.answers["independent_operations"].setCurrentIndex(3)
     w.run_solutions()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.answers["independent_operations"].currentData() is Skip.NA
     assert w._session_weights()["goal"] == 2 * w._weights()["goal"]
     assert {r.condition["fact"] for r in w.numeric_requirements} == {"cost_rub", "duration_s"}
     assert "cache" in w.solution_choices
     w.solution_measurements["cache"] = {"cost_rub": Decimal(51)}
     w.run_solutions()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert "cache" in w.last_result.exclusions
     w.input.setPlainText("Повысить производительность сервера. Бюджет не более 100 руб.")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w._weights() == w._session_weights()
     assert "limit_cost_rub" not in w.custom_answers
     assert w.requirements[0].condition["value"] == 100
@@ -103,24 +111,30 @@ def test_missing_context_unlocks_and_closes_branch(qtbot):
     qtbot.addWidget(w)
     w.input.setPlainText("Нужна помощь с задачей")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "basic_domain"
     mode = w.custom_answers[w.current_question].mode
     mode.setCurrentIndex(mode.findText("информационные технологии"))
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "basic_object"
     w.custom_answers[w.current_question].entry.setText("Сервер")
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "basic_goal"
     w.custom_answers[w.current_question].entry.setText("Повысить производительность")
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "repeated_operations"
     w.answers[w.current_question].setCurrentIndex(1)
     w.run_solutions()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert "cache" in w.solution_choices
     w.back_button.click()
     w.back_button.click()
     w.custom_answers["basic_object"].entry.setText("Стол")
     w.run_solutions()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert not w.solution_choices
     assert w.answers["repeated_operations"].currentData() is None
 
@@ -130,6 +144,7 @@ def test_basic_clarification_clears_solution_scores(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Нужна помощь с задачей")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "basic_domain"
     window.scores["cache"] = {"goal": 1.0}
     window.effects["cache"] = (1, 2, 3)
@@ -155,9 +170,11 @@ def test_only_enabled_conditions_are_asked(qtbot, tmp_path):
     qtbot.addWidget(w)
     w.input.setPlainText("Повысить производительность сервера")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "variable_load"
     w.answers["variable_load"].setCurrentIndex(1)
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question is None
     assert "LOAD" in w.solution_choices
     engine.dispose()
@@ -178,8 +195,10 @@ def test_standard_fact_on_non_server_rule(qtbot, tmp_path):
     w.overrides["domain"].setText("информационные технологии")
     w.overrides["object"].setText("алгоритм")
     w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "independent_operations"
     w.answers[w.current_question].setCurrentIndex(1)
     w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert "OPS" in w.solution_choices
     engine.dispose()

@@ -62,9 +62,22 @@ def test_create_and_delete_rule_through_dialog(qtbot, tmp_path, monkeypatch):
     monkeypatch.setattr(QMessageBox, "question", lambda *args: QMessageBox.StandardButton.Yes)
     dialog.add_rule()
     assert dialog.selector.currentData() == "UI_RULE"
-    dialog.remove_rule()
+    dialog.close()
+    engine.dispose()
+
+    from triz_dss.main import initialize_knowledge
+
+    engine = create_database_engine(tmp_path / "rules_gui.sqlite")
+    initialize_knowledge(engine)
+    reopened = RuleDialog(engine)
+    qtbot.addWidget(reopened)
+    index = reopened.selector.findData("UI_RULE")
+    assert index >= 0
+    reopened.selector.setCurrentIndex(index)
+    reopened.remove_rule()
     with Session(engine) as session:
         assert session.get(ProductionRule, "UI_RULE") is None
+    engine.dispose()
 
 
 def test_custom_rule_question_supports_another_domain(qtbot, tmp_path):
@@ -86,11 +99,14 @@ def test_custom_rule_question_supports_another_domain(qtbot, tmp_path):
     window.input.setPlainText("Нужно сократить ожидание пациента")
     window.overrides["object"].setText("пациент")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "custom_rule_MED_1" in window.custom_answers
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Проверить консультацию" not in window.output.toPlainText()
     window.custom_answers["custom_rule_MED_1"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Проверить консультацию" in window.output.toPlainText()
     window.input.setPlainText("Нужно сократить ожидание пациента в клинике")
     assert not window.custom_answers
@@ -117,9 +133,11 @@ def test_custom_domain_case_is_ignored(qtbot, tmp_path):
     window.overrides["domain"].setText("медицина")
     window.overrides["object"].setText("пациент")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "custom_rule_CASE_1" in window.custom_answers
     window.custom_answers["custom_rule_CASE_1"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Проверить консультацию" in window.output.toPlainText()
     engine.dispose()
 

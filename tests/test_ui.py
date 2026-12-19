@@ -33,6 +33,7 @@ def test_fact_cards_show_assumption_confirmed_and_unknown(qtbot):
         "Необходимо увеличить производительность сервера без увеличения энергопотребления."
     )
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.fact_cards["domain"].status.text() == "предположение"
     assert window.fact_cards["object"].status.text() == "предположение"
     assert window.fact_cards["goal"].status.text() == "предположение"
@@ -53,6 +54,7 @@ def test_clarification_wizard_shows_progress_and_reason(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Нужна помощь с задачей")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "basic_domain"
     assert window.question_header.text() == "Вопрос 1 из 3"
     assert window.question_category.text() == "Область"
@@ -60,6 +62,7 @@ def test_clarification_wizard_shows_progress_and_reason(qtbot):
     answer = window.custom_answers["basic_domain"]
     answer.mode.setCurrentIndex(2)
     window.next_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "basic_object"
     assert window.question_header.text() == "Вопрос 2 из 3"
     assert window.question_category.text() == "Объект"
@@ -71,6 +74,7 @@ def test_result_cards_offer_evaluate_and_measure_links(qtbot):
     window.input.setPlainText("Повысить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     html = window.output.toHtml()
     assert "evaluate:cache" in html
     assert "measure:cache" in html
@@ -102,6 +106,7 @@ def test_analysis_shows_provenance_and_physical_separation(qtbot):
         "Доступные ресурсы: инженер и неделя времени."
     )
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     text = window.output.toPlainText()
     assert "Происхождение:" in text
     assert "Ресурсы: инженер и неделя времени" in text
@@ -113,6 +118,7 @@ def test_fuzzy_threshold_change_invalidates_analysis(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Необходимо увеличить производительность сервера")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Распознанные и уточнённые сведения" in window.output.toPlainText()
     window.fuzzy_threshold_field.setValue(0.9)
     assert window.notice.text() == "Запустите анализ или сформируйте решения."
@@ -124,6 +130,7 @@ def test_analysis_window(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Необходимо увеличить производительность сервера без увеличения энергопотребления")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "сервер" in window.output.toPlainText()
     assert "потенциальное техническое" in window.output.toPlainText()
 
@@ -133,6 +140,7 @@ def test_server_question_has_category_and_reason(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Повысить производительность сервера")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "repeated_operations"
     assert window.question_category.text() == "Сервер"
     assert "сервер" in window.question_reason.text().casefold()
@@ -143,9 +151,11 @@ def test_conditional_recommendation_requires_answer(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Необходимо увеличить производительность сервера без увеличения энергопотребления")
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Недостаточно" in window.output.toPlainText()
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" in window.output.toPlainText()
     assert "условно применимо" in window.output.toPlainText()
 
@@ -164,6 +174,7 @@ def test_selected_matrix_cell_used(qtbot, tmp_path):
     window.improving.setCurrentIndex(1)
     window.worsening.setCurrentIndex(3)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Использована выбранная ячейка" in window.output.toPlainText()
 
 
@@ -175,6 +186,7 @@ def test_new_task_clears_previous_answers(qtbot):
     window.improving.setCurrentIndex(1)
     window.worsening.setCurrentIndex(3)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     window.reset_task()
     assert not window.input.toPlainText()
     assert not window.output.toPlainText()
@@ -188,15 +200,19 @@ def test_manual_correction_changes_recommendations_and_missing_questions(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Необходимо увеличить производительность сервера")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "«Ресурсы»" in window.output.toPlainText()
     window.overrides["resources"].setText("Память")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "«Ресурсы»" not in window.output.toPlainText()
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" in window.output.toPlainText()
     window.overrides["object"].setText("насос")
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" not in window.output.toPlainText()
 
 
@@ -208,6 +224,7 @@ def test_manual_case_does_not_hide_recommendation(qtbot):
     window.overrides["goal"].setText("Повысить производительность")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" in window.output.toPlainText()
 
 
@@ -217,11 +234,13 @@ def test_failed_solve_clears_stale_results(qtbot, monkeypatch):
     window.input.setPlainText("Повысить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.last_result is not None
     assert window.table.rowCount() == 40
     monkeypatch.setattr("triz_dss.main.solve",
                         lambda *_args, **_kwargs: (_ for _ in ()).throw(ValueError("bad")))
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Ошибка расчёта" in window.output.toPlainText()
     assert window.last_result is None
     assert window.table.rowCount() == 0
@@ -235,6 +254,7 @@ def test_zero_weights_clear_view_and_restore_from_saved_result(qtbot):
     window.input.setPlainText("Повысить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     for field in window.weight_fields.values():
         field.setValue(0)
     assert "Все веса равны нулю" in window.output.toPlainText()
@@ -266,11 +286,13 @@ def test_ambiguous_domain_is_shown_for_user_selection(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Улучшить работу сервера в клинике")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Возможные области:" in window.output.toPlainText()
     assert "медицина" in window.output.toPlainText()
     assert "информационные технологии" in window.output.toPlainText()
     window.overrides["domain"].setText("медицина")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Область: медицина" in window.output.toPlainText()
     assert "Возможные области:" not in window.output.toPlainText()
 
@@ -281,9 +303,11 @@ def test_server_optimization_requires_explicit_goal(qtbot):
     window.input.setPlainText("Не увеличивать производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" not in window.output.toPlainText()
     window.overrides["goal"].setText("повысить производительность")
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Кеширование" in window.output.toPlainText()
 
 
@@ -301,10 +325,12 @@ def test_matrix_status_distinguishes_empty_from_unknown(qtbot, tmp_path):
     window.improving.setCurrentIndex(window.improving.findData(1))
     window.worsening.setCurrentIndex(window.worsening.findData(4))
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Выбранная ячейка матрицы пуста" in window.output.toPlainText()
     window.improving.setCurrentIndex(window.improving.findData(26))
     window.worsening.setCurrentIndex(window.worsening.findData(28))
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "нет подтверждённых данных" in window.output.toPlainText()
 
 
@@ -326,15 +352,19 @@ def test_non_server_knowledge_scenarios_in_window(qtbot, tmp_path):
         window.overrides["domain"].setText(domain)
         window.overrides["object"].setText(obj)
         window.run_analysis()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         key = f"custom_rule_{rule_id}"
         assert key in window.custom_answers
         window.run_solutions()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert title not in window.output.toPlainText()
         window.custom_answers[key].setCurrentIndex(2)
         window.run_solutions()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert title not in window.output.toPlainText()
         window.custom_answers[key].setCurrentIndex(1)
         window.run_solutions()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert title in window.output.toPlainText()
 
 
@@ -345,6 +375,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
     assert not window.server_form.isRowVisible(answer)
     window.input.setPlainText("Улучшить работу сервера в клинике")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "basic_domain"
     assert "Совпадения (медицина): клиника" in window.output.toPlainText()
     assert not window.overrides["domain"].text()
@@ -354,6 +385,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
         assert index >= 0
         choice.setCurrentIndex(index)
         choice.activated.emit(index)
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert "basic_domain" not in window.custom_answers
         if name == "информационные технологии":
             assert window.server_form.isRowVisible(answer)
@@ -363,6 +395,7 @@ def test_domain_choice_updates_questions_and_clears_hidden_answers(qtbot):
     window.input.setPlainText("Улучшить производительность сервера")
     assert choice.currentIndex() == -1
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Предположение: информационные технологии" in choice.lineEdit().placeholderText()
     assert not choice.currentText()
     window.reset_task()
@@ -378,6 +411,7 @@ def test_assessments_tab_tracks_current_task(qtbot):
     window.input.setPlainText("Повысить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.tabs.isTabEnabled(1)
     assert window.table.rowCount() == 40
     assert window.table.item(9, 4).text() == "100.0%"
@@ -410,10 +444,12 @@ def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
         "процессора без увеличения шума."
     )
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Область: электроника" in window.output.toPlainText()
     assert "Объект: процессор" in window.output.toPlainText()
     assert "без увеличения шума" in window.output.toPlainText()
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert not window.last_result.recommendations
     assert "площадь радиатора" not in window.output.toPlainText()
     assert window.current_question == "custom_rule_CPU_AREA"
@@ -421,13 +457,16 @@ def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
     window.custom_answers["custom_rule_CPU_AREA"].setCurrentIndex(2)
     window.custom_answers["custom_rule_CPU_FLOW"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert [r.template.principle for r in window.last_result.recommendations] == [2]
     assert "не проверено" in window.output.toPlainText()
     window.custom_answers["custom_rule_CPU_AREA"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert {r.template.principle for r in window.last_result.recommendations} == {2, 17}
     window.overrides["goal"].setText("повысить производительность")
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert not window.custom_answers
     assert not window.last_result.recommendations
 
@@ -438,12 +477,14 @@ def test_server_one_at_a_time_skip_back_and_auto_finish(qtbot):
     window.show()
     window.input.setPlainText("Повысить производительность сервера")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     for i, (key, box) in enumerate(window.answers.items()):
         assert window.current_question == key
         assert [b for b in window.answers.values() if b.isVisible()] == [box]
         if i == 0:
             box.setCurrentIndex(1)
         window.next_button.click()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question is None
     assert "Кеширование" in window.output.toPlainText()
     assert "Расчёт рейтинга" not in window.output.toPlainText()

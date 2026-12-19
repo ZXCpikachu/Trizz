@@ -69,4 +69,5 @@ def test_gui_edit_affects_application_analysis(qtbot, tmp_path):
     qtbot.addWidget(window)
     window.input.setPlainText("Как улучшить качество стетоскопа")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Область: медицина" in window.output.toPlainText()

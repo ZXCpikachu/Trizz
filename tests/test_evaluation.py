@@ -133,6 +133,7 @@ def test_dialog_filters_then_restores_and_resets(qtbot, monkeypatch):
     window.input.setPlainText("Повысить производительность сервера без роста затрат")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     monkeypatch.setattr(QInputDialog, "getItem", lambda *args: (args[3][0], True))
     choices = iter([2, 1])
 
@@ -149,12 +150,15 @@ def test_dialog_filters_then_restores_and_resets(qtbot, monkeypatch):
 
     monkeypatch.setattr(EvaluationDialog, "exec", edit)
     window.evaluate_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "Исключено: Кеширование" in window.output.toPlainText()
     window.evaluate_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "8 из 8" in window.output.toPlainText()
     assert window.last_result.recommendations[0].rating.normalized["effectiveness"] == .75
     window.answers["variable_load"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.effects["cache"] == (90, 70, 75)
     window.reset_task()
     assert not (window.effects or window.scores or window.confirmations)
@@ -203,6 +207,7 @@ def test_draft_scores_are_fallbacks_for_unchanged_templates(tmp_path):
 
 def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
     from PySide6.QtWidgets import QLabel
+
     from triz_dss.infrastructure.domain_repository import seed_domains
 
     engine = create_database_engine(tmp_path / "server.sqlite")
@@ -218,6 +223,7 @@ def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
     for key in ("repeated_operations", "independent_operations", "precomputation_possible"):
         window.answers[key].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     result = window.last_result
     assert [r.template.id for r in result.recommendations] == ["cache", "precompute", "parallel"]
     assert len({r.rating.score for r in result.recommendations}) == 1
@@ -234,6 +240,7 @@ def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
 
     monkeypatch.setattr(EvaluationDialog, "exec", confirm)
     window.evaluate_solution("parallel")
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     first = window.last_result.recommendations[0]
     assert first.template.id == "parallel"
     assert first.rating.normalized["risks"] == 0
@@ -243,6 +250,7 @@ def test_server_risk_questions_and_priority(qtbot, tmp_path, monkeypatch):
     assert "конкуренция за общий ввод-вывод" not in window.output.toPlainText()
     window.confirmations["parallel"]["constraint_text_1"] = False
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "parallel" in window.last_result.exclusions
 
 
@@ -272,6 +280,7 @@ def test_answer_without_numbers_recalculates_and_can_be_cleared(qtbot, monkeypat
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.answers["independent_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     before = window.last_result
     answer = "Возможна длительная остановка работы"
 
@@ -284,6 +293,7 @@ def test_answer_without_numbers_recalculates_and_can_be_cleared(qtbot, monkeypat
 
     monkeypatch.setattr(EvaluationDialog, "exec", respond)
     window.evaluate_solution("cache")
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     other, cache = window.last_result.recommendations
     assert other.template.id == "parallel" and other.rating.normalized["risks"] is None
     assert cache.template.id == "cache" and cache.rating.normalized["risks"] == .25
@@ -300,4 +310,5 @@ def test_answer_without_numbers_recalculates_and_can_be_cleared(qtbot, monkeypat
 
     monkeypatch.setattr(EvaluationDialog, "exec", clear)
     window.evaluate_solution("cache")
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.last_result.recommendations == before.recommendations

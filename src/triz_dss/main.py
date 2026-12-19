@@ -2,11 +2,13 @@
 
 import re
 import sys
+from copy import deepcopy
 from decimal import Decimal, InvalidOperation
+from functools import partial
 from html import escape
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt, QUrl
+from PySide6.QtCore import QSignalBlocker, Qt, QThreadPool, QUrl
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -82,13 +84,51 @@ from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
 from triz_dss.style import STYLE
+from triz_dss.ui.background import Background, Steps
 from triz_dss.ui.widgets.fact_card import FactCard
+
+
+def _calculate(
+    engine: Engine | None, improving: int | None, worsening: int | None,
+    facts: dict[str, object], **options: Any,
+) -> tuple[WorkflowResult, Any, dict[int, str]]:
+    matrix = rules = templates = None
+    names = {}
+    if engine is not None:
+        with Session(engine) as db:
+            if improving is not None and worsening is not None:
+                matrix = lookup_matrix(db, improving, worsening)
+            rules, templates = load_expert_knowledge(db)
+            names = {p.id: p.name for p in db.query(Principle)}
+    result = solve(facts, matrix, mandatory_constraints_present=False,
+                   rules=rules, templates=templates, **options)
+    return result, matrix, names
+
+
+def _load_questions(
+    engine: Engine, facts: dict[str, object], previous: dict[str, Any],
+    available: set[str], keys: set[str],
+) -> tuple[set[str], list[tuple[str, str]], dict[str, dict[str, Any]]]:
+    specs: dict[str, dict[str, Any]] = {}
+    questions: list[tuple[str, str]] = []
+    with Session(engine) as db:
+        if facts.get("object") and facts.get("domain"):
+            keys = enabled_fact_questions(db, facts).intersection(available)
+        scenario_questions = workbook_scenario_questions(db, facts, matched_only=True)
+        active_scenarios = {key for key, _ in scenario_questions}
+        current = {key: value for key, value in previous.items()
+                   if value is not Skip.NA and (not key.startswith("workbook_") or key in active_scenarios)}
+        questions += scenario_prompts(db, {**facts, **current})
+        questions += scenario_questions + applicable_questions(db, {**facts, **current}, specs)
+    return keys, questions, specs
 
 
 class MainWindow(QMainWindow):
     def __init__(self, engine: Engine | None = None) -> None:
         super().__init__()
         self.engine = engine
+        self.background = Background(self)
+        self.background.failed.connect(self._analysis_failed)
         self.last_result: WorkflowResult | None = None
         self.scores: dict[str, dict[str, float | str]] = {}
         self.effects: dict[str, tuple[float, float, float]] = {}
@@ -579,7 +619,12 @@ class MainWindow(QMainWindow):
         self.evaluate_button.setEnabled(False)
         self.solution_choices.clear()
 
+    def _analysis_failed(self, message: str) -> None:
+        self._set_status("Ошибка анализа")
+        self.output.setPlainText(f"Ошибка анализа: {message}")
+
     def _invalidate_display(self) -> None:
+        self.background.cancel()
         self._clear_stale_view()
         self.notice.setText("Запустите анализ или сформируйте решения.")
         self._set_status("Ожидание анализа")
@@ -669,6 +714,8 @@ class MainWindow(QMainWindow):
         )
 
     def _threshold_changed(self) -> None:
+        if self.background.busy:
+            self._invalidate_display()
         if self.last_result is None:
             return
         try:
@@ -679,6 +726,8 @@ class MainWindow(QMainWindow):
         self._render_results(self.last_result)
 
     def _weights_changed(self) -> None:
+        if self.background.busy:
+            self._invalidate_display()
         if self._weights() != DEFAULT_WEIGHTS and any(self._weights().values()):
             self.custom_weights = self._weights()
         self.mode.setCurrentIndex(int(self._weights() != DEFAULT_WEIGHTS))
@@ -705,6 +754,7 @@ class MainWindow(QMainWindow):
         if not self.import_button.isEnabled() and self.engine is not None:
             event.ignore()
             return
+        self.background.cancel()
         super().closeEvent(event)
 
     def _report_database_error(self, exc: SQLAlchemyError, *, modal: bool = True) -> None:
@@ -843,7 +893,7 @@ class MainWindow(QMainWindow):
         self.custom_answers.clear()
         self.same_questions.clear()
 
-    def _sync_custom_questions(self, facts: dict[str, object]) -> None:
+    def _sync_custom_questions(self, facts: dict[str, object]) -> Steps:
         previous = {key: widget.currentData() for key, widget in self.custom_answers.items()}
         previous.update({key: previous[primary] for key, primary in self.same_questions.items()})
         specs: dict[str, dict[str, Any]] = {}
@@ -857,7 +907,7 @@ class MainWindow(QMainWindow):
                 facts[gap.fact] = answer.strip().lower()
         is_server = (normalized_fact(facts.get("object")) == "сервер" and
                      normalized_fact(facts.get("domain")) == "информационные технологии")
-        self.server_keys = set(self.answers) if is_server else set()
+        keys = set(self.answers) if is_server else set()
         text = self.input.toPlainText() + " " + self.overrides["limits"].text()
         if re.search(r"\bприоритет\w*|\bважнее\b", text, re.IGNORECASE):
             questions.append(("session_priorities", "Какие критерии важнее? Их вес удвоится только в этой задаче."))
@@ -872,15 +922,12 @@ class MainWindow(QMainWindow):
                 questions.append(("limit_" + key, prompt_text))
                 specs["limit_" + key] = {"kind": "number"}
         if self.engine is not None:
-            with Session(self.engine) as db:
-                if facts.get("object") and facts.get("domain"):
-                    self.server_keys = enabled_fact_questions(db, facts).intersection(self.answers)
-                scenario_questions = workbook_scenario_questions(db, facts, matched_only=True)
-                active_scenarios = {key for key, _ in scenario_questions}
-                current = {key: value for key, value in previous.items()
-                           if value is not Skip.NA and (not key.startswith("workbook_") or key in active_scenarios)}
-                questions += scenario_prompts(db, {**facts, **current})
-                questions += scenario_questions + applicable_questions(db, {**facts, **current}, specs)
+            keys, extra, formats = yield partial(
+                _load_questions, self.engine, facts, previous, set(self.answers), keys
+            )
+            questions.extend(extra)
+            specs.update(formats)
+        self.server_keys = keys
         for name, box in self.answers.items():
             if name not in self.server_keys:
                 box.setCurrentIndex(0)
@@ -1005,12 +1052,12 @@ class MainWindow(QMainWindow):
     def _next_question(self) -> None:
         if self.current_question is None or not self._valid_answers():
             return
-        self.history.append(self.current_question)
-        self.run_analysis()
-        if self.current_question is None:
-            self.run_solutions()
+        if not self.background.busy:
+            self._start_analysis(advance=True)
 
     def _previous_question(self) -> None:
+        if self.background.busy:
+            self._invalidate_display()
         if self.history:
             if not self._valid_answers():
                 return
@@ -1056,6 +1103,8 @@ class MainWindow(QMainWindow):
 
     def reset_task(self) -> None:
         """Очистить только текущую сессию, не изменяя базу знаний."""
+        if self.background.busy:
+            self._invalidate_display()
         self.tabs.setCurrentIndex(0)
         self.input.clear()
         self.input.setFocus()
@@ -1068,23 +1117,31 @@ class MainWindow(QMainWindow):
         self.improving.setCurrentIndex(0)
         self.worsening.setCurrentIndex(0)
 
-    def _analyze(self) -> AnalysisSession:
-        threshold = self.fuzzy_threshold_field.value()
-        if self.engine is None:
-            return analyze(self.input.toPlainText(), fuzzy_threshold=threshold)
-        with Session(self.engine) as db:
+    @staticmethod
+    def _analyze(engine: Engine | None, text: str, threshold: float) -> AnalysisSession:
+        if engine is None:
+            return analyze(text, fuzzy_threshold=threshold)
+        with Session(engine) as db:
             terms = load_domain_terms(db)
             aliases = load_aliases(db)
             constructions = load_constructions(db)
-        return analyze(self.input.toPlainText(), terms,
+        return analyze(text, terms,
                        [*load_workbook_lexicon(), *aliases], fuzzy_threshold=threshold,
                        constructions=constructions)
 
     def run_analysis(self) -> None:
+        self._start_analysis()
+
+    def _start_analysis(self, *, advance: bool = False) -> None:
         self._invalidate_display()
         self._set_status("Анализ задачи…")
+        self.background.start(self._process(advance=advance))
+
+    def _process(self, *, advance: bool = False, solutions: bool = False) -> Steps:
         try:
-            session = self._analyze()
+            session: AnalysisSession = yield partial(
+                self._analyze, self.engine, self.input.toPlainText(), self.fuzzy_threshold_field.value()
+            )
         except (ValueError, SQLAlchemyError) as exc:
             self._set_status("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
@@ -1095,10 +1152,18 @@ class MainWindow(QMainWindow):
         self.last_analysis_facts = dict(session.facts)
         facts = self._facts_for(session.facts)
         self.requirements = task_requirements(session, self.overrides["limits"].text())
+        answered = self.current_question if advance else None
         try:
-            self._sync_custom_questions(facts)
+            yield from self._sync_custom_questions(facts)
         except SQLAlchemyError as exc:
             self._report_database_error(exc)
+            return
+        if answered is not None:
+            self.history.append(answered)
+            self._show_question()
+        if solutions or (advance and self.current_question is None):
+            self._set_status("Расчёт решений…")
+            yield from self._solutions(session, facts)
             return
         detected = session.facts.get("domain")
         self.overrides["domain"].setPlaceholderText(
@@ -1263,20 +1328,10 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self._invalidate_display()
         self._set_status("Расчёт решений…")
+        self.background.start(self._process(solutions=True))
+
+    def _solutions(self, session: AnalysisSession, facts: dict[str, object]) -> Steps:
         try:
-            session = self._analyze()
-        except (ValueError, SQLAlchemyError) as exc:
-            self._set_status("Ошибка анализа")
-            QMessageBox.warning(self, "Ошибка анализа", str(exc))
-            return
-        if not self._valid_answers():
-            self._set_status("Проверьте ответы")
-            return
-        self.last_analysis_facts = dict(session.facts)
-        facts = self._facts_for(session.facts)
-        self.requirements = task_requirements(session, self.overrides["limits"].text())
-        try:
-            self._sync_custom_questions(facts)
             facts.update({key: widget.currentData() for key, widget in self.answers.items()
                           if key in self.server_keys})
             facts.update({key: widget.currentData() for key, widget in self.custom_answers.items()})
@@ -1285,7 +1340,6 @@ class MainWindow(QMainWindow):
                 facts.pop(key)
             facts.update({key: facts[primary] for key, primary in self.same_questions.items()
                           if primary in facts})
-            matrix = None
             improving = self.improving.currentData()
             worsening = self.worsening.currentData()
             for name, selected in (("improving_parameter", improving),
@@ -1296,14 +1350,6 @@ class MainWindow(QMainWindow):
                 conflict = session.contradictions[0]
                 facts.setdefault("improving_parameter", conflict.improving)
                 facts.setdefault("worsening_parameter", conflict.worsening)
-            if self.engine is not None and improving is not None and worsening is not None:
-                with Session(self.engine) as db:
-                    matrix = lookup_matrix(db, improving, worsening)
-            rules = templates = None
-            if self.engine is not None:
-                with Session(self.engine) as db:
-                    rules, templates = load_expert_knowledge(db)
-                    self.principle_names.update({p.id: p.name for p in db.query(Principle)})
         except SQLAlchemyError as exc:
             self._report_database_error(exc)
             return
@@ -1333,11 +1379,16 @@ class MainWindow(QMainWindow):
         local = {key: {**self.confirmations.get(key, {}), **self.solution_measurements.get(key, {})}
                  for key in self.confirmations.keys() | self.solution_measurements.keys()}
         try:
-            result = solve(facts, matrix, mandatory_constraints_present=False,
-                           requirements=requirements, solution_facts=local,
-                           rules=rules, templates=templates, weights=self._session_weights(),
-                           threshold=self.threshold_field.value(),
-                           answers=self.scores, effects=self.effects, fact_labels=labels)
+            result, matrix, names = yield partial(
+                _calculate, self.engine, improving, worsening, facts,
+                requirements=requirements, solution_facts=deepcopy(local),
+                weights=self._session_weights(), threshold=self.threshold_field.value(),
+                answers=deepcopy(self.scores), effects=deepcopy(self.effects), fact_labels=labels,
+            )
+            self.principle_names.update(names)
+        except SQLAlchemyError as exc:
+            self._report_database_error(exc)
+            return
         except (ValueError, TypeError) as exc:
             self.output.setPlainText(f"Ошибка расчёта: {exc}")
             self._set_status("Ошибка расчёта")
@@ -1627,38 +1678,46 @@ class MainWindow(QMainWindow):
 
 
 
-def main() -> int:
-    app = QApplication(sys.argv)
-    app.setStyleSheet(STYLE)
-    # Инициализация запускается только в реальном сценарии приложения, не при
-    # создании окна в тестах. База хранит знания, но не введённые пользователем задачи.
-    from alembic.util.exc import CommandError
-    from sqlalchemy.orm import Session
-
-    from triz_dss.infrastructure.database import create_database_engine, data_directory, migrate
+def initialize_knowledge(engine: Engine) -> None:
+    """Подготовить стандартную базу при запуске или в изолированном тесте."""
+    from triz_dss.infrastructure.database import migrate
     from triz_dss.infrastructure.domain_repository import seed_domains
     from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
     from triz_dss.infrastructure.matrix_review import seed_classical_matrix
     from triz_dss.infrastructure.principle_reference import seed_principle_references
     from triz_dss.infrastructure.seed import seed_parameters, seed_principles
 
+    migrate(engine)
+    with Session(engine) as session:
+        seed_principles(session)
+        seed_principle_references(session)
+        seed_parameters(session)
+        seed_domains(session)
+        seed_classical_matrix(session)
+        seed_expert_knowledge(session)
+        session.commit()
+
+
+def main() -> int:
+    from alembic.util.exc import CommandError
+
+    from triz_dss.infrastructure.database import create_database_engine, data_directory
+
+    app = QApplication(sys.argv)
+    app.setStyleSheet(STYLE)
     try:
         engine = create_database_engine(data_directory() / "knowledge.sqlite3")
-        migrate(engine)
-        with Session(engine) as session:
-            seed_principles(session)
-            seed_principle_references(session)
-            seed_parameters(session)
-            seed_domains(session)
-            seed_classical_matrix(session)
-            seed_expert_knowledge(session)
-            session.commit()
+        initialize_knowledge(engine)
     except (OSError, SQLAlchemyError, CommandError, ValueError) as exc:
         QMessageBox.critical(None, "Ошибка базы знаний", str(exc))
         return 1
     window = MainWindow(engine)
     window.show()
-    return app.exec()
+    code = app.exec()
+    # Завершить активный шаг до уничтожения Qt и объектов сигналов.
+    QThreadPool.globalInstance().waitForDone()
+    engine.dispose()
+    return code
 
 
 if __name__ == "__main__":

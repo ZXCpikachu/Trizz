@@ -88,6 +88,7 @@ def test_gui_import_and_analysis(data, qtbot, monkeypatch, confirm):
     qtbot.waitUntil(window.import_button.isEnabled)
     window.input.setPlainText("CPU: улучшить теплоотвод")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     text = window.output.toPlainText()
     assert ("Область: электроника" in text) == confirm
     assert ("Объект: процессор" in text) == confirm
@@ -97,4 +98,5 @@ def test_gui_import_and_analysis(data, qtbot, monkeypatch, confirm):
         assert not window.custom_answers
     window.input.setPlainText("Для CPU нужно улучшить теплоотвод без увеличения шума")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert ("Цель: улучшить охлаждение процессора" in window.output.toPlainText()) == confirm

@@ -120,4 +120,5 @@ def test_physical_contradiction_is_shown_in_window(qtbot):
     qtbot.addWidget(window)
     window.input.setPlainText("Конструкция должна быть жёсткой при эксплуатации и гибкой при транспортировке.")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "потенциальное физическое" in window.output.toPlainText()

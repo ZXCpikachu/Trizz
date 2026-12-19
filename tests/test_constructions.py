@@ -108,5 +108,6 @@ def test_main_window_uses_saved_constructions(qtbot, tmp_path):
     qtbot.addWidget(window)
     window.input.setPlainText("Нужно снизить расход при сохранении скорости.")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert "потенциальное обобщённое" in window.output.toPlainText()
     engine.dispose()

@@ -23,6 +23,7 @@ def test_analysis_reports_db_error_instead_of_raising(qtbot, tmp_path, monkeypat
     monkeypatch.setattr("triz_dss.main.workbook_scenario_questions", _fail)
     window.input.setPlainText("Повысить производительность сервера")
     window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert messages
     assert messages[0][0] == "Ошибка базы знаний"
     assert "forced database error" in messages[0][1]
@@ -41,6 +42,7 @@ def test_solutions_report_db_error_instead_of_raising(qtbot, tmp_path, monkeypat
     window.input.setPlainText("Повысить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert messages
     assert messages[0][0] == "Ошибка базы знаний"
     engine.dispose()

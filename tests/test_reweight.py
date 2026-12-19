@@ -27,6 +27,7 @@ def test_weight_changes_do_not_reanalyze(qtbot, monkeypatch):
     window.input.setPlainText("Необходимо увеличить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.last_result is not None
     monkeypatch.setattr(window, "_analyze", lambda: (_ for _ in ()).throw(AssertionError("повторный анализ")))
     window.weight_fields["principle"].setValue(0)
@@ -68,6 +69,7 @@ def test_gui_all_zero_weights_and_restore(qtbot):
     window.input.setPlainText("Необходимо увеличить производительность сервера")
     window.answers["repeated_operations"].setCurrentIndex(1)
     window.run_solutions()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     for field in window.weight_fields.values():
         field.setValue(0)
     assert "Все веса равны нулю" in window.output.toPlainText()
