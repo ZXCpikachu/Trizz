@@ -916,8 +916,12 @@ class MainWindow(QMainWindow):
             specs["session_priorities"] = {"kind": "multiple", "options": list(self.weight_names.values())}
         known = {req.condition["fact"] for req in self.requirements if req.id.startswith("numeric_")}
         for key, pattern, prompt_text in (
-            ("cost_rub", r"\bбюджет\w*", "Какой максимальный бюджет допустим, в рублях?"),
-            ("duration_s", r"\b(?:срок\w*|ограничен\w* по времени|лимит времени)",
+            ("cost_rub", r"\bбюджет(?:а|у|ом|е|ы|ов)?\b"
+             r"(?!\s*(?:[—–:-]\s*)?(?:не\s*ограничен\w*|без\s+ограничений|любой)\b)",
+             "Какой максимальный бюджет допустим, в рублях?"),
+            ("duration_s", r"\b(?:срок(?:а|и|ов|ам|ами|у|ом|ах|е)?\b"
+             r"(?!\s+(?:службы|годности|хранения|эксплуатации)\b)"
+             r"|ограничен\w* по времени|лимит времени)",
              "Какое максимальное время допустимо, в секундах?"),
         ):
             if key not in known and re.search(pattern, text, re.IGNORECASE):
@@ -1027,9 +1031,12 @@ class MainWindow(QMainWindow):
         category, reason = self.question_meta.get(
             self.current_question or "", ("Уточнение", "Влияет на подбор решения.")
         )
-        self.question_header.setText(
-            "Все вопросы отвечены" if done else f"Вопрос {position} из {total}"
-        )
+        header = f"Вопрос {position} из {total}"
+        if done:
+            widgets = {**self.answers, **self.custom_answers}
+            missing = sum(widgets[key].currentData() is None for key in active)
+            header = f"Опрос завершён. Без ответа: {missing}" if missing else "Опрос завершён"
+        self.question_header.setText(header)
         self.question_category.setText(category)
         self.question_reason.setText(reason)
         self.question_progress.setRange(0, max(total, 1))

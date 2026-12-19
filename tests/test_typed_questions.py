@@ -202,3 +202,34 @@ def test_standard_fact_on_non_server_rule(qtbot, tmp_path):
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert "OPS" in w.solution_choices
     engine.dispose()
+
+
+@pytest.mark.parametrize("detail,expected", [
+    ("Бюджет не ограничен.", set()),
+    ("Срок службы оборудования 5 лет.", set()),
+    ("Срок годности 10 дней. Бюджет ограничен.", {"limit_cost_rub"}),
+    ("Бюджет неограничен. Срок службы 5 лет. Есть срок поставки.", {"limit_duration_s"}),
+    ("Бюджет и сроки ограничены.", {"limit_cost_rub", "limit_duration_s"}),
+])
+def test_limit_question_context(qtbot, detail, expected):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.input.setPlainText("Повысить производительность сервера. " + detail)
+    w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    assert {key for key in w.custom_answers if key.startswith("limit_")} == expected
+
+
+def test_skipped_context_is_not_answered(qtbot):
+    w = MainWindow()
+    qtbot.addWidget(w)
+    w.input.setPlainText("Нужна помощь с задачей")
+    w.run_analysis()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    for key in ("basic_domain", "basic_object", "basic_goal"):
+        assert w.current_question == key
+        w.next_button.click()
+        qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    assert w.question_header.text() == "Опрос завершён. Без ответа: 3"
+    assert w.unknown_context == ["Область", "Объект", "Цель"]
+    assert not w.solution_choices
