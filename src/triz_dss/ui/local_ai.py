@@ -1,0 +1,2027 @@
+"""Единый контроллер ИИ-анализа и его панели.
+
+Модуль не запускает модель сам: по явному действию пользователя он запускает
+worker через ``LocalAIWorkerProcess`` (QProcess), показывает карточку задачи,
+уточнения по одному вопросу, прогресс/отмену, карточки решений и ручной рейтинг.
+Панели настройки, прогресса, уточнений и результатов переиспользуются главным
+окном (вкладка «База знаний → Настройки ИИ», «Результаты» и блок задачи).
+"""
+
+from __future__ import annotations
+
+import re
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
+
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtWidgets import (
+    QButtonGroup,
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFrame,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QLineEdit,
+    QProgressBar,
+    QPushButton,
+    QRadioButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from triz_dss.application.feasibility import (
+    FEASIBILITY_LABELS,
+    FeasibilityAudit,
+    FeasibilityStatus,
+)
+from triz_dss.application.local_ai import (
+    CRITERIA,
+    CRITERIA_LABELS,
+    MODEL_IDEA_ID_RE,
+    MODEL_IDEA_SOURCE,
+    PROVIDER_ENV_KEYS,
+    PROVIDER_LABELS,
+    STAGE_LABELS,
+    AnswerGroup,
+    AnswerItem,
+    CancelledMessage,
+    ClarificationMessage,
+    ConstraintStatus,
+    ErrorMessage,
+    LLMProvider,
+    LocalAIResult,
+    MethodRating,
+    MethodResult,
+    PreliminaryEstimate,
+    ProgressMessage,
+    ProviderCheckMessage,
+    RecommendationStatus,
+    ResultMessage,
+    RuntimeStatus,
+    TaskCard,
+    TaskCardMessage,
+    TaskContextEdits,
+    build_answer_summary,
+    build_method_ratings,
+    determine_winner,
+    explain_audit_refs,
+    preliminary_scores_for,
+    task_digest,
+)
+from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
+from triz_dss.infrastructure.local_ai import LocalAIWorkerProcess, resolve_api_key
+
+KIND_LABELS = {
+    "rule": "правило",
+    "effect": "эффект",
+    "principle": "приём",
+    "method": "метод",
+    "mechanism": "механизм",
+}
+VERDICT_LABELS = {
+    "supported": "supported (по оценке модели условия подтверждены)",
+    "conditional": "conditional (по оценке модели условно, нужны данные/проверка)",
+    "not_applicable": "not_applicable (по оценке модели неприменимо)",
+}
+_RUNNING_PROGRESS = {
+    "analysis": 0,
+    "retrieval": 1,
+    "selection": 2,
+    "clarification": 2,
+    "application": 3,
+    "critique": 4,
+}
+_DONE_PROGRESS = {
+    "analysis": 1,
+    "retrieval": 2,
+    "selection": 3,
+    "clarification": 3,
+    "application": 4,
+    "critique": 5,
+}
+_STATUS_TITLES = {
+    RecommendationStatus.recommended: "рекомендовано",
+    RecommendationStatus.conditional: "условно применимо",
+    RecommendationStatus.not_recommended: "не рекомендовано",
+    RecommendationStatus.excluded: "исключено",
+}
+
+_FEASIBILITY_COLORS = {
+    FeasibilityStatus.applicable: "#1b5e20",
+    FeasibilityStatus.conditional: "#8a5a00",
+    FeasibilityStatus.not_applicable: "#b00020",
+}
+
+ANSWER_YES = "Да"
+ANSWER_NO = "Нет"
+ANSWER_UNKNOWN = "Неизвестно"
+
+
+@dataclass
+class AnswerChoice:
+    """Пара эксклюзивных радиокнопок «Да»/«Нет» (совместимый вспомогательный тип)."""
+
+    question: str
+    yes: QRadioButton
+    no: QRadioButton
+    group: QButtonGroup
+    reset: QPushButton
+
+    def value(self) -> str:
+        if self.yes.isChecked():
+            return ANSWER_YES
+        if self.no.isChecked():
+            return ANSWER_NO
+        return ""
+
+    def reset_value(self) -> None:
+        self.group.setExclusive(False)
+        self.yes.setChecked(False)
+        self.no.setChecked(False)
+        self.group.setExclusive(True)
+
+
+_TEXT_MODEL_IDEA_ID_RE = re.compile(r"IDEA-\d{3}")
+
+
+def _strip_model_ids(value: str) -> str:
+    """Убрать технические IDEA-NNN из видимого текста, не трогая содержимое."""
+    return " ".join(_TEXT_MODEL_IDEA_ID_RE.sub("", str(value)).split())
+
+
+def _plain_label(text: str = "", object_name: str | None = None) -> QLabel:
+    label = QLabel()
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    if object_name:
+        label.setObjectName(object_name)
+    label.setText(text)
+    return label
+
+
+def _bullets(values: list[str]) -> str:
+    if not values:
+        return "—"
+    return "\n".join(f"• {value}" for value in values)
+
+
+def _clear_layout(layout: QLayout) -> None:
+    while layout.count():
+        item = layout.takeAt(0)
+        if item is None:
+            continue
+        widget = item.widget()
+        if widget is not None:
+            widget.setParent(None)
+            widget.deleteLater()
+        child_layout = item.layout()
+        if child_layout is not None:
+            _clear_layout(child_layout)
+
+
+def _task_card_lines(card: TaskCard) -> str:
+    lines = [
+        "Текущая структурированная карточка задачи (предложения модели; поля слева — приоритетнее):",
+    ]
+    for label, value in (
+        ("Предметная область", card.domain),
+        ("Объект", card.object),
+        ("Цель", card.goal),
+        ("Условия", "; ".join(card.conditions)),
+        ("Ограничения", "; ".join(card.constraints)),
+        ("Ресурсы", "; ".join(card.resources)),
+        ("Техническое противоречие", card.technical_contradiction),
+        ("Физическое противоречие", card.physical_contradiction),
+        ("Идеальный конечный результат", card.ideal_result),
+        ("Неизвестно", "; ".join(card.unknowns)),
+    ):
+        if value:
+            lines.append(f"• {label}: {value}")
+    return "\n".join(lines)
+
+
+def _is_non_catalog_method(method: Any) -> bool:
+    """Внутренняя проверка происхождения без показа технических меток пользователю."""
+    origin = getattr(method, "origin", None)
+    if origin is not None:
+        return bool(origin == "model")
+    return (
+        getattr(method, "kind", "") == "idea"
+        or getattr(method, "source", "") == MODEL_IDEA_SOURCE
+        or bool(MODEL_IDEA_ID_RE.fullmatch(str(getattr(method, "id", ""))))
+    )
+
+
+def _method_display_ref(method: Any) -> str:
+    """Видимое имя решения: каталожный ID сохраняется, для некаталожных — название."""
+    if _is_non_catalog_method(method):
+        return str(method.name)
+    return f"{method.id} — {method.name}"
+
+
+class LocalAITab(QWidget):
+    """Единый контроллер ИИ-сценария с переиспользуемыми панелями.
+
+    В автономном режиме (``embedded=False``) панели размещаются внутри этого
+    виджета. В главном окне (``embedded=True``) панели ``settings_widget``,
+    ``progress_widget``, ``questions_widget`` и ``results_widget`` извлекаются
+    и встраиваются в «Базу знаний» и «Результаты». Уточнения находятся
+    в прокручиваемой области результатов сразу после прогресса.
+    """
+
+    question_ready = Signal()
+
+    def __init__(
+        self,
+        task_provider: Callable[[], str],
+        backend: LocalAIWorkerProcess | None = None,
+        parent: QWidget | None = None,
+        *,
+        embedded: bool = False,
+        edits_provider: Callable[[], TaskContextEdits | None] | None = None,
+        task_card_handler: Callable[[TaskCard], None] | None = None,
+        notice_label: QLabel | None = None,
+    ) -> None:
+        super().__init__(parent)
+        self.task_provider = task_provider
+        self.edits_provider = edits_provider
+        self.task_card_handler = task_card_handler
+        self.backend: Any = backend if backend is not None else LocalAIWorkerProcess(parent=self)
+        self.embedded = embedded
+        self._generation = 0
+        self._request_generation = -1
+        self._request_id: str | None = None
+        self._task_at_start: str | None = None
+        self._running = False
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = False
+        self._last_clarification_round = 0
+        self._checking = False
+        self._check_request_id: str | None = None
+        self._status = RuntimeStatus(available=False, message="Проверка компонентов…")
+        self._current_result: LocalAIResult | None = None
+        self._clarification: ClarificationMessage | None = None
+        self._task_card: TaskCard | None = None
+        self._round_items: list[tuple[str, str, str]] = []
+        self._round_index = 0
+        self._round_answers: dict[tuple[str, str], str] = {}
+        self._answer_history: list[str] = []
+        self._confirmed_checks: dict[str, list[QCheckBox]] = {}
+        self._confirmed_labels: dict[str, QLabel] = {}
+        self._constraint_combos: dict[str, QComboBox] = {}
+        self._criteria_spins: dict[str, dict[str, QDoubleSpinBox]] = {}
+        self._rating_labels: dict[str, QLabel] = {}
+        self._recommendation_labels: dict[str, QLabel] = {}
+        self._preliminary_labels: dict[str, dict[str, QLabel]] = {}
+        self._feasibility_headers: dict[str, QLabel] = {}
+        self._feasibility_reasons: dict[str, QLabel] = {}
+        self._method_cards: dict[str, QGroupBox] = {}
+        self._manual_review_confirmed = False
+
+        self._build_panels(notice_label)
+        if not embedded:
+            self.start_button.show()
+            outer = QVBoxLayout(self)
+            outer.setContentsMargins(16, 16, 16, 16)
+            outer.setSpacing(12)
+            outer.addWidget(self.settings_widget)
+            outer.addWidget(self.progress_widget)
+            outer.addWidget(self.questions_widget)
+            outer.addWidget(self.results_widget)
+            outer.addStretch(1)
+
+        self._connect_backend(self.backend)
+        self._update_provider_ui()
+        self._update_controls()
+        self._refresh_availability()
+
+    def _connect_backend(self, backend: Any) -> None:
+        backend.progress.connect(self._on_progress)
+        backend.clarification.connect(self._on_clarification)
+        backend.result.connect(self._on_result)
+        backend.error.connect(self._on_error)
+        backend.cancelled.connect(self._on_cancelled)
+        backend.finished.connect(self._on_finished)
+        task_card_signal = getattr(backend, "task_card", None)
+        if task_card_signal is not None and hasattr(task_card_signal, "connect"):
+            task_card_signal.connect(self._on_task_card)
+        provider_check_signal = getattr(backend, "provider_check", None)
+        if provider_check_signal is not None and hasattr(provider_check_signal, "connect"):
+            provider_check_signal.connect(self._on_provider_check)
+
+    def set_backend(self, backend: Any) -> None:
+        """Подключить другой backend (используется тестами с fake worker)."""
+        self.backend = backend
+        self._connect_backend(backend)
+        self._refresh_availability()
+        self._update_controls()
+
+    # ------------------------------------------------------------------ panels
+    def _build_panels(self, notice_label: QLabel | None) -> None:
+        # --- settings panel (База знаний → Настройки ИИ) ---
+        self.settings_widget = QWidget()
+        self.settings_widget.setObjectName("localAiSettings")
+        settings_layout = QVBoxLayout(self.settings_widget)
+        settings_layout.setContentsMargins(0, 0, 0, 0)
+        settings_layout.setSpacing(10)
+        heading = _plain_label("Настройки ИИ-анализа")
+        heading.setObjectName("heading")
+        settings_layout.addWidget(heading)
+        hint = _plain_label(
+            "Основной сценарий «Проанализировать задачу» использует локальный Qwen3-8B "
+            "офлайн. Детерминированный расчёт доступен как явный режим «Без ИИ». "
+            "Облачный провайдер выбирается только осознанно; ключ хранится в памяти сеанса."
+        )
+        hint.setObjectName("hint")
+        settings_layout.addWidget(hint)
+
+        provider_row = QHBoxLayout()
+        provider_row.addWidget(_plain_label("Режим модели:"))
+        self.provider_combo = QComboBox()
+        for provider in (LLMProvider.local, LLMProvider.opencode_go, LLMProvider.deepseek):
+            self.provider_combo.addItem(PROVIDER_LABELS[provider], provider.value)
+        self.provider_combo.setAccessibleName("Режим модели")
+        self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
+        provider_row.addWidget(self.provider_combo)
+        provider_row.addStretch(1)
+        settings_layout.addLayout(provider_row)
+
+        self.cloud_box = QWidget()
+        cloud_layout = QVBoxLayout(self.cloud_box)
+        cloud_layout.setContentsMargins(0, 0, 0, 0)
+        self.cloud_warning = _plain_label("")
+        self.cloud_warning.setObjectName("hint")
+        cloud_layout.addWidget(self.cloud_warning)
+        key_row = QHBoxLayout()
+        key_row.addWidget(_plain_label("Ключ API:"))
+        self.api_key_edit = QLineEdit()
+        self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.api_key_edit.setMaxLength(512)
+        self.api_key_edit.setClearButtonEnabled(True)
+        self.api_key_edit.setAccessibleName("Ключ API (только память сеанса)")
+        self.api_key_edit.textChanged.connect(lambda _text: self._update_controls())
+        key_row.addWidget(self.api_key_edit, 1)
+        cloud_layout.addLayout(key_row)
+        self.key_hint = _plain_label("")
+        self.key_hint.setObjectName("hint")
+        cloud_layout.addWidget(self.key_hint)
+        self.cloud_confirm = QCheckBox("")
+        self.cloud_confirm.setChecked(False)
+        self.cloud_confirm.toggled.connect(lambda _checked: self._update_controls())
+        cloud_layout.addWidget(self.cloud_confirm)
+        self.check_connection_button = QPushButton("Проверить подключение")
+        self.check_connection_button.clicked.connect(self.check_connection)
+        cloud_layout.addWidget(self.check_connection_button)
+        self.cloud_box.hide()
+        settings_layout.addWidget(self.cloud_box)
+
+        status_row = QHBoxLayout()
+        self.status_label = _plain_label("Проверка компонентов…")
+        status_row.addWidget(self.status_label, 1)
+        self.recheck_button = QPushButton("Проверить компоненты")
+        self.recheck_button.clicked.connect(self._refresh_availability)
+        status_row.addWidget(self.recheck_button)
+        settings_layout.addLayout(status_row)
+        settings_layout.addStretch(1)
+
+        # --- progress panel (Результаты) ---
+        self.progress_widget = QWidget()
+        self.progress_widget.setObjectName("localAiProgress")
+        progress_layout = QVBoxLayout(self.progress_widget)
+        progress_layout.setContentsMargins(0, 0, 0, 0)
+        progress_layout.setSpacing(6)
+        controls = QHBoxLayout()
+        self.stage_label = _plain_label("Ожидание запуска.")
+        self.stage_label.setObjectName("hint")
+        self.stage_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        self.start_button = QPushButton("Запустить локальный анализ")
+        self.start_button.setMinimumHeight(36)
+        self.start_button.clicked.connect(self.start_analysis)
+        self.start_button.hide()
+        self.cancel_button = QPushButton("Отменить")
+        self.cancel_button.setMinimumHeight(32)
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self.cancel_analysis)
+        controls.addWidget(self.start_button)
+        controls.addWidget(self.cancel_button)
+        controls.addStretch(1)
+        progress_layout.addLayout(controls)
+        self.progress_bar = QProgressBar()
+        self.progress_bar.setRange(0, 5)
+        self.progress_bar.setValue(0)
+        self.progress_bar.setFormat("%v из %m этапов")
+        progress_layout.addWidget(self.progress_bar)
+        progress_layout.addWidget(self.stage_label)
+        self.notice = notice_label if notice_label is not None else _plain_label("")
+        self.notice.setObjectName("status")
+        if notice_label is None:
+            progress_layout.addWidget(self.notice)
+
+        # --- questions panel (под «Сведениями о задаче») ---
+        self.questions_widget = QWidget()
+        questions_layout = QVBoxLayout(self.questions_widget)
+        questions_layout.setContentsMargins(0, 0, 0, 0)
+        questions_layout.setSpacing(8)
+        self.user_box = QGroupBox("Сообщено пользователем")
+        user_layout = QVBoxLayout(self.user_box)
+        self.user_text = _plain_label("Текст задачи ещё не передан.")
+        user_layout.addWidget(self.user_text)
+        questions_layout.addWidget(self.user_box)
+        if self.embedded:
+            self.user_box.hide()
+
+        self.clarification_box = QGroupBox("Уточнения по задаче")
+        clarification_layout = QVBoxLayout(self.clarification_box)
+        clarification_note = _plain_label(
+            "Вопросы задаются по одному. Выберите «Да» (подтверждаю условие), «Нет» "
+            "(отрицаю условие) или «Неизвестно» и нажмите «Продолжить». Следующий раунд "
+            "модель формирует с учётом всех ответов и ваших правок. «Завершить досрочно» "
+            "останавливает уточнения; ручные оценки и правки не сбрасываются."
+        )
+        clarification_note.setObjectName("hint")
+        self.clarification_analysis = _plain_label("")
+        self.question_progress = _plain_label("")
+        self.question_progress.setObjectName("hint")
+        clarification_layout.addWidget(self.question_progress)
+        self.question_label = _plain_label("")
+        self.question_label.setObjectName("questionHeader")
+        clarification_layout.addWidget(self.question_label)
+        answer_row = QHBoxLayout()
+        self._answer_button_group = QButtonGroup(self.clarification_box)
+        self._answer_button_group.setExclusive(True)
+        self.yes_button = QRadioButton(ANSWER_YES)
+        self.no_button = QRadioButton(ANSWER_NO)
+        self.unknown_button = QRadioButton(ANSWER_UNKNOWN)
+        for button in (self.yes_button, self.no_button, self.unknown_button):
+            self._answer_button_group.addButton(button)
+            answer_row.addWidget(button)
+        self.unknown_button.setChecked(True)
+        answer_row.addStretch(1)
+        clarification_layout.addLayout(answer_row)
+        clarification_buttons = QHBoxLayout()
+        self.continue_button = QPushButton("Продолжить")
+        self.continue_button.setEnabled(False)
+        self.continue_button.clicked.connect(self._continue_round)
+        self.finish_button = QPushButton("Завершить досрочно")
+        self.finish_button.setEnabled(False)
+        self.finish_button.clicked.connect(self._finish_early)
+        self.skip_button = self.finish_button
+        clarification_buttons.addWidget(self.continue_button)
+        clarification_buttons.addWidget(self.finish_button)
+        clarification_buttons.addStretch(1)
+        clarification_layout.addLayout(clarification_buttons)
+        clarification_layout.addWidget(clarification_note)
+        self.analysis_toggle = QCheckBox("Показать разбор задачи")
+        self.analysis_toggle.toggled.connect(self.clarification_analysis.setVisible)
+        self.analysis_toggle.setVisible(self.embedded)
+        self.clarification_analysis.setVisible(not self.embedded)
+        clarification_layout.addWidget(self.analysis_toggle)
+        clarification_layout.addWidget(self.clarification_analysis)
+        self.clarification_methods = QWidget()
+        self.clarification_methods_layout = QVBoxLayout(self.clarification_methods)
+        self.clarification_methods_layout.setContentsMargins(0, 0, 0, 0)
+        self.clarification_methods.hide()
+        clarification_layout.addWidget(self.clarification_methods)
+        self.clarification_box.hide()
+        questions_layout.addWidget(self.clarification_box)
+
+        # --- results panel (Результаты) ---
+        self.results_widget = QScrollArea()
+        self.results_widget.setObjectName("localAiResults")
+        self.results_widget.setFrameShape(QFrame.Shape.NoFrame)
+        self.results_widget.setWidgetResizable(True)
+        self.results_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        results_content = QWidget()
+        results_layout = QVBoxLayout(results_content)
+        results_layout.setContentsMargins(0, 0, 0, 0)
+        results_layout.setSpacing(10)
+        self.results_widget.setWidget(results_content)
+        if self.embedded:
+            results_layout.addWidget(self.questions_widget)
+        self.result_box = QGroupBox("Результат ИИ-анализа (черновик, требует проверки)")
+        result_layout = QVBoxLayout(self.result_box)
+        self.result_warning = _plain_label("")
+        self.result_warning.setObjectName("status")
+        self.result_warning.hide()
+        result_layout.addWidget(self.result_warning)
+        self.solution_count = _plain_label("", object_name="solutionCount")
+        result_layout.addWidget(self.solution_count)
+        self.answer_summary = _plain_label("", object_name="answerSummary")
+        self.answer_summary.hide()
+        result_layout.addWidget(self.answer_summary)
+        self.analysis_label = _plain_label("")
+        result_layout.addWidget(self.analysis_label)
+        self.methods_widget = QWidget()
+        self.methods_layout = QVBoxLayout(self.methods_widget)
+        self.methods_layout.setContentsMargins(0, 0, 0, 0)
+        result_layout.addWidget(self.methods_widget)
+        rating_heading = _plain_label("Сравнение и рейтинг решений")
+        rating_heading.setObjectName("heading")
+        result_layout.addWidget(rating_heading)
+        rating_hint = _plain_label(
+            "Предварительная сортировка использует единый engine.ranking.rank и "
+            "DEFAULT_WEIGHTS: оценки 0…1 задаёт ИИ предварительно (их можно изменить) "
+            "или пользователь; «неизвестно» не считается нулём. Для ресурсоёмкости, "
+            "сложности и рисков 1 — максимум затрат/сложности/риска; инверсию выполняет "
+            "только rank. Все варианты сравниваются без бонуса за источник. Итоговая "
+            "рекомендация формируется только после вашей ручной проверки ограничений."
+        )
+        rating_hint.setObjectName("hint")
+        result_layout.addWidget(rating_hint)
+        self.confirm_review_button = QPushButton("Подтвердить ручную проверку ограничений")
+        self.confirm_review_button.setCheckable(True)
+        self.confirm_review_button.setChecked(False)
+        self.confirm_review_button.toggled.connect(self._on_review_confirmed)
+        result_layout.addWidget(self.confirm_review_button)
+        self.rating_summary = _plain_label("")
+        result_layout.addWidget(self.rating_summary)
+        self.rejected_toggle = QPushButton("Отклонённые решения (0) — показать")
+        self.rejected_toggle.setCheckable(True)
+        self.rejected_toggle.setChecked(False)
+        self.rejected_toggle.toggled.connect(self._toggle_rejected)
+        self.rejected_toggle.hide()
+        result_layout.addWidget(self.rejected_toggle)
+        self.rejected_widget = QWidget()
+        self.rejected_layout = QVBoxLayout(self.rejected_widget)
+        self.rejected_layout.setContentsMargins(0, 0, 0, 0)
+        self.rejected_layout.setSpacing(8)
+        self.rejected_widget.hide()
+        result_layout.addWidget(self.rejected_widget)
+        self.result_box.hide()
+        results_layout.addWidget(self.result_box)
+        results_layout.addStretch(1)
+
+    # ------------------------------------------------------------------ provider
+    def _provider(self) -> LLMProvider:
+        data = self.provider_combo.currentData()
+        try:
+            return LLMProvider(data)
+        except (TypeError, ValueError):
+            return LLMProvider.local
+
+    def _provider_key(self) -> str | None:
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            return None
+        return resolve_api_key(provider, self.api_key_edit.text())
+
+    def _update_provider_ui(self) -> None:
+        provider = self._provider()
+        is_cloud = provider is not LLMProvider.local
+        self.cloud_box.setVisible(is_cloud)
+        if not is_cloud:
+            self.cloud_warning.setText("")
+            self.key_hint.setText("")
+            self.cloud_confirm.setText("")
+            self.api_key_edit.setPlaceholderText("")
+            return
+        label = PROVIDER_LABELS[provider]
+        env_name = PROVIDER_ENV_KEYS[provider]
+        self.cloud_warning.setText(
+            f"Внимание: в режиме «{label}» текст задачи, уточнения пользователя и карточки "
+            "каталога отправляются во внешний сервис по сети; возможны расходы по вашему "
+            f"ключу/тарифу. Ключ хранится только в памяти сеанса или берётся из {env_name}; "
+            "он не записывается в файлы, логи и аргументы процесса. Ответы модели — "
+            "предположения. Локальный Qwen и режим «Без ИИ» не меняются."
+        )
+        self.api_key_edit.setPlaceholderText(f"Ключ API (пусто — использовать {env_name})")
+        self.key_hint.setText(
+            f"Ключ не сохраняется. Если поле пустое, используется переменная {env_name}."
+        )
+        self.cloud_confirm.setText(
+            f"Подтверждаю отправку задачи, уточнений и карточек в «{label}» и возможные расходы."
+        )
+
+    def _on_provider_changed(self, _index: int = 0) -> None:
+        was_active = self._running or self._checking
+        if was_active:
+            try:
+                self.backend.cancel()
+            except Exception:  # noqa: BLE001, S110 — отмена при смене режима
+                pass
+        self._generation += 1
+        self._request_id = None
+        self._request_generation = -1
+        self._awaiting_answers = False
+        self._clarification = None
+        self._checking = False
+        self._check_request_id = None
+        self._clear_clarification_ui()
+        self._clear_result_ui()
+        self.api_key_edit.clear()
+        self.cloud_confirm.setChecked(False)
+        self.user_text.setText("Текст задачи ещё не передан.")
+        self.progress_bar.setValue(0)
+        self.stage_label.setText(
+            "Режим модели изменён: прежний запуск отменён, результаты и подтверждения сброшены."
+            if was_active
+            else "Режим модели изменён: прежние результаты и подтверждения сброшены."
+        )
+        self.notice.setText("")
+        self._update_provider_ui()
+        self._refresh_availability()
+        self._update_controls()
+
+    # ------------------------------------------------------------------ status
+    def _refresh_availability(self) -> RuntimeStatus:
+        provider = self._provider()
+        try:
+            refresh = getattr(self.backend, "refresh_availability", None)
+            query = refresh if callable(refresh) else self.backend.availability
+            if provider is LLMProvider.local:
+                status = query()
+            else:
+                try:
+                    status = query(provider)
+                except TypeError:
+                    status = query()
+        except Exception as exc:  # noqa: BLE001 — сбой проверки не должен ломать окно
+            if provider is LLMProvider.local:
+                message = (
+                    f"Локальный ИИ недоступен: {exc}. Детерминированный режим "
+                    "«Без ИИ» доступен."
+                )
+            else:
+                message = (
+                    f"Режим {PROVIDER_LABELS[provider]} недоступен: {exc}. "
+                    "Детерминированный режим «Без ИИ» доступен."
+                )
+            status = RuntimeStatus(
+                available=False,
+                missing=[str(exc)],
+                message=message,
+            )
+        self._status = status
+        self.status_label.setText(status.message)
+        self._update_controls()
+        return self._status
+
+    def _update_controls(self) -> None:
+        provider = self._provider()
+        is_cloud = provider is not LLMProvider.local
+        key_present = bool(self._provider_key()) if is_cloud else False
+        can_start = (
+            self._status.available
+            and not self._running
+            and not self._checking
+            and (not is_cloud or (key_present and self.cloud_confirm.isChecked()))
+        )
+        self.start_button.setEnabled(can_start)
+        self.cancel_button.setEnabled(self._running or self._checking)
+        self.recheck_button.setEnabled(not self._running and not self._checking)
+        self.continue_button.setEnabled(self._awaiting_answers and self._running)
+        self.finish_button.setEnabled(self._awaiting_answers and self._running)
+        self.yes_button.setEnabled(self._awaiting_answers and self._running)
+        self.no_button.setEnabled(self._awaiting_answers and self._running)
+        self.unknown_button.setEnabled(self._awaiting_answers and self._running)
+        self.provider_combo.setEnabled(not self._running and not self._checking)
+        self.check_connection_button.setEnabled(
+            is_cloud and key_present and not self._running and not self._checking
+        )
+        self.cloud_confirm.setEnabled(not self._running and not self._checking)
+        self.confirm_review_button.setEnabled(self._current_result is not None)
+
+    # ------------------------------------------------------------------ task changes
+    def task_changed(self) -> None:
+        """Задача изменена: отменить запуск и сбросить результаты/подтверждения."""
+        self._generation += 1
+        was_active = self._running or self._checking
+        if was_active:
+            try:
+                self.backend.cancel()
+            except Exception:  # noqa: BLE001, S110 — отмена при смене задачи
+                pass
+        self._request_id = None
+        self._request_generation = -1
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self._clarification = None
+        self._task_card = None
+        self._checking = False
+        self._check_request_id = None
+        self._clear_clarification_ui()
+        self._clear_result_ui()
+        self.user_text.setText("Текст задачи ещё не передан.")
+        self.stage_label.setText(
+            "Задача изменена: прежний ИИ-анализ отменён, результаты и подтверждения сброшены."
+            if was_active
+            else "Задача изменена: прежние результаты и подтверждения сброшены."
+        )
+        self.progress_bar.setValue(0)
+        self.notice.setText("")
+        self._update_controls()
+
+    def suspend(self) -> None:
+        """Изолировать режим: отменить активный запуск и исключить поздние события."""
+        self._generation += 1
+        self._request_id = None
+        self._request_generation = -1
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self._clarification = None
+        self._task_card = None
+        self._running = False
+        self._checking = False
+        self._check_request_id = None
+        self._clear_clarification_ui()
+        self._clear_result_ui()
+        self.clarification_box.hide()
+        self.user_text.setText("Текст задачи ещё не передан.")
+        self.progress_bar.setValue(0)
+        self.stage_label.setText("Ожидание запуска.")
+        self.notice.setText("")
+        try:
+            self.backend.cancel()
+        except Exception:  # noqa: BLE001, S110 — отмена при смене режима
+            pass
+        self._update_controls()
+
+    def set_panels_visible(self, visible: bool) -> None:
+        """Показать/скрыть панели ИИ при переключении режима главного окна."""
+        if not visible:
+            self.suspend()
+        self.progress_widget.setVisible(visible)
+        self.questions_widget.setVisible(visible)
+        self.results_widget.setVisible(visible)
+        if visible:
+            self._update_controls()
+
+    def shutdown(self) -> None:
+        try:
+            self.backend.shutdown()
+        except Exception:  # noqa: BLE001, S110 — закрытие окна не должно падать
+            pass
+        self.api_key_edit.clear()
+        self._running = False
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self._checking = False
+        self._check_request_id = None
+        self._request_id = None
+
+    # ------------------------------------------------------------------ start/cancel
+    def availability_problem(self) -> str | None:
+        """Понятная причина недоступности без молчаливой подмены режима."""
+        status = self._refresh_availability()
+        if status.available:
+            return None
+        return status.message
+
+    def _collect_edits(self) -> TaskContextEdits | None:
+        if self.edits_provider is None:
+            return None
+        try:
+            edits = self.edits_provider()
+        except Exception:  # noqa: BLE001 — правки не должны ломать запуск
+            return None
+        return edits
+
+    def start_analysis(self) -> None:
+        if self._running or self._checking or bool(getattr(self.backend, "busy", False)):
+            self.notice.setText("Запрос уже выполняется; параллельный запуск запрещён.")
+            return
+        provider = self._provider()
+        is_cloud = provider is not LLMProvider.local
+        api_key: str | None = None
+        if is_cloud:
+            api_key = self._provider_key()
+            if not api_key:
+                env_name = PROVIDER_ENV_KEYS[provider]
+                self.notice.setText(
+                    f"Не задан ключ API для режима {PROVIDER_LABELS[provider]}. "
+                    f"Введите ключ в поле или задайте переменную {env_name}."
+                )
+                return
+            if not self.cloud_confirm.isChecked():
+                self.notice.setText(
+                    "Подтвердите отправку задачи, уточнений и карточек во внешний сервис "
+                    "и возможные расходы."
+                )
+                return
+        task = self.task_provider().strip()
+        if not task:
+            self.notice.setText("Сначала введите задачу в поле описания задачи.")
+            return
+        status = self._refresh_availability()
+        if not status.available:
+            self.notice.setText(status.message)
+            return
+        self._generation += 1
+        request_id = uuid.uuid4().hex
+        self._reset_all_state()
+        self._request_id = request_id
+        self._request_generation = self._generation
+        self._task_at_start = task
+        self._running = True
+        self._update_controls()
+        self.progress_bar.setValue(0)
+        if is_cloud:
+            self.stage_label.setText(f"Запуск ИИ-анализа через {PROVIDER_LABELS[provider]}…")
+        else:
+            self.stage_label.setText("Запуск локального ИИ-анализа…")
+        self.notice.setText("")
+        self.user_text.setText(task)
+        edits = self._collect_edits()
+        try:
+            kwargs: dict[str, Any] = {}
+            if is_cloud:
+                kwargs["provider"] = provider
+                kwargs["api_key"] = api_key
+            if edits is not None:
+                kwargs["user_edits"] = edits
+            try:
+                self.backend.start_analysis(request_id, task, **kwargs)
+            except TypeError:
+                legacy_kwargs = {
+                    key: value for key, value in kwargs.items() if key != "user_edits"
+                }
+                self.backend.start_analysis(request_id, task, **legacy_kwargs)
+        except Exception as exc:  # noqa: BLE001 — ошибка запуска показывается понятно
+            self._running = False
+            self._request_id = None
+            self._request_generation = -1
+            self.stage_label.setText("Запуск не выполнен.")
+            if is_cloud:
+                self.notice.setText(f"Не удалось запустить анализ: {exc}")
+            else:
+                self.notice.setText(f"Не удалось запустить локальный анализ: {exc}")
+            self._update_controls()
+
+    def check_connection(self) -> None:
+        """Проверить подключение минимальным запросом без данных пользователя."""
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            self.notice.setText(
+                "Для локального режима проверка подключения не требуется: "
+                "доступность компонентов проверяется отдельно."
+            )
+            return
+        if self._running or self._checking or bool(getattr(self.backend, "busy", False)):
+            self.notice.setText("Запрос уже выполняется; дождитесь завершения или отмените его.")
+            return
+        api_key = self._provider_key()
+        if not api_key:
+            env_name = PROVIDER_ENV_KEYS[provider]
+            self.notice.setText(
+                f"Не задан ключ API для режима {PROVIDER_LABELS[provider]}. "
+                f"Введите ключ в поле или задайте переменную {env_name}."
+            )
+            return
+        check = getattr(self.backend, "start_check", None)
+        if not callable(check):
+            self.notice.setText("Проверка подключения недоступна в текущем backend.")
+            return
+        status = self._refresh_availability()
+        if not status.available:
+            self.notice.setText(status.message)
+            return
+        request_id = uuid.uuid4().hex
+        self._checking = True
+        self._check_request_id = request_id
+        self.stage_label.setText("Проверка подключения минимальным запросом без данных задачи…")
+        self.notice.setText("")
+        self._update_controls()
+        try:
+            check(request_id, provider=provider, api_key=api_key)
+        except Exception as exc:  # noqa: BLE001
+            self._checking = False
+            self._check_request_id = None
+            self.stage_label.setText("Проверка подключения не запущена.")
+            self.notice.setText(f"Не удалось запустить проверку подключения: {exc}")
+            self._update_controls()
+
+    def cancel_analysis(self) -> None:
+        if not self._running and not self._checking:
+            return
+        self.cancel_button.setEnabled(False)
+        self.continue_button.setEnabled(False)
+        self.finish_button.setEnabled(False)
+        self.notice.setText(
+            "Отмена проверки подключения…" if self._checking else "Отмена ИИ-анализа…"
+        )
+        try:
+            self.backend.cancel()
+        except Exception as exc:  # noqa: BLE001
+            self.notice.setText(f"Не удалось запросить отмену: {exc}")
+
+    # ------------------------------------------------------------------ backend events
+    def _on_provider_check(self, message: ProviderCheckMessage) -> None:
+        if not self._checking or message.id != self._check_request_id:
+            return
+        self._checking = False
+        self._check_request_id = None
+        if message.ok:
+            self.stage_label.setText("Проверка подключения завершена.")
+        else:
+            self.stage_label.setText("Подключение не подтверждено.")
+        self.notice.setText(f"Проверка подключения: {message.message}")
+        self._update_controls()
+
+    def _is_current(self, request_id: str) -> bool:
+        return (
+            self._request_id is not None
+            and request_id == self._request_id
+            and self._request_generation == self._generation
+        )
+
+    def _on_progress(self, message: ProgressMessage) -> None:
+        if not self._is_current(message.id):
+            return
+        label = STAGE_LABELS.get(message.stage.value, message.stage.value)
+        state = message.state.value
+        if state == "running":
+            self.progress_bar.setValue(_RUNNING_PROGRESS.get(message.stage.value, 0))
+            detail = f" {message.message}" if message.message else ""
+            self.stage_label.setText(f"Этап: {label}…{detail}")
+        elif state == "done":
+            self.progress_bar.setValue(
+                max(self.progress_bar.value(), _DONE_PROGRESS.get(message.stage.value, 0))
+            )
+            extra = ""
+            if message.attempts is not None:
+                extra += f", попыток: {message.attempts}"
+            if message.elapsed_seconds is not None:
+                extra += f", {message.elapsed_seconds:.1f} с"
+            self.stage_label.setText(f"Готово: {label}{extra}")
+        elif state == "waiting":
+            if not self._clarification_closed and not self._awaiting_answers:
+                self.notice.setText("Подготовка следующего вопроса…")
+                self.stage_label.setText("Получаем уточнение…")
+        elif state == "cancelled":
+            self.stage_label.setText("Отменено.")
+        elif state == "error":
+            self.stage_label.setText(f"Предупреждение ({label}): {message.message}")
+
+    def _on_task_card(self, message: TaskCardMessage) -> None:
+        if not self._is_current(message.id):
+            return
+        self._task_card = message.task_card
+        self.clarification_analysis.setText(_task_card_lines(message.task_card))
+        if self.task_card_handler is not None:
+            self.task_card_handler(message.task_card)
+
+    def _on_clarification(self, message: ClarificationMessage) -> None:
+        if (
+            not self._is_current(message.id)
+            or self._clarification_closed
+            or self._submitting_round
+            or self._awaiting_answers
+        ):
+            return
+        if message.round <= self._last_clarification_round:
+            return
+        self._last_clarification_round = message.round
+        self._awaiting_answers = True
+        self._clarification = message
+        self._task_card = message.analysis.task_card
+        self.clarification_analysis.setText(
+            f"Цель по разбору модели: {message.goal}\n"
+            + _task_card_lines(message.analysis.task_card)
+            + "\n\nРазбор модели (предположения, не факты пользователя):\n"
+            f"Модель считает фактами:\n{_bullets(message.analysis.facts)}\n"
+            f"Модель считает неизвестным:\n{_bullets(message.analysis.unknowns)}"
+        )
+        if self.task_card_handler is not None:
+            self.task_card_handler(message.analysis.task_card)
+        self._round_items = [
+            (method.id, method.name, question)
+            for method in message.methods
+            for question in method.questions
+        ]
+        self._round_index = 0
+        self._round_answers = {}
+        self._show_current_question()
+        self.clarification_box.show()
+        self.notice.setText("Ответьте на вопрос ниже или завершите уточнения.")
+        self.stage_label.setText("Ожидание вашего ответа")
+        self._update_controls()
+        if self.embedded:
+            self.analysis_toggle.setChecked(False)
+            self.question_ready.emit()
+            self.results_widget.verticalScrollBar().setValue(0)
+
+    def _show_current_question(self) -> None:
+        if not self._round_items:
+            self.question_label.setText("")
+            self.question_progress.setText("")
+            return
+        method_id, method_name, question = self._round_items[self._round_index]
+        message = self._clarification
+        round_no = message.round if message is not None else 1
+        max_rounds = message.max_rounds if message is not None else 1
+        self.question_progress.setText(
+            f"Вопрос {self._round_index + 1} из {len(self._round_items)} · "
+            f"раунд {round_no} из {max_rounds}"
+        )
+        method_obj = next(
+            (m for m in (message.methods if message is not None else []) if m.id == method_id),
+            None,
+        )
+        non_catalog = method_obj is not None and _is_non_catalog_method(method_obj)
+        visible_name = method_name if non_catalog else f"{method_id} — {method_name}"
+        accessible_ref = method_name if non_catalog else method_id
+        self.question_label.setText(f"{visible_name}\nВопрос модели: {question}")
+        self.question_label.setAccessibleName(f"Вопрос для {accessible_ref}: {question}")
+        with QSignalBlocker(self.unknown_button), QSignalBlocker(self.yes_button), QSignalBlocker(self.no_button):
+            self.unknown_button.setChecked(True)
+            self.yes_button.setChecked(False)
+            self.no_button.setChecked(False)
+
+    def _record_current_answer(self) -> None:
+        if not self._round_items:
+            return
+        method_id, _name, question = self._round_items[self._round_index]
+        if self.yes_button.isChecked():
+            answer = ANSWER_YES
+        elif self.no_button.isChecked():
+            answer = ANSWER_NO
+        else:
+            answer = ""
+        self._round_answers[(method_id, question)] = answer
+
+    def _continue_round(self) -> None:
+        if not self._awaiting_answers or self._submitting_round:
+            return
+        self._record_current_answer()
+        if self._round_index + 1 < len(self._round_items):
+            self._round_index += 1
+            self._show_current_question()
+            return
+        self._submit_round(finish=False)
+
+    def _finish_early(self) -> None:
+        if not self._awaiting_answers or self._submitting_round:
+            return
+        self._record_current_answer()
+        self._submit_round(finish=True)
+
+    def _submit_round(self, *, finish: bool) -> None:
+        if (
+            self._clarification is None
+            or self._request_id is None
+            or not self._awaiting_answers
+            or self._submitting_round
+        ):
+            return
+        self._submitting_round = True
+        groups: list[AnswerGroup] = []
+        by_method: dict[str, list[AnswerItem]] = {}
+        answer_lines: list[str] = []
+        answered = 0
+        method_map = {
+            method.id: method for method in (self._clarification.methods or [])
+        }
+        for method_id, method_name, question in self._round_items:
+            answer = self._round_answers.get((method_id, question), "")
+            by_method.setdefault(method_id, []).append(
+                AnswerItem(question=question, answer=answer)
+            )
+            if answer:
+                answered += 1
+                method_obj = method_map.get(method_id)
+                visible_ref = (
+                    method_name
+                    if method_obj is not None and _is_non_catalog_method(method_obj)
+                    else method_id
+                )
+                answer_lines.append(f"• {visible_ref} | {question}: {answer}")
+        for method in self._clarification.methods:
+            items = by_method.get(method.id, [])
+            if items:
+                groups.append(AnswerGroup(id=method.id, answers=items))
+        edits = self._collect_edits()
+        round_no = self._clarification.round
+        try:
+            if groups:
+                try:
+                    ok = self.backend.send_answers(
+                        self._request_id,
+                        groups,
+                        round_no=round_no,
+                        finish=finish,
+                        user_edits=edits,
+                    )
+                except TypeError:
+                    ok = self.backend.send_answers(self._request_id, groups)
+            else:
+                send_continue = getattr(self.backend, "send_continue", None)
+                if callable(send_continue):
+                    try:
+                        ok = send_continue(
+                            self._request_id,
+                            round_no=round_no,
+                            finish=finish,
+                            user_edits=edits,
+                        )
+                    except TypeError:
+                        ok = send_continue(self._request_id)
+                else:
+                    ok = True
+        except Exception as exc:  # noqa: BLE001
+            self._submitting_round = False
+            self.notice.setText(f"Не удалось передать уточнения worker-процессу: {exc}")
+            return
+        if not ok:
+            self._submitting_round = False
+            self.notice.setText("Не удалось передать уточнения worker-процессу.")
+            return
+        self._submitting_round = False
+        self._awaiting_answers = False
+        if answer_lines:
+            self._answer_history.extend(answer_lines)
+        self.clarification_box.hide()
+        self._update_controls()
+        if self._answer_history:
+            previous = "\n".join(
+                [self._task_at_start or "", "", *self._answer_history]
+            ).strip()
+            self.user_text.setText(previous)
+        else:
+            self.user_text.setText(self._task_at_start or "")
+        if answered:
+            self.notice.setText("Уточнения переданы; анализ продолжается с учётом ответов и правок.")
+        elif finish:
+            self.notice.setText("Уточнения завершены досрочно.")
+        else:
+            self.notice.setText("Уточнения пропущены.")
+        self.stage_label.setText("Уточнения переданы, анализ продолжается…")
+
+    def _on_result(self, message: ResultMessage) -> None:
+        if not self._is_current(message.id):
+            return
+        result = message.result
+        current_task = self.task_provider().strip()
+        if result.task_sha256 != task_digest(current_task):
+            self.notice.setText(
+                "Результат устарел: текст задачи изменился во время анализа. Повторите запуск."
+            )
+            return
+        self._reset_all_state()
+        self._clarification_closed = True
+        self._current_result = result
+        if self.task_card_handler is not None:
+            self.task_card_handler(result.analysis.task_card)
+        self._render_result(result)
+        if self.embedded:
+            self.notice.setText("Результаты анализа готовы. Проверьте условия применимости.")
+        self.results_widget.verticalScrollBar().setValue(0)
+        partial = result.selected_total is not None and (
+            result.application_dropped or result.critique_dropped
+        )
+        audits = [
+            method.feasibility
+            for method in result.methods
+            if method.feasibility is not None
+        ]
+        has_applicable = any(
+            audit.status is FeasibilityStatus.applicable for audit in audits
+        )
+        has_conditional = any(
+            audit.status is FeasibilityStatus.conditional for audit in audits
+        )
+        if result.selection_fallback:
+            self.stage_label.setText(
+                "Анализ завершён с предупреждением: использован предыдущий выбор "
+                "как предварительные кандидаты; проверьте применимость с учётом ответов."
+            )
+        elif audits and not has_applicable and not has_conditional:
+            self.stage_label.setText(
+                "Анализ завершён: применимых решений не найдено; все варианты "
+                "отклонены проверкой ограничений и показаны отдельно."
+            )
+        elif audits and not has_applicable:
+            self.stage_label.setText(
+                "Анализ завершён: полностью применимых решений нет; есть условно "
+                "применимые — уточните обязательные условия и проверьте вручную."
+            )
+        elif partial:
+            self.stage_label.setText(
+                f"Анализ завершён частично: решений {len(result.methods)} из "
+                f"{result.selected_total}; отсеяно на применении: "
+                f"{result.application_dropped}, на критике: {result.critique_dropped}."
+            )
+        else:
+            self.stage_label.setText(
+                "Анализ завершён. Проверьте предположения, ограничения и оценки."
+            )
+
+    def _on_error(self, message: ErrorMessage) -> None:
+        if self._checking and message.id == self._check_request_id:
+            self._checking = False
+            self._check_request_id = None
+            self.stage_label.setText("Проверка подключения не выполнена.")
+            self.notice.setText(f"Проверка подключения: {message.message}")
+            self._update_controls()
+            return
+        if not self._is_current(message.id):
+            return
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self.clarification_box.hide()
+        if self._provider() is not LLMProvider.local:
+            label = PROVIDER_LABELS[self._provider()]
+            self.stage_label.setText(f"Анализ через {label} не завершён из-за ошибки.")
+            self.notice.setText(f"Ошибка анализа: {message.message}")
+        else:
+            self.stage_label.setText("Локальный анализ не завершён из-за ошибки.")
+            self.notice.setText(f"Ошибка локального анализа: {message.message}")
+        self._update_controls()
+
+    def _on_cancelled(self, message: CancelledMessage) -> None:
+        if self._checking and message.id == self._check_request_id:
+            self._checking = False
+            self._check_request_id = None
+            self.stage_label.setText("Проверка подключения отменена.")
+            self.notice.setText("Проверка подключения отменена.")
+            self._update_controls()
+            return
+        if not self._is_current(message.id):
+            return
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self.clarification_box.hide()
+        if self._provider() is not LLMProvider.local:
+            self.stage_label.setText("Анализ отменён.")
+            self.notice.setText("Анализ отменён; временные файлы удаляются.")
+        else:
+            self.stage_label.setText("Локальный анализ отменён.")
+            self.notice.setText("Локальный анализ отменён; временные файлы удаляются.")
+        self._update_controls()
+
+    def _on_finished(self) -> None:
+        self._running = False
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = True
+        self._checking = False
+        self._check_request_id = None
+        self._request_id = None
+        self._request_generation = -1
+        self._clarification = None
+        self.clarification_box.hide()
+        self._refresh_availability()
+        self._update_controls()
+
+    # ------------------------------------------------------------------ state reset
+    def _reset_all_state(self) -> None:
+        self._awaiting_answers = False
+        self._submitting_round = False
+        self._clarification_closed = False
+        self._clarification = None
+        self._clear_clarification_ui()
+        self._clear_result_ui()
+        self.clarification_box.hide()
+
+    def _clear_clarification_ui(self) -> None:
+        self._round_items = []
+        self._round_answers = {}
+        self._answer_history = []
+        self._round_index = 0
+        self._last_clarification_round = 0
+        self._submitting_round = False
+        self.question_label.setText("")
+        self.question_progress.setText("")
+        self.clarification_analysis.setText("")
+        _clear_layout(self.clarification_methods_layout)
+
+    def _clear_result_ui(self) -> None:
+        self._current_result = None
+        self._manual_review_confirmed = False
+        with QSignalBlocker(self.confirm_review_button):
+            self.confirm_review_button.setChecked(False)
+        self._confirmed_checks.clear()
+        self._confirmed_labels.clear()
+        self._constraint_combos.clear()
+        self._criteria_spins.clear()
+        self._rating_labels.clear()
+        self._recommendation_labels.clear()
+        self._preliminary_labels.clear()
+        self.solution_count.clear()
+        self.answer_summary.clear()
+        self.answer_summary.hide()
+        self._feasibility_headers.clear()
+        self._feasibility_reasons.clear()
+        self._method_cards.clear()
+        _clear_layout(self.methods_layout)
+        _clear_layout(self.rejected_layout)
+        with QSignalBlocker(self.rejected_toggle):
+            self.rejected_toggle.setChecked(False)
+        self.rejected_toggle.setText("Отклонённые решения (0) — показать")
+        self.rejected_toggle.hide()
+        self.rejected_widget.hide()
+        self.analysis_label.setText("")
+        self.result_warning.setText("")
+        self.result_warning.hide()
+        self.rating_summary.setText("")
+        self.result_box.hide()
+
+    # ------------------------------------------------------------------ rendering
+    def _render_result(self, result: LocalAIResult) -> None:
+        analysis = result.analysis
+        provider_label = PROVIDER_LABELS.get(result.provider, str(result.provider))
+        offline_text = "да" if result.offline else "нет (облако)"
+        if result.selection_fallback:
+            fallback_warning = (
+                "Внимание: повторный подбор после уточнений не дал непустого списка. "
+                "Использован предыдущий выбор (исходные карточки) как предварительные "
+                "кандидаты; применимость перепроверяется с учётом ответов. "
+                "Это не успешный повторный подбор."
+            )
+        else:
+            fallback_warning = ""
+        partial_line = ""
+        if result.selected_total is not None and (
+            result.application_dropped or result.critique_dropped
+        ):
+            partial_line = (
+                f"Частичный результат: решений {len(result.methods)} из "
+                f"{result.selected_total}; отсеяно на применении: "
+                f"{result.application_dropped}, на критике: {result.critique_dropped}."
+            )
+        warning_parts = [part for part in (fallback_warning, partial_line) if part]
+        if warning_parts:
+            self.result_warning.setText("\n".join(warning_parts))
+            self.result_warning.show()
+        else:
+            self.result_warning.setText("")
+            self.result_warning.hide()
+        clarification_line = (
+            "\nУточнения: пригодных закрытых вопросов нет — ожидание ответов пропущено, "
+            "методы без вопросов переданы в применение и критику."
+            if result.clarification_skipped
+            else ""
+        )
+        alternatives_line = (
+            f"\nВарианты: {result.alternatives_status}"
+            if result.alternatives_status
+            else ""
+        )
+        partial_line = (
+            f"\nЧастичный результат: решений {len(result.methods)} из "
+            f"{result.selected_total}; отсеяно на применении: "
+            f"{result.application_dropped}, на критике: {result.critique_dropped}."
+            if result.selected_total is not None
+            and (result.application_dropped or result.critique_dropped)
+            else ""
+        )
+        retrieval_line = (
+            f"\nПоиск: режим {result.retrieval.mode}, карточек выдано "
+            f"{len(result.retrieval.issued_ids)}"
+        )
+        if result.retrieval_status:
+            retrieval_line += f" ({result.retrieval_status})"
+        self.analysis_label.setText(
+            f"Режим: {provider_label}; офлайн: {offline_text}.\n"
+            "Разбор модели (предположения, а не подтверждённые факты пользователя):\n"
+            f"Цель по версии модели: {analysis.goal}\n"
+            f"«Факты» по версии модели:\n{_bullets(analysis.facts)}\n"
+            f"«Неизвестно» по версии модели:\n{_bullets(analysis.unknowns)}\n"
+            f"Решений в результате: {len(result.methods)}; "
+            f"уточнения пользователя {'учтены' if result.answers_used else 'не заданы'}."
+            f"{retrieval_line}{clarification_line}{alternatives_line}{partial_line}"
+        )
+        for method in result.methods:
+            self.methods_layout.addWidget(self._build_method_card(method))
+        self.result_box.show()
+        self.confirm_review_button.setEnabled(True)
+        self._recompute_rating()
+
+    def _build_method_card(self, method: MethodResult) -> QGroupBox:
+        non_catalog = _is_non_catalog_method(method)
+        title = method.name if non_catalog else f"{method.id} — {method.name}"
+        card = QGroupBox(title)
+        card.setObjectName("localAiMethodCard")
+        card.setAccessibleName(title)
+        layout = QVBoxLayout(card)
+        if not non_catalog:
+            kind = KIND_LABELS.get(method.kind, method.kind)
+            layout.addWidget(
+                _plain_label(
+                    "Карточка каталога (ID, название и источник сверены с каталогом; "
+                    "это не подтверждает применимость)\n"
+                    f"Название: {method.name}\n"
+                    f"Тип: {kind}; статус: {method.status}; источник: {method.source}"
+                )
+            )
+        if method.feasibility is not None:
+            status_text = FEASIBILITY_LABELS.get(
+                method.feasibility.status, str(method.feasibility.status)
+            )
+            header = _plain_label(status_text, object_name="feasibilityHeader")
+            header.setStyleSheet(
+                f"color: {_FEASIBILITY_COLORS.get(method.feasibility.status, '#333')}; "
+                "font-weight: 700; font-size: 12pt;"
+            )
+            header.setAccessibleName(
+                _strip_model_ids(
+                    f"Применимость: {status_text}. {method.feasibility.main_reason}"
+                )
+            )
+            layout.addWidget(header)
+            self._feasibility_headers[method.id] = header
+            reason_label = _plain_label(
+                _strip_model_ids(f"Главная причина: {method.feasibility.main_reason}")
+            )
+            layout.addWidget(reason_label)
+            self._feasibility_reasons[method.id] = reason_label
+        layout.addWidget(_plain_label(f"Почему выбрано (модель): {method.reason}"))
+        if method.essence:
+            layout.addWidget(_plain_label(f"Суть решения: {method.essence}"))
+        layout.addWidget(_plain_label(f"Шаги применения (модель):\n{_bullets(method.steps)}"))
+        if method.resources:
+            layout.addWidget(_plain_label(f"Ресурсы:\n{_bullets(method.resources)}"))
+        if method.calculations:
+            layout.addWidget(
+                _plain_label(f"Расчёты (только по известным данным):\n{_bullets(method.calculations)}")
+            )
+
+        details_button = QPushButton("Подробнее")
+        details_button.setCheckable(True)
+        details_button.setChecked(False)
+        details_widget = QWidget()
+        details_layout = QVBoxLayout(details_widget)
+        details_layout.setContentsMargins(0, 0, 0, 0)
+        details_layout.setSpacing(8)
+        details_widget.hide()
+        details_button.toggled.connect(
+            lambda checked, widget=details_widget, button=details_button: (
+                widget.setVisible(checked),
+                button.setText("Свернуть" if checked else "Подробнее"),
+            )
+        )
+        layout.addWidget(details_button)
+        layout.addWidget(details_widget)
+
+        if method.feasibility is not None:
+            details_layout.addWidget(self._build_feasibility_box(method.feasibility))
+
+        if method.pros:
+            details_layout.addWidget(_plain_label(f"Плюсы:\n{_bullets(method.pros)}"))
+        if method.cons:
+            details_layout.addWidget(_plain_label(f"Минусы:\n{_bullets(method.cons)}"))
+        if method.limitations:
+            details_layout.addWidget(_plain_label(f"Ограничения:\n{_bullets(method.limitations)}"))
+        if method.risks:
+            details_layout.addWidget(_plain_label(f"Риски:\n{_bullets(method.risks)}"))
+        details_layout.addWidget(
+            _plain_label(f"Экспериментальная проверка (модель):\n{_bullets(method.verification)}")
+        )
+
+        catalog_lines: list[str] = []
+        if method.card_conditions:
+            catalog_lines.append(f"Условия карточки каталога:\n{_bullets(method.card_conditions)}")
+        if method.card_contraindications:
+            catalog_lines.append(
+                f"Противопоказания карточки каталога:\n{_bullets(method.card_contraindications)}"
+            )
+        if method.card_steps:
+            catalog_lines.append(f"Шаги карточки каталога:\n{_bullets(method.card_steps)}")
+        if method.card_checks:
+            catalog_lines.append(f"Проверки карточки каталога:\n{_bullets(method.card_checks)}")
+        if catalog_lines:
+            details_layout.addWidget(_plain_label("\n".join(catalog_lines)))
+
+        confirmed_box = QGroupBox(
+            "Предположения модели (не подтверждено пользователем до отметки)"
+        )
+        confirmed_layout = QVBoxLayout(confirmed_box)
+        checks: list[QCheckBox] = []
+        if method.confirmed:
+            for item in method.confirmed:
+                check = QCheckBox(f"Подтверждаю: {item}")
+                check.setChecked(False)
+                check.toggled.connect(lambda _checked: self._update_confirmed_label(method.id))
+                confirmed_layout.addWidget(check)
+                checks.append(check)
+        else:
+            confirmed_layout.addWidget(
+                _plain_label("Модель не перечислила «подтверждённых» пунктов.")
+            )
+        confirmed_label = _plain_label("")
+        confirmed_layout.addWidget(confirmed_label)
+        details_layout.addWidget(confirmed_box)
+        self._confirmed_checks[method.id] = checks
+        self._confirmed_labels[method.id] = confirmed_label
+        self._update_confirmed_label(method.id)
+
+        details_layout.addWidget(
+            _plain_label(f"Гипотезы модели (требуют проверки):\n{_bullets(method.hypotheses)}")
+        )
+        details_layout.addWidget(
+            _plain_label(f"Нехватка данных по мнению модели:\n{_bullets(method.data_gaps)}")
+        )
+
+        critique_box = QGroupBox("Критика и проверка условий (оценка модели)")
+        critique_layout = QVBoxLayout(critique_box)
+        verdict = VERDICT_LABELS.get(method.verdict, method.verdict)
+        critique_layout.addWidget(_plain_label(f"Вердикт модели: {verdict}"))
+        critique_layout.addWidget(_plain_label(f"Критика модели: {method.critique}"))
+        critique_layout.addWidget(
+            _plain_label(
+                f"Условия выполнены по мнению модели:\n{explain_audit_refs(method, _bullets(method.conditions_met))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(
+                f"Условия неясны по мнению модели:\n{explain_audit_refs(method, _bullets(method.conditions_unclear))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(
+                "Противопоказания по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.contraindications_triggered))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(f"Проверки (модель):\n{_bullets(method.verification)}")
+        )
+        details_layout.addWidget(critique_box)
+
+        constraint_box = QGroupBox("Обязательные ограничения (ручная проверка)")
+        constraint_layout = QVBoxLayout(constraint_box)
+        mandatory = [*method.card_conditions, *method.card_contraindications]
+        if mandatory:
+            constraint_layout.addWidget(
+                _plain_label(
+                    "Обязательные условия и противопоказания карточки каталога:\n"
+                    f"{_bullets(mandatory)}"
+                )
+            )
+        else:
+            constraint_layout.addWidget(
+                _plain_label(
+                    "В каталоге не заданы отдельные условия карточки: проверьте применимость "
+                    "решения вручную по шагам и критике."
+                )
+            )
+        constraint_row = QHBoxLayout()
+        constraint_row.addWidget(_plain_label("Статус обязательных ограничений:"))
+        combo = QComboBox()
+        combo.addItem("не проверено", ConstraintStatus.unchecked.value)
+        combo.addItem("соблюдены", ConstraintStatus.satisfied.value)
+        combo.addItem("нарушены", ConstraintStatus.violated.value)
+        combo.setCurrentIndex(0)
+        combo.setAccessibleName(f"Обязательные ограничения для {_method_display_ref(method)}")
+        combo.currentIndexChanged.connect(lambda _index: self._recompute_rating())
+        constraint_row.addWidget(combo)
+        constraint_row.addStretch(1)
+        constraint_layout.addLayout(constraint_row)
+        constraint_layout.addWidget(
+            _plain_label(
+                "Общая ручная отметка «соблюдены» не снимает конкретные неизвестные "
+                "или нарушенные условия проверки ограничений; отметка «нарушены» "
+                "всегда исключает решение из рейтинга."
+            )
+        )
+        recommendation_label = _plain_label("")
+        constraint_layout.addWidget(recommendation_label)
+        layout.addWidget(constraint_box)
+        self._constraint_combos[method.id] = combo
+        self._recommendation_labels[method.id] = recommendation_label
+
+        criteria_box = QGroupBox(
+            "Оценки критериев 0…1 (предварительные оценки ИИ можно изменить; "
+            "«неизвестно» не равно нулю)"
+        )
+        grid = QGridLayout(criteria_box)
+        grid.addWidget(_plain_label("Критерий"), 0, 0)
+        grid.addWidget(_plain_label("Вес"), 0, 1)
+        grid.addWidget(_plain_label("Оценка"), 0, 2)
+        grid.addWidget(_plain_label("Предварительная оценка ИИ"), 0, 3)
+        spins: dict[str, QDoubleSpinBox] = {}
+        preliminary = preliminary_scores_for(method)
+        preliminary_labels: dict[str, QLabel] = {}
+        for row_index, criterion in enumerate(CRITERIA, start=1):
+            label_text = CRITERIA_LABELS[criterion]
+            if criterion in MINIMIZED:
+                label_text += " (1 — максимум; инверсия в rank)"
+            ai_value = preliminary.get(criterion)
+            spin = QDoubleSpinBox()
+            spin.setRange(-0.01, 1.0)
+            spin.setDecimals(2)
+            spin.setSingleStep(0.05)
+            spin.setSpecialValueText("неизвестно")
+            spin.setValue(-0.01 if ai_value is None else float(ai_value))
+            spin.setAccessibleName(
+                f"Оценка «{CRITERIA_LABELS[criterion]}» для {_method_display_ref(method)}"
+            )
+            spin.valueChanged.connect(lambda _value: self._recompute_rating())
+            estimate = method.preliminary_scores.get(criterion)
+            rationale = estimate.rationale if isinstance(estimate, PreliminaryEstimate) else ""
+            ai_text = (
+                f"{ai_value:.2f}" if ai_value is not None else "неизвестно"
+            ) + (f" — {rationale}" if rationale else "")
+            ai_label = _plain_label(ai_text)
+            grid.addWidget(_plain_label(label_text), row_index, 0)
+            grid.addWidget(_plain_label(f"{DEFAULT_WEIGHTS[criterion]:g}"), row_index, 1)
+            grid.addWidget(spin, row_index, 2)
+            grid.addWidget(ai_label, row_index, 3)
+            spins[criterion] = spin
+            preliminary_labels[criterion] = ai_label
+        self._criteria_spins[method.id] = spins
+        self._preliminary_labels[method.id] = preliminary_labels
+        layout.addWidget(criteria_box)
+        rating_label = _plain_label("")
+        layout.addWidget(rating_label)
+        self._rating_labels[method.id] = rating_label
+        self._method_cards[method.id] = card
+        return card
+
+    def _build_feasibility_box(self, audit: FeasibilityAudit) -> QGroupBox:
+        box = QGroupBox("Проверка ограничений по шагам и свидетельствам")
+        box_layout = QVBoxLayout(box)
+        evidence_by_id = {item.id: item for item in audit.evidence}
+        step_by_id = {item.step_id: item for item in audit.steps}
+        req_by_id = {item.requirement_id: item for item in audit.requirements}
+        status_titles = {
+            "met": "выполнено",
+            "unknown": "неизвестно",
+            "violated": "нарушено",
+        }
+        lines: list[str] = []
+        lines.append(
+            "Покрытие аудита: "
+            + ("полное" if audit.coverage_complete else "неполное/отсутствуют данные")
+        )
+        for check in audit.requirements:
+            kind = (
+                "Запрет/противопоказание"
+                if check.kind.value == "prohibition"
+                else "Обязательное условие"
+            )
+            status = status_titles.get(check.status.value, check.status.value)
+            part = f"[{kind}] {check.text}\n  Статус: {status}"
+            if check.explanation:
+                part += f"\n  Обоснование: {check.explanation}"
+            evidence_texts = [
+                evidence_by_id[evidence_id].text
+                for evidence_id in check.evidence_ids
+                if evidence_id in evidence_by_id
+            ]
+            if evidence_texts:
+                part += "\n  Свидетельства: " + "; ".join(evidence_texts)
+            step_texts = [
+                step_by_id[step_id].text
+                for step_id in check.step_ids
+                if step_id in step_by_id
+            ]
+            if step_texts:
+                part += "\n  Связанные шаги: " + "; ".join(step_texts)
+            lines.append(part)
+        if audit.steps:
+            lines.append("Проверка шагов:")
+            for step in audit.steps:
+                status = status_titles.get(step.status.value, step.status.value)
+                part = f"• {step.text}\n  Статус: {status}"
+                if step.explanation:
+                    part += f"\n  Обоснование: {step.explanation}"
+                linked_requirements = [
+                    req_by_id[requirement_id].text
+                    for requirement_id in step.requirement_ids
+                    if requirement_id in req_by_id
+                ]
+                if linked_requirements:
+                    part += "\n  Проверенные ограничения: " + "; ".join(
+                        linked_requirements
+                    )
+                step_evidence = [
+                    evidence_by_id[evidence_id].text
+                    for evidence_id in step.evidence_ids
+                    if evidence_id in evidence_by_id
+                ]
+                if step_evidence:
+                    part += "\n  Свидетельства: " + "; ".join(step_evidence)
+                lines.append(part)
+        box_layout.addWidget(_plain_label(_strip_model_ids("\n".join(lines))))
+        clarifications = audit.clarifications or []
+        box_layout.addWidget(
+            _plain_label(
+                _strip_model_ids(
+                    "Что уточнить:\n"
+                    + (
+                        _bullets(clarifications)
+                        if clarifications
+                        else "— дополнительных уточнений нет"
+                    )
+                )
+            )
+        )
+        rationale = audit.rationale
+        rationale_lines: list[str] = []
+        for label, value in (
+            ("Какое противоречие разрешается", rationale.contradiction_resolved),
+            ("Физический эффект или механизм", rationale.mechanism),
+            ("Новое противоречие", rationale.new_contradiction),
+            ("Физическая реализуемость", rationale.physical_feasibility),
+            ("Близость к ИКР", rationale.ideal_result_closeness),
+        ):
+            if value.strip():
+                rationale_lines.append(f"• {label}: {value}")
+        if rationale.resources:
+            rationale_lines.append("• Используемые ресурсы: " + "; ".join(rationale.resources))
+        if rationale.additional_resources:
+            rationale_lines.append(
+                "• Дополнительные ресурсы: " + "; ".join(rationale.additional_resources)
+            )
+        box_layout.addWidget(
+            _plain_label(
+                _strip_model_ids(
+                    "ТРИЗ-обоснование:\n"
+                    + (
+                        "\n".join(rationale_lines)
+                        if rationale_lines
+                        else "— модель не предоставила данные (не выдумываются)."
+                    )
+                )
+            )
+        )
+        return box
+
+    def _update_confirmed_label(self, method_id: str) -> None:
+        checks = self._confirmed_checks.get(method_id, [])
+        label = self._confirmed_labels.get(method_id)
+        if label is None:
+            return
+        if not checks:
+            label.setText("Модельных подтверждений нет.")
+            return
+        confirmed = sum(1 for check in checks if check.isChecked())
+        label.setText(
+            f"Подтверждено пользователем: {confirmed} из {len(checks)}; "
+            "остальные — предположения модели."
+        )
+
+    def _on_review_confirmed(self, checked: bool) -> None:
+        self._manual_review_confirmed = checked
+        self._recompute_rating()
+
+    def _row_group(self, row: MethodRating) -> str:
+        if (
+            row.status is RecommendationStatus.excluded
+            or row.feasibility_status is FeasibilityStatus.not_applicable
+        ):
+            return "red"
+        if (
+            row.status is RecommendationStatus.conditional
+            or row.feasibility_status is FeasibilityStatus.conditional
+        ):
+            return "yellow"
+        return "green"
+
+    def _update_feasibility_header(
+        self,
+        method: MethodResult,
+        row: MethodRating,
+        constraint: ConstraintStatus,
+    ) -> None:
+        if method.feasibility is None:
+            return
+        header = self._feasibility_headers.get(method.id)
+        if header is None:
+            return
+        if constraint is ConstraintStatus.violated:
+            status = FeasibilityStatus.not_applicable
+            reason = "Вручную отмечено нарушение обязательных ограничений."
+        elif (
+            method.verdict == "not_applicable"
+            or method.feasibility.status is FeasibilityStatus.not_applicable
+        ):
+            status = FeasibilityStatus.not_applicable
+            reason = method.feasibility.main_reason
+        elif (
+            method.feasibility.status is FeasibilityStatus.conditional
+            or method.verdict == "conditional"
+            or row.status is RecommendationStatus.conditional
+        ):
+            status = FeasibilityStatus.conditional
+            reason = (
+                method.feasibility.main_reason
+                if method.feasibility.status is FeasibilityStatus.conditional
+                else "Критика требует проверки условий."
+            )
+        else:
+            status = FeasibilityStatus.applicable
+            reason = method.feasibility.main_reason
+        status_text = FEASIBILITY_LABELS.get(status, str(status))
+        header.setText(status_text)
+        header.setStyleSheet(
+            f"color: {_FEASIBILITY_COLORS.get(status, '#333')}; "
+            "font-weight: 700; font-size: 12pt;"
+        )
+        header.setAccessibleName(_strip_model_ids(f"Применимость: {status_text}. {reason}"))
+        reason_label = self._feasibility_reasons.get(method.id)
+        if reason_label is not None:
+            reason_label.setText(_strip_model_ids(f"Главная причина: {reason}"))
+
+    def _toggle_rejected(self, checked: bool) -> None:
+        count = self.rejected_layout.count()
+        self.rejected_widget.setVisible(checked and count > 0)
+        self.rejected_toggle.setText(
+            f"Отклонённые решения ({count}) — "
+            + ("скрыть" if checked else "показать")
+        )
+
+    # ------------------------------------------------------------------ rating
+    def _recompute_rating(self) -> None:
+        result = self._current_result
+        if result is None:
+            return
+        constraints: dict[str, ConstraintStatus] = {}
+        scores: dict[str, dict[str, float | None]] = {}
+        for method in result.methods:
+            combo = self._constraint_combos.get(method.id)
+            raw_status = combo.currentData() if combo is not None else None
+            constraints[method.id] = ConstraintStatus(raw_status or "unchecked")
+            own: dict[str, float | None] = {}
+            spins = self._criteria_spins.get(method.id, {})
+            for criterion in CRITERIA:
+                spin = spins.get(criterion)
+                if spin is None:
+                    own[criterion] = None
+                    continue
+                value = spin.value()
+                own[criterion] = None if value <= -0.005 else float(value)
+            scores[method.id] = own
+        rows = build_method_ratings(result.methods, constraints, scores)
+        methods_by_id = {method.id: method for method in result.methods}
+        for row in rows:
+            recommendation = self._recommendation_labels.get(row.method_id)
+            if recommendation is not None:
+                recommendation.setText(f"Рекомендация: {row.recommendation}")
+            rating_label = self._rating_labels.get(row.method_id)
+            if rating_label is not None:
+                rating_label.setText(self._format_rating(row))
+            method_row = methods_by_id.get(row.method_id)
+            if method_row is not None:
+                self._update_feasibility_header(
+                    method_row,
+                    row,
+                    constraints.get(method_row.id, ConstraintStatus.unchecked),
+                )
+        has_feasibility = any(method.feasibility is not None for method in result.methods)
+        self._reorder_cards(rows)
+        rejected_count = sum(self._row_group(row) == "red" for row in rows)
+        counts = f"Всего решений — {len(rows)}"
+        if rejected_count:
+            counts += f"  ·  Отклонено — {rejected_count} (см. отдельный список ниже)"
+        self.solution_count.setText(counts)
+        summary = build_answer_summary(methods_by_id, rows, constraints)
+        visible = [row for row in rows if self._row_group(row) != "red"]
+        if len(visible) > 1:
+            summary += "\n\nДругие варианты для проверки:\n" + "\n".join(
+                f"• {row.name}" for row in visible[1:]
+            )
+        self.answer_summary.setText("\n".join(_strip_model_ids(s) for s in summary.splitlines()))
+        self.answer_summary.show()
+        if has_feasibility:
+            green = [row for row in rows if self._row_group(row) == "green"]
+            yellow = [row for row in rows if self._row_group(row) == "yellow"]
+            red = [row for row in rows if self._row_group(row) == "red"]
+            lines = [
+                (
+                    "Основной рейтинг применимых решений (предварительная сортировка по баллу; "
+                    "неизвестные оценки — в конце; веса — DEFAULT_WEIGHTS; без бонуса за источник)."
+                )
+            ]
+            if green:
+                for index, row in enumerate(green, start=1):
+                    lines.append(f"{index}. {self._format_summary_line(row)}")
+            else:
+                lines.append("Применимых решений нет.")
+            if yellow:
+                lines.append(
+                    "Условно применимые решения (отдельная группа, в рейтинге не участвуют "
+                    "и победителя не дают):"
+                )
+                for row in yellow:
+                    lines.append(f"• {self._format_summary_line(row)}")
+            if red:
+                lines.append(
+                    f"Отклонённые решения: {len(red)} (показаны отдельно свёрнутыми, "
+                    "в основном рейтинге не участвуют)."
+                )
+            if self._manual_review_confirmed:
+                _winner_id, winner_text = determine_winner(rows)
+                lines.append("Итоговая рекомендация после ручной проверки ограничений:")
+                lines.append(winner_text)
+            else:
+                lines.append(
+                    "Предварительная сортировка не является итоговой рекомендацией. "
+                    "Проверьте обязательные ограничения вручную и нажмите "
+                    "«Подтвердить ручную проверку ограничений»."
+                )
+            self.rating_summary.setText("\n".join(lines))
+            return
+        lines = [
+            (
+                "Предварительная сортировка по баллу (неизвестные оценки — в конце; "
+                "веса — DEFAULT_WEIGHTS; без бонуса за источник)."
+            ),
+        ]
+        for index, row in enumerate(rows, start=1):
+            lines.append(f"{index}. {self._format_summary_line(row)}")
+        if self._manual_review_confirmed:
+            _winner_id, winner_text = determine_winner(rows)
+            lines.append("Итоговая рекомендация после ручной проверки ограничений:")
+            lines.append(winner_text)
+        else:
+            lines.append(
+                "Предварительная сортировка не является итоговой рекомендацией. "
+                "Проверьте обязательные ограничения вручную и нажмите "
+                "«Подтвердить ручную проверку ограничений»."
+            )
+        self.rating_summary.setText("\n".join(lines))
+
+    def _reorder_cards(self, rows: list[MethodRating]) -> None:
+        all_cards = [card for card in self._method_cards.values()]
+        if not all_cards:
+            return
+        for card in all_cards:
+            self.methods_layout.removeWidget(card)
+            self.rejected_layout.removeWidget(card)
+        has_feasibility = any(row.feasibility_status is not None for row in rows)
+        if not has_feasibility:
+            ordered = [
+                self._method_cards[row.method_id]
+                for row in rows
+                if row.method_id in self._method_cards
+            ]
+            for card in ordered:
+                self.methods_layout.addWidget(card)
+                card.show()
+            with QSignalBlocker(self.rejected_toggle):
+                self.rejected_toggle.setChecked(False)
+            self.rejected_toggle.setText("Отклонённые решения (0) — показать")
+            self.rejected_toggle.hide()
+            self.rejected_widget.hide()
+            return
+        green = [row for row in rows if self._row_group(row) == "green"]
+        yellow = [row for row in rows if self._row_group(row) == "yellow"]
+        red = [row for row in rows if self._row_group(row) == "red"]
+        for row in [*green, *yellow]:
+            main_card = self._method_cards.get(row.method_id)
+            if main_card is not None:
+                self.methods_layout.addWidget(main_card)
+                main_card.show()
+        for row in red:
+            rejected_card = self._method_cards.get(row.method_id)
+            if rejected_card is not None:
+                self.rejected_layout.addWidget(rejected_card)
+                rejected_card.show()
+        if red:
+            self.rejected_toggle.setText(
+                f"Отклонённые решения ({len(red)}) — "
+                + ("скрыть" if self.rejected_toggle.isChecked() else "показать")
+            )
+            self.rejected_toggle.show()
+            self.rejected_widget.setVisible(self.rejected_toggle.isChecked())
+        else:
+            with QSignalBlocker(self.rejected_toggle):
+                self.rejected_toggle.setChecked(False)
+            self.rejected_toggle.setText("Отклонённые решения (0) — показать")
+            self.rejected_toggle.hide()
+            self.rejected_widget.hide()
+
+    @staticmethod
+    def _format_rating(row: MethodRating) -> str:
+        if row.rating.score is None:
+            score_text = "— (нет известных оценок)"
+        else:
+            score_text = f"{row.rating.score:.1f} из 100"
+            if not row.complete:
+                score_text += " (неполный балл: не все критерии заданы)"
+        return (
+            f"Балл: {score_text}; полнота: {row.rating.completeness * 100:.0f}%; "
+            f"покрытие весов: {row.rating.coverage * 100:.0f}%."
+        )
+
+    @staticmethod
+    def _format_summary_line(row: MethodRating) -> str:
+        if row.rating.score is None:
+            score_text = "—"
+        else:
+            score_text = f"{row.rating.score:.1f}"
+            if not row.complete:
+                score_text += " (неполный)"
+        status = _STATUS_TITLES[row.status]
+        reference = row.name if row.origin == "model" else f"{row.name} [{row.method_id}]"
+        return (
+            f"{reference} — балл {score_text} из 100; "
+            f"полнота {row.rating.completeness * 100:.0f}%; "
+            f"покрытие весов {row.rating.coverage * 100:.0f}%; {status}: {row.recommendation}"
+        )

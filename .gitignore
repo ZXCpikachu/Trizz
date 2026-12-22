@@ -18,3 +18,5 @@ graphify-out/*
 !graphify-out/graph.html
 !graphify-out/graph.svg
 !graphify-out/GRAPH_REPORT.md
+# Local experimental AI pilot (tools/triz_local.ps1)
+.local-ai/

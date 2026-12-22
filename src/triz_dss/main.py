@@ -45,13 +45,14 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
+from triz_dss.application.local_ai import TaskCard, TaskContextEdits
 from triz_dss.construction_dialog import ConstructionDialog
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
 from triz_dss.engine.assessment import DRAFT_SOURCE
 from triz_dss.engine.constraints import Requirement
 from triz_dss.engine.domains import DOMAIN_TERMS
-from triz_dss.engine.facts import apply_overrides
+from triz_dss.engine.facts import EDITABLE_FACTS, apply_overrides
 from triz_dss.engine.matching import DEFAULT_FUZZY_THRESHOLD
 from triz_dss.engine.measurements import MEASURES, task_requirements
 from triz_dss.engine.normalization import normalized_fact
@@ -85,6 +86,7 @@ from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
 from triz_dss.style import STYLE
 from triz_dss.ui.background import Background, Steps
+from triz_dss.ui.local_ai import LocalAITab
 from triz_dss.ui.widgets.fact_card import FactCard
 
 
@@ -129,6 +131,7 @@ class MainWindow(QMainWindow):
         self.engine = engine
         self.background = Background(self)
         self.background.failed.connect(self._analysis_failed)
+        self._legacy_deterministic_view = False
         self.last_result: WorkflowResult | None = None
         self.scores: dict[str, dict[str, float | str]] = {}
         self.effects: dict[str, tuple[float, float, float]] = {}
@@ -165,7 +168,9 @@ class MainWindow(QMainWindow):
         self.fact_cards: dict[str, FactCard] = {}
         self.suppressed_facts: set[str] = set()
         self.last_analysis_facts: dict[str, object] = {}
-        fact_fields = (
+        self.ai_edited_fields: set[str] = set()
+        self.ai_suggested_fields: dict[str, str] = {}
+        fact_fields: tuple[tuple[str, str], ...] = (
             ("domain", "Предметная область"),
             ("object", "Объект"),
             ("component", "Компонент"),
@@ -173,6 +178,13 @@ class MainWindow(QMainWindow):
             ("resources", "Доступные ресурсы"),
             ("limits", "Недопустимые изменения"),
         )
+        extra_fact_fields = (
+            ("conditions", "Условия задачи"),
+            ("technical_contradiction", "Техническое противоречие"),
+            ("physical_contradiction", "Физическое противоречие"),
+            ("ideal_result", "Идеальный конечный результат"),
+        )
+        fact_fields = (*fact_fields, *extra_fact_fields)
         for key, label in fact_fields:
             field = QLineEdit()
             field.setPlaceholderText("Уточните при необходимости")
@@ -195,7 +207,10 @@ class MainWindow(QMainWindow):
         facts_layout = QVBoxLayout()
         facts_layout.setContentsMargins(0, 0, 0, 0)
         facts_layout.setSpacing(8)
-        extra_fact_keys = {"component", "resources", "limits"}
+        extra_fact_keys = {
+            "component", "resources", "limits", "conditions",
+            "technical_contradiction", "physical_contradiction", "ideal_result",
+        }
         for key, label in fact_fields:
             editor = self.domain_choice if key == "domain" else self.overrides[key]
             card = FactCard(label, editor)
@@ -293,12 +308,15 @@ class MainWindow(QMainWindow):
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
         button.setAccessibleName("Проанализировать задачу")
-        button.clicked.connect(self.run_analysis)
+        button.clicked.connect(self.analyze_task)
+        self.analyze_button = button
         solve_button = QPushButton("Сформировать решения")
         solve_button.setAccessibleName("Сформировать решения")
-        solve_button.clicked.connect(self.run_solutions)
+        solve_button.clicked.connect(self.solve_action)
+        self.solve_button = solve_button
         measurement_button = QPushButton("Внести измерение для решения")
         measurement_button.clicked.connect(lambda: self.enter_solution_measurement())
+        self.measurement_button = measurement_button
         reset_button = QPushButton("Новая задача")
         reset_button.clicked.connect(self.reset_task)
         edit_button = QPushButton("Редактировать шаблоны решений")
@@ -315,9 +333,9 @@ class MainWindow(QMainWindow):
         domains_button.clicked.connect(self.edit_domains)
         example = QPushButton("Подставить пример")
         example.clicked.connect(lambda: self.input.setPlainText(
-            "Необходимо увеличить производительность сервера без увеличения энергопотребления."
+            "Как определить направление потока воды внутри трубы, не вскрывая её?"
         ))
-        example.setToolTip("Заменяет текст задачи примером. Для него подтвердите повторяющиеся вычисления.")
+        example.setToolTip("Заменяет текст задачи примером про направление потока воды в трубе.")
         task_group = QGroupBox("Описание задачи")
         task_layout = QVBoxLayout(task_group)
         task_layout.addWidget(self.input)
@@ -325,6 +343,16 @@ class MainWindow(QMainWindow):
         for action in (button, example):
             actions.addWidget(action)
         task_layout.addLayout(actions)
+        mode_row = QHBoxLayout()
+        mode_row.addWidget(QLabel("Режим анализа:"))
+        self.mode_combo = QComboBox()
+        self.mode_combo.addItem("ИИ-анализ (локальный Qwen по умолчанию)", "ai")
+        self.mode_combo.addItem("Без ИИ (детерминированный расчёт)", "no_ai")
+        self.mode_combo.setCurrentIndex(0)
+        self.mode_combo.setAccessibleName("Режим анализа задачи")
+        self.mode_combo.currentIndexChanged.connect(self._mode_changed)
+        mode_row.addWidget(self.mode_combo, 1)
+        task_layout.addLayout(mode_row)
 
         questions_group = QGroupBox("Сведения о задаче")
         questions_layout = QVBoxLayout(questions_group)
@@ -443,6 +471,7 @@ class MainWindow(QMainWindow):
         action_hint = QLabel("Можно ответить на вопросы или сразу сформировать решения.")
         action_hint.setObjectName("hint")
         action_hint.setWordWrap(True)
+        self.action_hint = action_hint
         action_layout.addWidget(action_hint)
         solve_button.setObjectName("primary")
         solve_button.setMinimumHeight(44)
@@ -457,11 +486,17 @@ class MainWindow(QMainWindow):
         self.notice.setObjectName("status")
         self.notice.setWordWrap(True)
         results_layout.addWidget(self.notice)
+        self.ai_progress_holder = QVBoxLayout()
+        self.ai_progress_holder.setContentsMargins(0, 0, 0, 0)
+        results_layout.addLayout(self.ai_progress_holder)
         self.output.setPlaceholderText(
             "Здесь появятся характеристики задачи, противоречия и рекомендации."
         )
         self.output.document().setDocumentMargin(12)
         results_layout.addWidget(self.output)
+        self.ai_results_holder = QVBoxLayout()
+        self.ai_results_holder.setContentsMargins(0, 0, 0, 0)
+        results_layout.addLayout(self.ai_results_holder, 1)
         self.details_button = QPushButton("Показать обоснование и расчёт")
         self.details_button.setCheckable(True)
         self.details_button.toggled.connect(self._toggle_details)
@@ -510,18 +545,35 @@ class MainWindow(QMainWindow):
         settings_layout.addWidget(self.weights_status)
         settings_layout.addStretch()
 
+        self.local_ai = LocalAITab(
+            lambda: self.input.toPlainText(),
+            embedded=True,
+            edits_provider=self._ai_edits,
+            task_card_handler=self._apply_ai_task_card,
+            notice_label=self.notice,
+        )
+        self.ai_progress_holder.addWidget(self.local_ai.progress_widget)
+        self.ai_results_holder.addWidget(self.local_ai.results_widget)
+
         knowledge_page = QWidget()
         knowledge_layout = QVBoxLayout(knowledge_page)
-        knowledge_layout.setContentsMargins(20, 20, 20, 20)
-        knowledge_layout.setSpacing(10)
+        knowledge_layout.setContentsMargins(12, 12, 12, 12)
+        knowledge_layout.setSpacing(8)
         knowledge_heading = QLabel("База знаний")
         knowledge_heading.setObjectName("heading")
         knowledge_layout.addWidget(knowledge_heading)
+        self.knowledge_tabs = QTabWidget()
+        self.knowledge_tabs.setObjectName("knowledgeTabs")
+        self.knowledge_tabs.setAccessibleName("Разделы базы знаний")
+        catalog_page = QWidget()
+        catalog_layout = QVBoxLayout(catalog_page)
+        catalog_layout.setContentsMargins(8, 8, 8, 8)
+        catalog_layout.setSpacing(10)
         knowledge_hint = QLabel("Правила, шаблоны, приёмы, конструкции и словари "
                                 "хранятся локально.")
         knowledge_hint.setObjectName("hint")
         knowledge_hint.setWordWrap(True)
-        knowledge_layout.addWidget(knowledge_hint)
+        catalog_layout.addWidget(knowledge_hint)
         constructions_button = QPushButton("Языковые конструкции")
         constructions_button.setEnabled(self.engine is not None)
         constructions_button.clicked.connect(self.edit_constructions)
@@ -530,27 +582,35 @@ class MainWindow(QMainWindow):
         for action in (edit_button, rules_button, principles_button, effects_button, domains_button,
                        constructions_button):
             action.setMinimumHeight(38)
-            knowledge_layout.addWidget(action)
+            catalog_layout.addWidget(action)
         self.import_button = DictionaryButton(engine)
         self.import_button.setMinimumHeight(38)
         self.import_button.imported.connect(self._dictionary_changed)
-        knowledge_layout.addWidget(self.import_button)
-        knowledge_layout.addStretch()
-
+        catalog_layout.addWidget(self.import_button)
+        catalog_layout.addStretch()
+        self.knowledge_tabs.addTab(catalog_page, "Каталог и знания")
         settings_scroll = QScrollArea()
-        settings_scroll.setObjectName("pageScroll")
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setWidgetResizable(True)
-        settings_scroll.setWidget(settings_page)
+        settings_scroll.setWidget(self.local_ai.settings_widget)
+        self.knowledge_tabs.addTab(settings_scroll, "Настройки ИИ")
+        knowledge_layout.addWidget(self.knowledge_tabs, 1)
+
+        settings_scroll_old = QScrollArea()
+        settings_scroll_old.setObjectName("pageScroll")
+        settings_scroll_old.setFrameShape(QFrame.Shape.NoFrame)
+        settings_scroll_old.setWidgetResizable(True)
+        settings_scroll_old.setWidget(settings_page)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("workspaceTabs")
         self.tabs.setAccessibleName("Разделы рабочей области")
         self.tabs.setDocumentMode(True)
         self.tabs.setMinimumWidth(520)
         self.tabs.addTab(results, "Результаты")
+        self.local_ai.question_ready.connect(lambda: self.tabs.setCurrentWidget(results))
         self.tabs.addTab(self.table, "40 приёмов")
         self.tabs.setTabEnabled(1, False)
-        self.tabs.addTab(settings_scroll, "Матрица и оценка")
+        self.tabs.addTab(settings_scroll_old, "Матрица и оценка")
         self.tabs.addTab(knowledge_page, "База знаний")
         self.splitter.addWidget(self.tabs)
         self.splitter.setStretchFactor(0, 0)
@@ -559,11 +619,14 @@ class MainWindow(QMainWindow):
         self._refresh_domains()
         self._hide_server_questions()
         self.domain_choice.activated.connect(self._domain_selected)
-        self.input.textChanged.connect(self._input_changed)
+        self.input.textChanged.connect(self._on_task_text_changed)
         for weight_field in self.weight_fields.values():
             weight_field.valueChanged.connect(self._weights_changed)
-        for override_field in self.overrides.values():
+        for key, override_field in self.overrides.items():
             override_field.textChanged.connect(self._invalidate_results)
+            override_field.textChanged.connect(
+                lambda _text, key=key: self.ai_edited_fields.add(key)
+            )
         for key in ("domain", "object", "goal"):
             self.overrides[key].textChanged.connect(self._clear_custom_questions)
         for key in ("domain", "object"):
@@ -577,6 +640,7 @@ class MainWindow(QMainWindow):
         self.statusBar().hide()
         self.shortcuts: list[QShortcut] = []
         self._install_shortcuts()
+        self._apply_mode_ui(True)
 
     def _set_status(self, message: str) -> None:
         bar = self.statusBar()
@@ -586,10 +650,218 @@ class MainWindow(QMainWindow):
         else:
             bar.hide()
 
+    def _is_ai_mode(self) -> bool:
+        return bool(self.mode_combo.currentData() != "no_ai")
+
+    def _ai_ui_active(self) -> bool:
+        """Активен ли реальный ИИ-режим (legacy-вызовы run_analysis его не включают)."""
+        return self._is_ai_mode() and not self._legacy_deterministic_view
+
+    def _apply_mode_ui(self, ai: bool) -> None:
+        self.output.setVisible(not ai)
+        self.solve_button.setVisible(not ai)
+        self.action_hint.setVisible(not ai)
+        self.evaluate_button.setVisible(not ai)
+        self.measurement_button.setVisible(not ai)
+        if ai:
+            self.details_button.hide()
+            self.question_card.hide()
+            self.local_ai.set_panels_visible(True)
+        else:
+            self.question_card.hide()
+            self.local_ai.set_panels_visible(False)
+
+    def _clear_deterministic_view_state(self) -> None:
+        """Сбросить старый детерминированный опросник/результат при смене режима."""
+        self.background.cancel()
+        self._clear_custom_questions()
+        self._hide_server_questions()
+        self.history.clear()
+        self.current_question = None
+        self.question_card.hide()
+        self.last_result = None
+        self._clear_stale_view()
+        self.output.clear()
+        self.numeric_requirements = ()
+        self.excluded_solution_messages.clear()
+        self.evaluate_button.setEnabled(False)
+
+    def _clear_ai_autofill_for_no_ai(self) -> None:
+        """Убрать незаффиксированные ИИ-подсказки из полей при переходе в «Без ИИ»."""
+        for key, suggested in list(self.ai_suggested_fields.items()):
+            if key in self.ai_edited_fields:
+                continue
+            field = self.overrides.get(key)
+            if field is None:
+                continue
+            if field.text().strip() == suggested.strip():
+                with QSignalBlocker(field):
+                    field.clear()
+                if key == "domain":
+                    with QSignalBlocker(self.domain_choice):
+                        self.domain_choice.setCurrentIndex(-1)
+        self.ai_suggested_fields.clear()
+        self.ai_edited_fields.clear()
+        self.last_analysis_facts.clear()
+        self._update_fact_statuses()
+
+    def _enter_legacy_deterministic(self) -> None:
+        """Прямой вызов run_analysis/run_solutions из тестов работает как legacy."""
+        self._legacy_deterministic_view = True
+        self._apply_mode_ui(False)
+
+    def _activate_ai_ui(self) -> None:
+        self._legacy_deterministic_view = False
+        self._clear_deterministic_view_state()
+        self._apply_mode_ui(True)
+
+    def _mode_changed(self, _index: int = 0) -> None:
+        self._legacy_deterministic_view = False
+        if self._is_ai_mode():
+            self._clear_deterministic_view_state()
+            self._apply_mode_ui(True)
+            self.notice.setText(
+                "ИИ-анализ (локальный Qwen по умолчанию): введите задачу и нажмите "
+                "«Проанализировать задачу»."
+            )
+            self._set_status("")
+        else:
+            self._apply_mode_ui(False)
+            self._clear_ai_autofill_for_no_ai()
+            self._clear_deterministic_view_state()
+            self.notice.setText(
+                "Режим «Без ИИ»: детерминированный расчёт по правилам, шаблонам и матрице."
+            )
+            self._set_status("")
+
+    def _ask_unavailable_choice(self, problem: str) -> str:
+        """Явный выбор при недоступном ИИ; автоматическая подмена режима запрещена."""
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("ИИ-анализ недоступен")
+        box.setText("Локальный ИИ недоступен")
+        box.setInformativeText(
+            f"{problem}\n\nАвтоматическая подмена режима не выполняется. "
+            "Выберите действие явно."
+        )
+        no_ai_button = box.addButton(
+            "Переключиться на «Без ИИ»", QMessageBox.ButtonRole.AcceptRole
+        )
+        retry_button = box.addButton("Повторить проверку", QMessageBox.ButtonRole.ActionRole)
+        box.addButton("Отмена", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is no_ai_button:
+            return "no_ai"
+        if clicked is retry_button:
+            return "retry"
+        return "cancel"
+
+    def analyze_task(self) -> None:
+        """Главное действие «Проанализировать задачу»: ИИ по умолчанию, «Без ИИ» явно."""
+        if self.mode_combo.currentData() == "no_ai":
+            self.output.show()
+            self.run_analysis()
+            return
+        if self._legacy_deterministic_view:
+            self._activate_ai_ui()
+        self.tabs.setCurrentIndex(0)
+        self.background.cancel()
+        self.question_card.hide()
+        self.current_question = None
+        self.output.hide()
+        self.details_button.hide()
+        problem = self.local_ai.availability_problem()
+        if problem:
+            choice = self._ask_unavailable_choice(problem)
+            if choice == "no_ai":
+                self.mode_combo.setCurrentIndex(self.mode_combo.findData("no_ai"))
+                self.output.show()
+                self.run_analysis()
+            elif choice == "retry":
+                self.analyze_task()
+            return
+        self.local_ai.start_analysis()
+
+    def _ai_edits(self) -> TaskContextEdits | None:
+        """Пользовательские правки и снятые факты для приоритета над моделью."""
+        mapping = (
+            ("domain", "domain"),
+            ("object", "object"),
+            ("goal", "goal"),
+            ("resources", "resources"),
+            ("limits", "constraints"),
+            ("conditions", "conditions"),
+            ("technical_contradiction", "technical_contradiction"),
+            ("physical_contradiction", "physical_contradiction"),
+            ("ideal_result", "ideal_result"),
+        )
+        values: dict[str, str] = {}
+        for field_key, card_key in mapping:
+            text = self.overrides[field_key].text().strip()
+            if not text:
+                continue
+            suggested = self.ai_suggested_fields.get(field_key)
+            if (
+                suggested == text
+                and field_key not in self.ai_edited_fields
+            ):
+                continue
+            values[card_key] = text[:4000]
+        suppressed: list[str] = []
+        for key in self.suppressed_facts:
+            mapped = "constraints" if key == "limits" else key
+            if mapped in {"domain", "object", "goal", "conditions", "constraints",
+                          "resources", "technical_contradiction",
+                          "physical_contradiction", "ideal_result"}:
+                suppressed.append(mapped)
+        if not values and not suppressed:
+            return None
+        return TaskContextEdits(values=values, suppressed=suppressed)
+
+    def _apply_ai_task_card(self, card: TaskCard) -> None:
+        """Автозаполнить «Сведения о задаче», не перезаписывая ручные правки."""
+        if not self._ai_ui_active():
+            return
+        mapping = (
+            ("domain", card.domain),
+            ("object", card.object),
+            ("goal", card.goal),
+            ("resources", "; ".join(card.resources)),
+            ("limits", "; ".join(card.constraints)),
+            ("conditions", "; ".join(card.conditions)),
+            ("technical_contradiction", card.technical_contradiction),
+            ("physical_contradiction", card.physical_contradiction),
+            ("ideal_result", card.ideal_result),
+        )
+        for key, value in mapping:
+            value = value.strip()
+            if not value:
+                continue
+            if key in self.suppressed_facts or key in self.ai_edited_fields:
+                continue
+            field = self.overrides[key]
+            if field.text().strip() and key not in self.ai_suggested_fields:
+                continue
+            if key == "domain":
+                with QSignalBlocker(self.domain_choice), QSignalBlocker(field):
+                    index = self.domain_choice.findText(value)
+                    if index >= 0:
+                        self.domain_choice.setCurrentIndex(index)
+                    else:
+                        self.domain_choice.setCurrentIndex(-1)
+                    field.setText(value[:4000])
+            else:
+                with QSignalBlocker(field):
+                    field.setText(value[:4000])
+            self.ai_suggested_fields[key] = value[:4000]
+            self.last_analysis_facts[key] = value
+        self._update_fact_statuses()
+
     def _install_shortcuts(self) -> None:
         for sequence, slot in (
-            ("Ctrl+Return", self.run_analysis),
-            ("Ctrl+Shift+Return", self.run_solutions),
+            ("Ctrl+Return", self.analyze_task),
+            ("Ctrl+Shift+Return", self.solve_action),
             ("Ctrl+N", self.reset_task),
         ):
             shortcut = QShortcut(QKeySequence(sequence), self)
@@ -622,19 +894,26 @@ class MainWindow(QMainWindow):
         self.solution_choices.clear()
 
     def _analysis_failed(self, message: str) -> None:
+        if self._ai_ui_active():
+            return
         self._set_status("Ошибка анализа")
         self.output.setPlainText(f"Ошибка анализа: {message}")
 
     def _invalidate_display(self) -> None:
         self.background.cancel()
         self._clear_stale_view()
-        self.notice.setText("Запустите анализ или сформируйте решения.")
-        self._set_status("Ожидание анализа")
+        ai_active = self._ai_ui_active()
+        if ai_active:
+            self.question_card.hide()
+        if not ai_active:
+            self.notice.setText("Запустите анализ или сформируйте решения.")
+            self._set_status("Ожидание анализа")
         self.numeric_requirements = ()
         self.excluded_solution_messages.clear()
         if self.last_result is not None:
             self.last_result = None
-            self.output.setPlainText("Данные изменились. Сформируйте рекомендации заново.")
+            if not ai_active:
+                self.output.setPlainText("Данные изменились. Сформируйте рекомендации заново.")
 
     def _weights(self) -> dict[str, float]:
         return {key: field.value() for key, field in self.weight_fields.items()}
@@ -707,6 +986,8 @@ class MainWindow(QMainWindow):
         self.weights_status.setText("Порог сопоставления сохранён")
 
     def _fuzzy_changed(self) -> None:
+        if self._ai_ui_active():
+            return
         self._invalidate_display()
         self.last_analysis_facts.clear()
         self.output.clear()
@@ -716,6 +997,8 @@ class MainWindow(QMainWindow):
         )
 
     def _threshold_changed(self) -> None:
+        if self._ai_ui_active():
+            return
         if self.background.busy:
             self._invalidate_display()
         if self.last_result is None:
@@ -728,6 +1011,8 @@ class MainWindow(QMainWindow):
         self._render_results(self.last_result)
 
     def _weights_changed(self) -> None:
+        if self._ai_ui_active():
+            return
         if self.background.busy:
             self._invalidate_display()
         if self._weights() != DEFAULT_WEIGHTS and any(self._weights().values()):
@@ -751,12 +1036,15 @@ class MainWindow(QMainWindow):
         self._clear_custom_questions()
         self._hide_server_questions()
         self.output.clear()
+        if self._ai_ui_active():
+            self.notice.setText("")
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if not self.import_button.isEnabled() and self.engine is not None:
             event.ignore()
             return
         self.background.cancel()
+        self.local_ai.shutdown()
         super().closeEvent(event)
 
     def _report_database_error(self, exc: SQLAlchemyError, *, modal: bool = True) -> None:
@@ -785,8 +1073,22 @@ class MainWindow(QMainWindow):
         field.setPlaceholderText("Выберите область или введите свою")
 
     def _domain_selected(self) -> None:
+        if self._ai_ui_active():
+            return
         if len(self.input.toPlainText().strip()) >= 10:
             self.run_analysis()
+
+    def _on_task_text_changed(self) -> None:
+        self._input_changed()
+        self.local_ai.task_changed()
+        if self._ai_ui_active():
+            self.question_card.hide()
+            self.current_question = None
+            self.history.clear()
+            self.notice.setText("")
+        elif not self._is_ai_mode():
+            self.notice.setText("Запустите анализ или сформируйте решения.")
+            self._set_status("Ожидание анализа")
 
     def _hide_server_questions(self) -> None:
         self.server_keys.clear()
@@ -799,36 +1101,61 @@ class MainWindow(QMainWindow):
         self._invalidate_results()
         self.suppressed_facts.clear()
         self.last_analysis_facts.clear()
+        self.ai_edited_fields.clear()
+        self.ai_suggested_fields.clear()
         for field in self.overrides.values():
-            field.clear()
+            with QSignalBlocker(field):
+                field.clear()
         self._clear_custom_questions()
         self._hide_server_questions()
-        self.domain_choice.setCurrentIndex(-1)
+        with QSignalBlocker(self.domain_choice):
+            self.domain_choice.setCurrentIndex(-1)
         self.overrides["domain"].setPlaceholderText("Выберите область или введите свою")
+        self.ai_edited_fields.clear()
+        self.ai_suggested_fields.clear()
         self.improving.setCurrentIndex(0)
         self.worsening.setCurrentIndex(0)
         self.output.clear()
         self._update_fact_statuses()
+        if self._ai_ui_active():
+            self.question_card.hide()
+            self.current_question = None
+            self.history.clear()
 
     def _update_fact_statuses(self) -> None:
         for key, card in self.fact_cards.items():
             manual = self.overrides[key].text().strip()
             basic = self.custom_answers.get("basic_" + key)
             answer = basic.currentData() if basic is not None else None
-            confirmed = bool(manual) or (isinstance(answer, str) and bool(answer.strip()))
+            ai_only = (
+                key in self.ai_suggested_fields
+                and key not in self.ai_edited_fields
+                and manual == self.ai_suggested_fields[key]
+            )
+            confirmed = (bool(manual) and not ai_only) or (
+                isinstance(answer, str) and bool(answer.strip())
+            )
             detected = self.last_analysis_facts.get(key)
             if confirmed:
                 self.suppressed_facts.discard(key)
                 card.set_status("confirmed")
             elif key in self.suppressed_facts:
                 card.set_status("unknown")
-            elif isinstance(detected, str) and detected.strip():
+            elif ai_only or (isinstance(detected, str) and detected.strip()):
                 card.set_status("assumption")
             else:
                 card.set_status("unknown")
 
     def _toggle_extra_facts(self, checked: bool) -> None:
-        for key in ("component", "resources", "limits"):
+        for key in (
+            "component",
+            "resources",
+            "limits",
+            "conditions",
+            "technical_contradiction",
+            "physical_contradiction",
+            "ideal_result",
+        ):
             self.fact_cards[key].setVisible(checked)
         self.extra_facts_button.setText(
             "Скрыть дополнительные сведения" if checked else "Дополнительные сведения"
@@ -836,6 +1163,8 @@ class MainWindow(QMainWindow):
 
     def _clear_fact(self, key: str) -> None:
         self.suppressed_facts.add(key)
+        self.ai_edited_fields.discard(key)
+        self.ai_suggested_fields.pop(key, None)
         field = self.overrides[key]
         with QSignalBlocker(field):
             field.clear()
@@ -850,7 +1179,14 @@ class MainWindow(QMainWindow):
         self._update_fact_statuses()
 
     def _facts_for(self, facts: dict[str, object]) -> dict[str, object]:
-        result = apply_overrides(facts, {key: field.text() for key, field in self.overrides.items()})
+        result = apply_overrides(
+            facts,
+            {
+                key: field.text()
+                for key, field in self.overrides.items()
+                if key in EDITABLE_FACTS
+            },
+        )
         for key in self.suppressed_facts:
             result.pop(key, None)
         return result
@@ -1011,12 +1347,18 @@ class MainWindow(QMainWindow):
 
     def _question_changed(self, key: str) -> None:
         """Базовое уточнение меняет контекст задачи, а не только ветку вопросов."""
+        if self._ai_ui_active():
+            return
         if key.startswith("basic_"):
             self._invalidate_results()
         else:
             self._invalidate_display()
 
     def _show_question(self) -> None:
+        if self._ai_ui_active():
+            self.current_question = None
+            self.question_card.hide()
+            return
         active = [*self.custom_answers, *(key for key in self.answers if key in self.server_keys)]
         # Remove answers from branches closed by a correction. A skipped question
         # stays in history with a None value, so it cannot block later questions.
@@ -1059,12 +1401,16 @@ class MainWindow(QMainWindow):
         return True
 
     def _next_question(self) -> None:
+        if self._ai_ui_active():
+            return
         if self.current_question is None or not self._valid_answers():
             return
         if not self.background.busy:
             self._start_analysis(advance=True)
 
     def _previous_question(self) -> None:
+        if self._ai_ui_active():
+            return
         if self.background.busy:
             self._invalidate_display()
         if self.history:
@@ -1074,6 +1420,8 @@ class MainWindow(QMainWindow):
             self._show_question()
 
     def _toggle_details(self, checked: bool) -> None:
+        if self._ai_ui_active():
+            return
         if self.last_result is not None:
             self._render_results(self.last_result)
 
@@ -1128,6 +1476,11 @@ class MainWindow(QMainWindow):
         """Очистить только текущую сессию, не изменяя базу знаний."""
         if self.background.busy:
             self._invalidate_display()
+        if self._ai_ui_active():
+            self.local_ai.task_changed()
+            self.question_card.hide()
+            self.current_question = None
+            self.history.clear()
         self.tabs.setCurrentIndex(0)
         self.input.clear()
         self.input.setFocus()
@@ -1135,6 +1488,8 @@ class MainWindow(QMainWindow):
         self._clear_custom_questions()
         for field in self.overrides.values():
             field.clear()
+        self.ai_edited_fields.clear()
+        self.ai_suggested_fields.clear()
         for widget in self.answers.values():
             widget.setCurrentIndex(0)
         self.improving.setCurrentIndex(0)
@@ -1153,14 +1508,19 @@ class MainWindow(QMainWindow):
                        constructions=constructions)
 
     def run_analysis(self) -> None:
+        if self._is_ai_mode() and not self._legacy_deterministic_view:
+            self._enter_legacy_deterministic()
         self._start_analysis()
 
     def _start_analysis(self, *, advance: bool = False) -> None:
+        self.output.show()
         self._invalidate_display()
         self._set_status("Анализ задачи…")
         self.background.start(self._process(advance=advance))
 
     def _process(self, *, advance: bool = False, solutions: bool = False) -> Steps:
+        if self._ai_ui_active():
+            return
         try:
             session: AnalysisSession = yield partial(
                 self._analyze, self.engine, self.input.toPlainText(), self.fuzzy_threshold_field.value()
@@ -1168,6 +1528,8 @@ class MainWindow(QMainWindow):
         except (ValueError, SQLAlchemyError) as exc:
             self._set_status("Ошибка анализа")
             QMessageBox.warning(self, "Ошибка анализа", str(exc))
+            return
+        if self._ai_ui_active():
             return
         if not self._valid_answers():
             self._set_status("Проверьте ответы")
@@ -1184,6 +1546,8 @@ class MainWindow(QMainWindow):
         if answered is not None:
             self.history.append(answered)
             self._show_question()
+        if self._ai_ui_active():
+            return
         if solutions or (advance and self.current_question is None):
             self._set_status("Расчёт решений…")
             yield from self._solutions(session, facts)
@@ -1347,13 +1711,25 @@ class MainWindow(QMainWindow):
             self.solution_measurements.setdefault(template_id, {})[key] = value
         self.run_solutions()
 
+    def solve_action(self) -> None:
+        if self._ai_ui_active():
+            self.notice.setText("В режиме ИИ используйте «Проанализировать задачу».")
+            return
+        self.output.show()
+        self.run_solutions()
+
     def run_solutions(self) -> None:
+        if self._is_ai_mode() and not self._legacy_deterministic_view:
+            self._enter_legacy_deterministic()
         self.tabs.setCurrentIndex(0)
+        self.output.show()
         self._invalidate_display()
         self._set_status("Расчёт решений…")
         self.background.start(self._process(solutions=True))
 
     def _solutions(self, session: AnalysisSession, facts: dict[str, object]) -> Steps:
+        if self._ai_ui_active():
+            return
         try:
             facts.update({key: widget.currentData() for key, widget in self.answers.items()
                           if key in self.server_keys})
@@ -1435,9 +1811,13 @@ class MainWindow(QMainWindow):
         self.skipped_labels = [labels.get(key, key) for key in sorted(skipped)]
         self.unknown_context = [labels[q.fact] for q in missing_questions(facts, set()) if q.required]
         self._update_fact_statuses()
+        if self._ai_ui_active():
+            return
         self._render_results(result)
 
     def _result_link(self, url: QUrl) -> None:
+        if self._ai_ui_active():
+            return
         action, _, key = url.toString().partition(":")
         if action == "evaluate":
             self.evaluate_solution(key)
@@ -1456,6 +1836,9 @@ class MainWindow(QMainWindow):
             dialog.exec()
 
     def _render_results(self, result: WorkflowResult) -> None:
+        if self._ai_ui_active():
+            # Прямой legacy-вызов рендера (тесты/совместимость) изолирует детерминированный вид.
+            self._enter_legacy_deterministic()
         self.solution_choices = {item.template.id: item.template.title
                                  for item in result.recommendations}
         for key in result.exclusions:

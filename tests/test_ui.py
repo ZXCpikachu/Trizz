@@ -1,3 +1,4 @@
+from PySide6.QtWidgets import QPushButton
 from sqlalchemy.orm import Session
 
 from triz_dss.domain.models import Rule
@@ -24,6 +25,33 @@ def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
     assert "Ctrl+Return" in shortcuts
     assert "Ctrl+Shift+Return" in shortcuts
     assert window.table.columnCount() == 7
+
+
+def test_example_button_substitutes_water_pipe_text_without_analysis(qtbot, monkeypatch):
+    example_text = "Как определить направление потока воды внутри трубы, не вскрывая её?"
+    run_calls: list[int] = []
+    monkeypatch.setattr(MainWindow, "run_analysis", lambda self: run_calls.append(1))
+    window = MainWindow()
+    qtbot.addWidget(window)
+    buttons = [
+        button
+        for button in window.findChildren(QPushButton)
+        if button.text() == "Подставить пример"
+    ]
+    assert len(buttons) == 1
+    example = buttons[0]
+    assert example.toolTip() == (
+        "Заменяет текст задачи примером про направление потока воды в трубе."
+    )
+    window.input.setPlainText("Другая задача")
+    example.click()
+    assert window.input.toPlainText() == example_text
+    qtbot.wait(50)
+    assert run_calls == []
+    assert not window.background.busy
+    assert not window.local_ai.backend.busy
+    assert window.output.toPlainText() == ""
+    assert window.local_ai.user_text.text() == "Текст задачи ещё не передан."
 
 
 def test_fact_cards_show_assumption_confirmed_and_unknown(qtbot):
