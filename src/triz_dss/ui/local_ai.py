@@ -77,6 +77,7 @@ from triz_dss.application.local_ai import (
     task_digest,
 )
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
+from triz_dss.infrastructure.credentials import CredentialStore
 from triz_dss.infrastructure.local_ai import LocalAIWorkerProcess, resolve_api_key
 
 KIND_LABELS = {
@@ -250,12 +251,15 @@ class LocalAITab(QWidget):
         edits_provider: Callable[[], TaskContextEdits | None] | None = None,
         task_card_handler: Callable[[TaskCard], None] | None = None,
         notice_label: QLabel | None = None,
+        key_store: CredentialStore | None = None,
     ) -> None:
         super().__init__(parent)
         self.task_provider = task_provider
         self.edits_provider = edits_provider
         self.task_card_handler = task_card_handler
         self.backend: Any = backend if backend is not None else LocalAIWorkerProcess(parent=self)
+        self._key_store = key_store if key_store is not None else CredentialStore()
+        self._key_provider = LLMProvider.local
         self.embedded = embedded
         self._generation = 0
         self._request_generation = -1
@@ -340,7 +344,8 @@ class LocalAITab(QWidget):
         hint = _plain_label(
             "Основной сценарий «Проанализировать задачу» использует локальный Qwen3-8B "
             "офлайн. Детерминированный расчёт доступен как явный режим «Без ИИ». "
-            "Облачный провайдер выбирается только осознанно; ключ хранится в памяти сеанса."
+            "Облачный провайдер выбирается только осознанно; ключ сохраняется локально "
+            "для выбранного провайдера."
         )
         hint.setObjectName("hint")
         settings_layout.addWidget(hint)
@@ -368,8 +373,9 @@ class LocalAITab(QWidget):
         self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.api_key_edit.setMaxLength(512)
         self.api_key_edit.setClearButtonEnabled(True)
-        self.api_key_edit.setAccessibleName("Ключ API (только память сеанса)")
+        self.api_key_edit.setAccessibleName("Ключ API (сохраняется локально)")
         self.api_key_edit.textChanged.connect(lambda _text: self._update_controls())
+        self.api_key_edit.editingFinished.connect(self._remember_current_key)
         key_row.addWidget(self.api_key_edit, 1)
         cloud_layout.addLayout(key_row)
         self.key_hint = _plain_label("")
@@ -575,6 +581,24 @@ class LocalAITab(QWidget):
             return None
         return resolve_api_key(provider, self.api_key_edit.text())
 
+    def _remember_current_key(
+        self, provider: LLMProvider | None = None
+    ) -> None:
+        """Сохранить введённый ключ для его провайдера (пустое поле — удалить)."""
+        target = provider if provider is not None else self._key_provider
+        if target is LLMProvider.local:
+            return
+        text = self.api_key_edit.text().strip()
+        try:
+            if text:
+                self._key_store.save(target, text)
+            else:
+                self._key_store.delete(target)
+        except OSError as exc:
+            self.key_hint.setText(
+                f"Не удалось сохранить ключ локально: {exc}"
+            )
+
     def _update_provider_ui(self) -> None:
         provider = self._provider()
         is_cloud = provider is not LLMProvider.local
@@ -590,13 +614,16 @@ class LocalAITab(QWidget):
         self.cloud_warning.setText(
             f"Внимание: в режиме «{label}» текст задачи, уточнения пользователя и карточки "
             "каталога отправляются во внешний сервис по сети; возможны расходы по вашему "
-            f"ключу/тарифу. Ключ хранится только в памяти сеанса или берётся из {env_name}; "
-            "он не записывается в файлы, логи и аргументы процесса. Ответы модели — "
-            "предположения. Локальный Qwen и режим «Без ИИ» не меняются."
+            f"ключу/тарифу. Ключ сохраняется локально в профиле пользователя (только для "
+            f"владельца) и автоматически подставляется; при пустом поле используется "
+            f"{env_name}. Ключ передаётся worker только через stdin и не пишется в логи, "
+            "argv процесса и сообщения. Ответы модели — предположения. Локальный Qwen и "
+            "режим «Без ИИ» не меняются."
         )
         self.api_key_edit.setPlaceholderText(f"Ключ API (пусто — использовать {env_name})")
         self.key_hint.setText(
-            f"Ключ не сохраняется. Если поле пустое, используется переменная {env_name}."
+            "Ключ сохраняется для этого провайдера и подставляется при следующем запуске. "
+            f"Очистите поле, чтобы удалить сохранённый ключ; без него используется {env_name}."
         )
         self.cloud_confirm.setText(
             f"Подтверждаю отправку задачи, уточнений и карточек в «{label}» и возможные расходы."
@@ -609,6 +636,8 @@ class LocalAITab(QWidget):
                 self.backend.cancel()
             except Exception:  # noqa: BLE001, S110 — отмена при смене режима
                 pass
+        old_provider = self._key_provider
+        self._remember_current_key(old_provider)
         self._generation += 1
         self._request_id = None
         self._request_generation = -1
@@ -618,8 +647,20 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._clear_clarification_ui()
         self._clear_result_ui()
-        self.api_key_edit.clear()
+        new_provider = self._provider()
+        self._key_provider = new_provider
+        with QSignalBlocker(self.api_key_edit):
+            self.api_key_edit.clear()
+            if new_provider is not LLMProvider.local:
+                saved_key = self._key_store.load(new_provider)
+                if saved_key:
+                    self.api_key_edit.setText(saved_key)
         self.cloud_confirm.setChecked(False)
+        self.api_key_edit.setPlaceholderText(
+            f"Ключ API (пусто — использовать {PROVIDER_ENV_KEYS[new_provider]})"
+            if new_provider is not LLMProvider.local
+            else ""
+        )
         self.user_text.setText("Текст задачи ещё не передан.")
         self.progress_bar.setValue(0)
         self.stage_label.setText(
@@ -759,11 +800,14 @@ class LocalAITab(QWidget):
             self._update_controls()
 
     def shutdown(self) -> None:
+        self._remember_current_key(self._key_provider)
         try:
             self.backend.shutdown()
         except Exception:  # noqa: BLE001, S110 — закрытие окна не должно падать
             pass
-        self.api_key_edit.clear()
+        with QSignalBlocker(self.api_key_edit):
+            self.api_key_edit.clear()
+        self._key_provider = LLMProvider.local
         self._running = False
         self._awaiting_answers = False
         self._submitting_round = False
@@ -797,6 +841,7 @@ class LocalAITab(QWidget):
         is_cloud = provider is not LLMProvider.local
         api_key: str | None = None
         if is_cloud:
+            self._remember_current_key(provider)
             api_key = self._provider_key()
             if not api_key:
                 env_name = PROVIDER_ENV_KEYS[provider]
@@ -872,6 +917,7 @@ class LocalAITab(QWidget):
         if self._running or self._checking or bool(getattr(self.backend, "busy", False)):
             self.notice.setText("Запрос уже выполняется; дождитесь завершения или отмените его.")
             return
+        self._remember_current_key(provider)
         api_key = self._provider_key()
         if not api_key:
             env_name = PROVIDER_ENV_KEYS[provider]

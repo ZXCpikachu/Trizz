@@ -2,6 +2,13 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Сохранение ключей облачных провайдеров и автоподстановка
+
+- Добавлен `src/triz_dss/infrastructure/credentials.py` (`CredentialStore`, `credentials_path`): ключи только `opencode_go`/`deepseek` в пользовательском `data_directory()/credentials.json` (Windows `%LOCALAPPDATA%\triz-dss`, Linux `~/.local/share/triz-dss` или `$XDG_DATA_HOME/triz-dss`), атомарная запись через временный файл и `os.replace`, права `0600`, пустой файл удаляется, повреждённый/отсутствующий файл читается как пустой.
+- `src/triz_dss/ui/local_ai.py`: при выборе облачного провайдера сохранённый ключ автоматически подставляется в маскированное поле; ключ сохраняется по `editingFinished`, перед `start_analysis`/`check_connection` и в `shutdown`; при смене провайдера ключ прежнего сохраняется, затем загружается ключ нового; очистка поля удаляет сохранённый ключ. Предупреждение/подсказка обновлены: ключ хранится локально с правами владельца, worker получает его по-прежнему только через stdin. `local` не сохраняется, провайдер по умолчанию не изменён.
+- Тесты: добавлены `tests/test_local_ai_credentials.py` и автоизоляция пути хранилища в `tests/conftest.py`. Проверки: `pytest tests/test_local_ai_credentials.py tests/test_local_ai_cloud_infra_gui.py -q` — 12 passed; `pytest tests/test_local_ai_*.py tests/test_ui.py -q` (offscreen) — 155 passed, 2 skipped.
+- Документация: обновлены `AGENTS.md`, `README.md`, `DEVELOPMENT_PLAN.md`, `docs/SPECIFICATION.md`, `docs/ACCEPTANCE.md`, `docs/LOCAL_AI.md`, `docs/ARCHITECTURE_DECISIONS.md` (ADR-026; примечания в ADR-024/025). Ограничение: файл ключей хранит значения в открытом виде в профиле пользователя с правами 0600 (без ОС-keyring); live-проверка с реальным ключом не выполнялась.
+
 ## 23.12.2026 — Исправлена обрезка ответа облачной модели на этапе analysis
 
 - Симптом: живой запуск через OpenCode Go (`deepseek-v4.1-flash`) завершался ошибкой «Этап analysis: ошибка вызова LLM: OpenCode Go: ответ обрезан по лимиту токенов». Причина: DeepSeek V4.1 Flash в thinking-режиме тратит весь `max_tokens` на `reasoning_content`, возвращает пустой `content` и `finish_reason="length"`; локальный лимит analysis (700 токенов) для этого мал.
