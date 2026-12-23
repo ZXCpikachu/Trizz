@@ -698,6 +698,33 @@ class WorkerSession:
         ]
         self._pending_questions = [*fresh, *kept]
 
+    def _take_question_batch(self) -> list[ClarificationMethod]:
+        """Взять сразу все ожидающие вопросы, сгруппированные по методам.
+
+        В одном сообщении допускается до 6 методов и до 5 вопросов на метод;
+        остальное остаётся в очереди на следующий раунд.
+        """
+        grouped: dict[str, ClarificationMethod] = {}
+        order: list[str] = []
+        remaining: list[ClarificationMethod] = []
+        for candidate in self._pending_questions:
+            question = candidate.questions[0]
+            method_id = candidate.id
+            if method_id in grouped:
+                target = grouped[method_id]
+                if len(target.questions) < 5:
+                    target.questions.append(question)
+                else:
+                    remaining.append(candidate)
+                continue
+            if len(order) >= 6:
+                remaining.append(candidate)
+                continue
+            grouped[method_id] = candidate.model_copy(update={"questions": [question]})
+            order.append(method_id)
+        self._pending_questions = remaining
+        return [grouped[method_id] for method_id in order]
+
     def _execute(self, tmp_dir: Path, started: float) -> None:
         cards = self.cards if self.cards is not None else triz_catalog.build_cards()
         cards_by_id = triz_catalog.cards_by_id(cards)
@@ -916,11 +943,18 @@ class WorkerSession:
                         "Уточнений больше не требуется: анализ продолжается",
                     )
                 break
-            # GUI показывает вопросы по одному: worker отбирает ровно один
-            # фактически видимый уникальный вопрос за раунд.
-            candidate = self._pending_questions.pop(0)
-            clarification_methods = [candidate]
-            expected = {candidate.id: set(candidate.questions)}
+            clarification_methods = self._take_question_batch()
+            if not clarification_methods:
+                self._emit_progress(
+                    "clarification",
+                    StageState.done,
+                    "Уточнений больше не требуется: анализ продолжается",
+                )
+                break
+            expected = {
+                method.id: set(method.questions)
+                for method in clarification_methods
+            }
             self._arm_answers(expected, round_no)
             self._emit_progress(
                 "clarification",
@@ -938,10 +972,11 @@ class WorkerSession:
                     sufficient=False,
                 )
             )
-            for question in candidate.questions:
-                key = self._question_key(question)
-                if key:
-                    self._asked_questions.add(key)
+            for method in clarification_methods:
+                for question in method.questions:
+                    key = self._question_key(question)
+                    if key:
+                        self._asked_questions.add(key)
             groups, finish, pending_edits = self._await_answers()
             if groups:
                 self._all_answer_groups.extend(groups)

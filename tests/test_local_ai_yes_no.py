@@ -241,58 +241,32 @@ def test_worker_yes_no_skip_answers_reach_all_repeated_prompts(
         time.sleep(0.02)
     assert clarification is not None
     method = clarification.methods[0]
-    assert method.questions == [Q1]
+    assert method.questions == [Q1, Q2, Q3]
     assert len(clarification.methods) == 1
     answers_map = {Q1: "Да", Q2: "Нет", Q3: ""}
     assert session.provide_answers(
         [
             AnswerGroup(
                 id=method.id,
-                answers=[AnswerItem(question=Q1, answer=answers_map[Q1])],
+                answers=[
+                    AnswerItem(question=question, answer=answers_map[question])
+                    for question in method.questions
+                ],
             )
         ],
         round_no=clarification.round,
     )
-    # Один видимый вопрос за раунд; ответы Да/Нет/пропуск накапливаются.
-    handled = 1
-    deadline = time.monotonic() + 15
-    while thread.is_alive() and time.monotonic() < deadline:
-        with lock:
-            clarifications = [
-                message for message in messages if isinstance(message, ClarificationMessage)
-            ]
-        if len(clarifications) > handled:
-            current = clarifications[handled]
-            handled += 1
-            assert len(current.methods) == 1
-            assert len(current.methods[0].questions) == 1
-            current_method = current.methods[0]
-            question = current_method.questions[0]
-            assert session.provide_answers(
-                [
-                    AnswerGroup(
-                        id=current_method.id,
-                        answers=[
-                            AnswerItem(
-                                question=question,
-                                answer=answers_map.get(question, ""),
-                            )
-                        ],
-                    )
-                ],
-                round_no=current.round,
-            )
-        time.sleep(0.02)
     thread.join(timeout=15)
     assert not thread.is_alive()
     assert not any(isinstance(m, ErrorMessage) for m in messages)
     clarifications = [
         m for m in messages if isinstance(m, ClarificationMessage)
     ]
-    assert [c.methods[0].questions[0] for c in clarifications] == [Q1, Q2, Q3]
-    assert [c.round for c in clarifications] == [1, 2, 3]
-    assert runner.stage_calls["selection"] == 3  # 1 первичный + 2 повторных
-    assert runner.stage_calls["analysis"] == 3
+    assert len(clarifications) == 1
+    assert clarifications[0].methods[0].questions == [Q1, Q2, Q3]
+    assert clarifications[0].round == 1
+    assert runner.stage_calls["selection"] == 2  # 1 первичный + 1 повторный
+    assert runner.stage_calls["analysis"] == 2
     result_messages = [m for m in messages if isinstance(m, ResultMessage)]
     assert len(result_messages) == 1
     result = result_messages[0].result
@@ -324,16 +298,15 @@ def test_worker_yes_no_skip_answers_reach_all_repeated_prompts(
     )
     for stage in ("analysis", "selection", "application", "critique"):
         prompt_list = runner.prompts_for(stage)
-        assert len(prompt_list) >= 3 if stage in {"analysis", "selection"} else len(prompt_list) >= 1
+        assert len(prompt_list) >= 2 if stage in {"analysis", "selection"} else len(prompt_list) >= 1
         for prompt in prompt_list:
             for fragment in common_rules:
                 assert fragment in prompt, (stage, fragment)
             assert "Правила интерпретации уточнений пользователя" in prompt
         repeated_prompt = prompt_list[-1]
         if stage in {"analysis", "selection"}:
-            # Последний повторный промпт модели построен после ответов Q1/Q2;
-            # Q3 («Неизвестно») не требует нового вызова модели.
-            for line in answer_lines[:2]:
+            # Последний повторный промпт модели построен после всех ответов раунда.
+            for line in answer_lines:
                 assert line in repeated_prompt, (stage, line)
         else:
             # Финальные стадии получают все накопленные ответы, включая пропуск.

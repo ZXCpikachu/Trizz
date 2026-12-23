@@ -293,28 +293,29 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     _start_until_clarification(qtbot, tab)
     assert tab.user_text.text() == TASK
     assert "определить направление потока" in tab.clarification_analysis.text()
-    assert "PH-001" in tab.question_label.text()
-    assert "Труба стальная?" in tab.question_label.text()
-    assert "Вопрос 1 из 3" in tab.question_progress.text()
+    assert tab.question_label.text() == "Вопросы модели:"
+    assert "Вопросов: 3" in tab.question_progress.text()
     assert "раунд 1 из 5" in tab.question_progress.text()
     assert "Модель считает фактами" in tab.clarification_analysis.text()
     assert "Текущая структурированная карточка задачи" in tab.clarification_analysis.text()
     assert tab.continue_button.isEnabled() and tab.finish_button.isEnabled()
     assert not tab.start_button.isEnabled()
     assert tab.cancel_button.isEnabled()
-    assert tab.yes_button.text() == "Да" and tab.no_button.text() == "Нет"
-    assert tab.unknown_button.text() == "Неизвестно"
-    assert tab.unknown_button.isChecked()
+    choices = tab._answer_choices
+    assert [choice[2] for choice in choices] == [
+        "Труба стальная?",
+        "Есть ли доступ к наружной поверхности?",
+        "Допустим ли локальный нагрев?",
+    ]
+    questions_text = _labels_text(tab.clarification_methods)
+    assert "PH-001" in questions_text and "PH-002" in questions_text
+    assert choices[0][3].text() == "Да" and choices[0][4].text() == "Нет"
+    assert choices[0][5].text() == "Неизвестно"
+    assert all(choice[5].isChecked() for choice in choices)
 
-    # Один вопрос за раз: Да -> второй вопрос -> Нет -> третий -> Неизвестно.
-    tab.yes_button.click()
-    tab.continue_button.click()
-    assert "Есть ли доступ к наружной поверхности?" in tab.question_label.text()
-    assert "Вопрос 2 из 3" in tab.question_progress.text()
-    tab.no_button.click()
-    tab.continue_button.click()
-    assert "Допустим ли локальный нагрев?" in tab.question_label.text()
-    assert "Вопрос 3 из 3" in tab.question_progress.text()
+    # Все вопросы раунда показаны сразу; ответы отправляются одним нажатием.
+    choices[0][3].click()
+    choices[1][4].click()
     tab.continue_button.click()
     qtbot.waitUntil(
         lambda: tab._current_result is not None and not tab._running, timeout=5000
@@ -433,7 +434,9 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     )
 
 
-def test_clarification_one_at_a_time_yes_no_unknown_and_finish_early(qtbot: Any) -> None:
+def test_clarification_shows_all_questions_at_once_yes_no_unknown_and_finish_early(
+    qtbot: Any,
+) -> None:
     holder = {"text": TASK}
     backend = FakeBackend()
     tab = LocalAITab(lambda: holder["text"], backend=backend)
@@ -442,21 +445,21 @@ def test_clarification_one_at_a_time_yes_no_unknown_and_finish_early(qtbot: Any)
     _start_until_clarification(qtbot, tab)
     hint_text = _labels_text(tab.clarification_box)
     assert "«Да»" in hint_text and "«Нет»" in hint_text and "«Неизвестно»" in hint_text
-    assert "по одному" in hint_text and "досрочно" in hint_text
-    assert tab.unknown_button.isChecked()
-    assert not tab.yes_button.isChecked() and not tab.no_button.isChecked()
+    assert "сразу все" in hint_text and "досрочно" in hint_text
+    choices = tab._answer_choices
+    assert len(choices) == 3
+    assert all(choice[5].isChecked() for choice in choices)
 
-    # Эксклюзивный выбор и смена ответа.
-    tab.yes_button.click()
-    assert tab.yes_button.isChecked() and not tab.no_button.isChecked()
-    tab.no_button.click()
-    assert tab.no_button.isChecked() and not tab.yes_button.isChecked()
-    tab.unknown_button.click()
-    assert tab.unknown_button.isChecked()
-    tab.yes_button.click()
-    tab.continue_button.click()
-    assert "Есть ли доступ к наружной поверхности?" in tab.question_label.text()
-    tab.no_button.click()
+    # Эксклюзивный выбор и смена ответа в строке первого вопроса.
+    first_yes, first_no, first_unknown = choices[0][3], choices[0][4], choices[0][5]
+    first_yes.click()
+    assert first_yes.isChecked() and not first_no.isChecked()
+    first_no.click()
+    assert first_no.isChecked() and not first_yes.isChecked()
+    first_unknown.click()
+    assert first_unknown.isChecked()
+    first_yes.click()
+    choices[1][4].click()
     tab.finish_button.click()
     qtbot.waitUntil(
         lambda: tab._current_result is not None and not tab._running, timeout=5000
@@ -485,7 +488,7 @@ def test_clarification_one_at_a_time_yes_no_unknown_and_finish_early(qtbot: Any)
     # Досрочное завершение без ответов отправляет пустые ответы и finish=True.
     tab.start_analysis()
     qtbot.waitUntil(lambda: not tab.clarification_box.isHidden(), timeout=5000)
-    assert tab.unknown_button.isChecked()
+    assert all(choice[5].isChecked() for choice in tab._answer_choices)
     tab.finish_button.click()
     qtbot.waitUntil(
         lambda: tab._current_result is not None and not tab._running, timeout=5000
@@ -714,6 +717,7 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
     request_id = backend.started[-1][0]
     base = make_clarification(request_id)
     original_text = tab.question_label.text()
+    original_questions = [choice[2] for choice in tab._answer_choices]
 
     duplicate = base.model_copy(
         update={
@@ -722,23 +726,20 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
             ]
         }
     )
-    # Дубль текущего раунда до ответа не сбрасывает вопрос и не перерисовывает его.
+    # Дубль текущего раунда до ответа не сбрасывает вопросы и не перерисовывает их.
     backend.clarification.emit(duplicate)
     assert tab.question_label.text() == original_text
-    assert "Вопрос 1 из 3" in tab.question_progress.text()
+    assert [choice[2] for choice in tab._answer_choices] == original_questions
+    assert "Вопросов: 3" in tab.question_progress.text()
     assert tab._awaiting_answers and tab._running
 
-    tab.yes_button.click()
-    tab.continue_button.click()
-    assert "Есть ли доступ к наружной поверхности?" in tab.question_label.text()
-    # Поздний дубль раунда 1 во время показа второго вопроса тоже игнорируется.
+    # Отвечаем на все вопросы одним нажатием; «Неизвестно» остаётся пустым ответом.
+    choices = tab._answer_choices
+    choices[0][3].click()
+    choices[1][4].click()
+    # Поздний дубль раунда 1 во время отправки ответов игнорируется.
     backend.clarification.emit(duplicate)
-    assert "Есть ли доступ к наружной поверхности?" in tab.question_label.text()
-    assert "Вопрос 2 из 3" in tab.question_progress.text()
-    assert tab._round_index == 1
-    tab.no_button.click()
-    tab.continue_button.click()
-    assert "Допустим ли локальный нагрев?" in tab.question_label.text()
+    assert [choice[2] for choice in tab._answer_choices] == original_questions
 
     round2 = base.model_copy(
         update={
@@ -773,7 +774,10 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
     tab.continue_button.click()
     qtbot.waitUntil(
         lambda: not tab.clarification_box.isHidden()
-        and "Материал стенки известен?" in tab.question_label.text(),
+        and any(
+            "Материал стенки известен?" in choice[2]
+            for choice in tab._answer_choices
+        ),
         timeout=5000,
     )
     assert tab._clarification is not None and tab._clarification.round == 2
@@ -781,14 +785,14 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
     assert tab._round_items == [
         ("PH-001", PH1_NAME, "Материал стенки известен?")
     ]
-    assert tab._round_index == 0
+    assert len(tab._answer_choices) == 1
     round1_text = tab.user_text.text()
     assert "• PH-001 | Труба стальная?: Да" in round1_text
     assert "• PH-001 | Есть ли доступ к наружной поверхности?: Нет" in round1_text
     assert "Допустим ли локальный нагрев?" not in round1_text
     assert TASK in round1_text
 
-    tab.yes_button.click()
+    tab._answer_choices[0][3].click()
     tab.continue_button.click()
     qtbot.waitUntil(
         lambda: tab._current_result is not None and not tab._running, timeout=5000
@@ -807,12 +811,16 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
     assert backend.finish_flags == [False, False]
     assert "Уточнения переданы" in tab.notice.text()
 
-    # Новый запуск сбрасывает накопленные ответы и снова показывает раунд 1.
+    # Новый запуск сбрасывает накопленные ответы и снова показывает все вопросы раунда 1.
     backend.on_send_answers = None
     tab.start_analysis()
     qtbot.waitUntil(lambda: not tab.clarification_box.isHidden(), timeout=5000)
-    assert "Труба стальная?" in tab.question_label.text()
-    assert "Вопрос 1 из 3" in tab.question_progress.text()
+    assert [choice[2] for choice in tab._answer_choices] == [
+        "Труба стальная?",
+        "Есть ли доступ к наружной поверхности?",
+        "Допустим ли локальный нагрев?",
+    ]
+    assert "Вопросов: 3" in tab.question_progress.text()
     assert "раунд 1 из 5" in tab.question_progress.text()
     assert tab.user_text.text() == TASK
     assert tab._answer_history == []
@@ -862,13 +870,14 @@ def test_gui_finish_early_in_next_round_keeps_previous_answer_history(qtbot: Any
             )
 
     backend.on_send_answers = hook
-    tab.yes_button.click()
-    tab.continue_button.click()
-    tab.continue_button.click()
+    tab._answer_choices[0][3].click()
     tab.continue_button.click()
     qtbot.waitUntil(
         lambda: not tab.clarification_box.isHidden()
-        and "Материал стенки известен?" in tab.question_label.text(),
+        and any(
+            "Материал стенки известен?" in choice[2]
+            for choice in tab._answer_choices
+        ),
         timeout=5000,
     )
     # Во втором раунде ничего не отвечаем и завершаем досрочно.

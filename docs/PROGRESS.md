@@ -2,6 +2,14 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Все вопросы раунда сразу, до 5 вопросов на карточку
+
+- `tools/triz_pipeline.py`: `MAX_SELECTION_QUESTIONS = 5` (было 3), промпт выбора просит 1–5 закрытых вопросов об одном условии; строгий `validate_selection` и рабочая фильтрация используют 5.
+- `tools/triz_gui_worker.py`: добавлен `_take_question_batch()` — worker отдаёт в одном `ClarificationMessage` сразу все ожидающие уникальные вопросы, сгруппированные по методам (до 6 методов и до 5 вопросов на метод по контракту `ClarificationMethod.questions`), остаток остаётся на следующий раунд. Ответы по всем показанным вопросам принимаются одним раундом, все вопросы помечаются заданными; дедупликация, лимит 5 раундов, отмена и досрочное завершение сохранены.
+- `src/triz_dss/ui/local_ai.py`: вместо одного вопроса за раз `clarification_methods` показывает сразу все строки вопросов раунда; у каждого свои радиокнопки «Да»/«Нет»/«Неизвестно» (по умолчанию «Неизвестно» = пустой ответ), «Продолжить» собирает ответы всех строк и отправляет раунд, «Завершить досрочно» отправляет выбранные ответы с `finish=true`. Прогресс — «Вопросов: N · раунд X из 5»; удалены одиночные `yes_button`/`no_button`/`unknown_button` и пошаговый `_round_index`.
+- Тесты: обновлены `test_local_ai_gui.py`, `test_local_ai_yes_no.py`, `test_local_ai_question_dedup.py`, `test_local_ai_contract.py`, `test_local_ai_providers.py`, `test_local_ai_question_filter.py`, `test_local_ai_rework.py`; проверяются пакетный вывод всех вопросов, отправка ответов одной кнопкой, дедупликация/группировка по методам, досрочное завершение и лимит 5 вопросов. Промежуточный прогон 7 изменённых тестовых файлов — 75 passed, 1 failed (в тесте не был импортирован `ErrorMessage`), импорт добавлен; затем `pytest tests/test_local_ai_providers.py tests/test_local_ai_question_filter.py -q` — 33 passed; полный `tests/test_local_ai_*.py` + `tests/test_ui.py` (offscreen) — 166 passed, 2 skipped; `tests/test_triz_application_batches.py` — 14 passed; `py_compile` изменённых модулей успешно.
+- Документация: обновлены `AGENTS.md`, `README.md`, `DEVELOPMENT_PLAN.md`, `docs/SPECIFICATION.md`, `docs/ACCEPTANCE.md`, `docs/LOCAL_AI.md`, `docs/ARCHITECTURE_DECISIONS.md` (ADR-029). Оценка решений по-прежнему считается через `engine.ranking.rank` из оценок критериев и не поднимается принудительно; новые вопросы помогают уточнить неизвестные данные и пересчитать оценки после повторного анализа.
+
 ## 23.12.2026 — Убран чекбокс подтверждения отправки облачного запроса
 
 - `src/triz_dss/ui/local_ai.py`: удалён `cloud_confirm` (`QCheckBox`) и все связанные проверки/вызовы (`isChecked`, `setChecked`, `setEnabled`, `setText`); `start_analysis` для облака проверяет только ключ, текст задачи и доступный runtime; `_update_controls` включает запуск при наличии ключа без отдельного подтверждения. Предупреждение об отправке данных и расходах остаётся видимым.

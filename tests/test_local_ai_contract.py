@@ -336,8 +336,8 @@ def test_worker_session_pause_answers_and_cleanup(
     assert clarification.goal
     assert clarification.methods[0].name == cards_by_id[clarification.methods[0].id]["name"]
     assert clarification.methods[0].source.startswith("tools/data/triz_supplement.json#")
-    assert len(clarification.methods[0].questions) == 1
-    first_question = clarification.methods[0].questions[0]
+    assert len(clarification.methods[0].questions) == 2
+    first_question, second_question = clarification.methods[0].questions
 
     # Нельзя ответить на неизвестный вопрос или чужой ID.
     assert not session.provide_answers(
@@ -351,41 +351,15 @@ def test_worker_session_pause_answers_and_cleanup(
         [
             AnswerGroup(
                 id=clarification.methods[0].id,
-                answers=[AnswerItem(question=first_question, answer=answer_text)],
-            )
-        ]
-    )
-    assert ok
-    # Второй уникальный вопрос приходит отдельным раундом с тем же ID метода.
-    second_clarification: ClarificationMessage | None = None
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        with lock:
-            clarifications = [
-                message for message in messages if isinstance(message, ClarificationMessage)
-            ]
-        if len(clarifications) >= 2:
-            second_clarification = clarifications[1]
-            break
-        time.sleep(0.02)
-    assert second_clarification is not None
-    assert second_clarification.round == 2
-    assert second_clarification.methods[0].id == clarification.methods[0].id
-    assert second_clarification.methods[0].questions == ["Материал стенки известен?"]
-    assert session.provide_answers(
-        [
-            AnswerGroup(
-                id=second_clarification.methods[0].id,
                 answers=[
-                    AnswerItem(
-                        question=second_clarification.methods[0].questions[0],
-                        answer="",
-                    )
+                    AnswerItem(question=first_question, answer=answer_text),
+                    AnswerItem(question=second_question, answer=""),
                 ],
             )
         ],
-        round_no=2,
+        round_no=1,
     )
+    assert ok
     thread.join(timeout=15)
     assert not thread.is_alive()
     assert session.finished.is_set()

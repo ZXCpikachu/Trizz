@@ -33,6 +33,7 @@ from triz_dss.application.local_ai import (
     AnswerItem,
     CancelledMessage,
     ClarificationMessage,
+    ErrorMessage,
     LLMProvider,
     LocalAIResult,
     ModelInfo,
@@ -493,7 +494,10 @@ def test_cloud_worker_session_keeps_flow_and_no_secret_leak(
         time.sleep(0.02)
     assert clarification is not None
     method = clarification.methods[0]
-    assert len(method.questions) == 1
+    assert method.questions == [
+        "Есть ли доступ к наружной поверхности?",
+        "Материал стенки известен?",
+    ]
     assert session.provide_answers(
         [
             AnswerGroup(
@@ -505,22 +509,15 @@ def test_cloud_worker_session_keeps_flow_and_no_secret_leak(
         ],
         round_no=clarification.round,
     )
-    # Один видимый вопрос за раунд: следующие уникальные вопросы завершаем
-    # досрочно, сохраняя пустой первый ответ.
-    handled = 1
-    deadline = time.monotonic() + 15
-    while thread.is_alive() and time.monotonic() < deadline:
-        with lock:
-            clarifications = [
-                message for message in messages if isinstance(message, ClarificationMessage)
-            ]
-        if len(clarifications) > handled:
-            current = clarifications[handled]
-            handled += 1
-            assert session.provide_continue(finish=True, round_no=current.round)
-        time.sleep(0.02)
     thread.join(timeout=15)
     assert not thread.is_alive()
+    assert not any(isinstance(m, ErrorMessage) for m in messages)
+    clarifications = [
+        message for message in messages if isinstance(message, ClarificationMessage)
+    ]
+    assert len(clarifications) == 1
+    assert clarifications[0].round == 1
+    assert clarifications[0].methods[0].questions == method.questions
     result_messages = [m for m in messages if isinstance(m, ResultMessage)]
     assert len(result_messages) == 1
     result = result_messages[0].result

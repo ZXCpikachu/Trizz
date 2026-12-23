@@ -253,7 +253,7 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
     assert window.local_ai.continue_button.isVisible()
     assert not window.local_ai.clarification_analysis.isVisible()
     assert not window.local_ai.clarification_box.isHidden()
-    assert "Труба стальная?" in window.local_ai.question_label.text()
+    assert "Труба стальная?" in _labels_text(window.local_ai.clarification_methods)
     assert "раунд 1 из 5" in window.local_ai.question_progress.text()
 
     # Пользователь правит поле во время уточнений; ручная правка не затирается карточкой.
@@ -299,10 +299,11 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
             )
 
     fake.on_send_answers = on_send
-    window.local_ai.yes_button.click()
+    window.local_ai._answer_choices[0][3].click()
     window.local_ai.continue_button.click()
     qtbot.waitUntil(
-        lambda: "Доступ к поверхности подтверждён?" in window.local_ai.question_label.text(),
+        lambda: "Доступ к поверхности подтверждён?"
+        in _labels_text(window.local_ai.clarification_methods),
         timeout=5000,
     )
     assert "раунд 2 из 5" in window.local_ai.question_progress.text()
@@ -315,7 +316,8 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
     round1_groups = sent[0][3]
     assert round1_groups[0].answers[0].answer == "Да"
 
-    window.local_ai.unknown_button.click()
+    window.local_ai._answer_choices[0][4].click()
+    window.local_ai._answer_choices[0][5].click()
     window.local_ai.finish_button.click()
     qtbot.waitUntil(
         lambda: window.local_ai._current_result is not None and not fake.busy, timeout=5000
@@ -513,8 +515,10 @@ def test_non_catalog_question_hides_technical_labels_and_keeps_internal_id(
         round=1,
     )
     backend.clarification.emit(message)
-    visible = tab.question_label.text()
-    accessible = tab.question_label.accessibleName()
+    visible = _labels_text(tab.clarification_methods)
+    accessible = " ".join(
+        label.accessibleName() for label in tab.clarification_methods.findChildren(QLabel)
+    )
     for forbidden in (
         "IDEA-007",
         "IDEA-",
@@ -528,7 +532,7 @@ def test_non_catalog_question_hides_technical_labels_and_keeps_internal_id(
         assert forbidden not in accessible
     assert "Корреляционный акустический способ" in visible
     assert "Есть доступ к поверхности?" in visible
-    tab.yes_button.click()
+    tab._answer_choices[0][3].click()
     tab.continue_button.click()
     qtbot.waitUntil(
         lambda: tab._current_result is not None and not tab._running, timeout=5000
@@ -622,9 +626,10 @@ def test_real_widget_signals_isolate_ai_and_no_ai_modes(qtbot: Any) -> None:
     )
     assert not window.local_ai.clarification_box.isHidden()
     assert window.question_card.isHidden()
-    assert window.local_ai.yes_button.text() == "Да"
-    assert window.local_ai.no_button.text() == "Нет"
-    assert window.local_ai.unknown_button.text() == "Неизвестно"
+    service_buttons = window.local_ai._answer_choices[0]
+    assert service_buttons[3].text() == "Да"
+    assert service_buttons[4].text() == "Нет"
+    assert service_buttons[5].text() == "Неизвестно"
 
     # Переключение в «Без ИИ» отменяет/скрывает ИИ, чистит незаффиксированные подсказки,
     # не воскрешает старый опросник и игнорирует запоздалые события ИИ.

@@ -282,6 +282,9 @@ class LocalAITab(QWidget):
         self._clarification: ClarificationMessage | None = None
         self._task_card: TaskCard | None = None
         self._round_items: list[tuple[str, str, str]] = []
+        self._answer_choices: list[
+            tuple[str, str, str, QRadioButton, QRadioButton, QRadioButton]
+        ] = []
         self._round_index = 0
         self._round_answers: dict[tuple[str, str], str] = {}
         self._answer_history: list[str] = []
@@ -481,8 +484,8 @@ class LocalAITab(QWidget):
         self.clarification_box = QGroupBox("Уточнения по задаче")
         clarification_layout = QVBoxLayout(self.clarification_box)
         clarification_note = _plain_label(
-            "Вопросы задаются по одному. Выберите «Да» (подтверждаю условие), «Нет» "
-            "(отрицаю условие) или «Неизвестно» и нажмите «Продолжить». Следующий раунд "
+            "Вопросы показываются сразу все. Для каждого выберите «Да» (подтверждаю условие), "
+            "«Нет» (отрицаю условие) или «Неизвестно» и нажмите «Продолжить». Следующий раунд "
             "модель формирует с учётом всех ответов и ваших правок. «Завершить досрочно» "
             "останавливает уточнения; ручные оценки и правки не сбрасываются."
         )
@@ -494,18 +497,12 @@ class LocalAITab(QWidget):
         self.question_label = _plain_label("")
         self.question_label.setObjectName("questionHeader")
         clarification_layout.addWidget(self.question_label)
-        answer_row = QHBoxLayout()
-        self._answer_button_group = QButtonGroup(self.clarification_box)
-        self._answer_button_group.setExclusive(True)
-        self.yes_button = QRadioButton(ANSWER_YES)
-        self.no_button = QRadioButton(ANSWER_NO)
-        self.unknown_button = QRadioButton(ANSWER_UNKNOWN)
-        for button in (self.yes_button, self.no_button, self.unknown_button):
-            self._answer_button_group.addButton(button)
-            answer_row.addWidget(button)
-        self.unknown_button.setChecked(True)
-        answer_row.addStretch(1)
-        clarification_layout.addLayout(answer_row)
+        self.clarification_methods = QWidget()
+        self.clarification_methods_layout = QVBoxLayout(self.clarification_methods)
+        self.clarification_methods_layout.setContentsMargins(0, 0, 0, 0)
+        self.clarification_methods_layout.setSpacing(10)
+        self.clarification_methods.hide()
+        clarification_layout.addWidget(self.clarification_methods)
         clarification_buttons = QHBoxLayout()
         self.continue_button = QPushButton("Продолжить")
         self.continue_button.setEnabled(False)
@@ -525,11 +522,6 @@ class LocalAITab(QWidget):
         self.clarification_analysis.setVisible(not self.embedded)
         clarification_layout.addWidget(self.analysis_toggle)
         clarification_layout.addWidget(self.clarification_analysis)
-        self.clarification_methods = QWidget()
-        self.clarification_methods_layout = QVBoxLayout(self.clarification_methods)
-        self.clarification_methods_layout.setContentsMargins(0, 0, 0, 0)
-        self.clarification_methods.hide()
-        clarification_layout.addWidget(self.clarification_methods)
         self.clarification_box.hide()
         questions_layout.addWidget(self.clarification_box)
 
@@ -926,9 +918,9 @@ class LocalAITab(QWidget):
         self.recheck_button.setEnabled(not busy)
         self.continue_button.setEnabled(self._awaiting_answers and self._running)
         self.finish_button.setEnabled(self._awaiting_answers and self._running)
-        self.yes_button.setEnabled(self._awaiting_answers and self._running)
-        self.no_button.setEnabled(self._awaiting_answers and self._running)
-        self.unknown_button.setEnabled(self._awaiting_answers and self._running)
+        for _mid, _name, _question, yes, no, unknown in self._answer_choices:
+            for button in (yes, no, unknown):
+                button.setEnabled(self._awaiting_answers and self._running)
         self.provider_combo.setEnabled(not busy)
         self.check_connection_button.setEnabled(is_cloud and key_present and not busy)
         self.save_key_button.setEnabled(is_cloud and not busy)
@@ -1269,71 +1261,87 @@ class LocalAITab(QWidget):
             for method in message.methods
             for question in method.questions
         ]
-        self._round_index = 0
         self._round_answers = {}
-        self._show_current_question()
+        self._render_questions()
         self.clarification_box.show()
-        self.notice.setText("Ответьте на вопрос ниже или завершите уточнения.")
-        self.stage_label.setText("Ожидание вашего ответа")
+        self.notice.setText("Ответьте на вопросы ниже или завершите уточнения.")
+        self.stage_label.setText("Ожидание ваших ответов")
         self._update_controls()
         if self.embedded:
             self.analysis_toggle.setChecked(False)
             self.question_ready.emit()
             self.results_widget.verticalScrollBar().setValue(0)
 
-    def _show_current_question(self) -> None:
+    def _render_questions(self) -> None:
+        """Показать сразу все вопросы текущего раунда с отдельными Да/Нет/Неизвестно."""
+        _clear_layout(self.clarification_methods_layout)
+        self._answer_choices = []
         if not self._round_items:
             self.question_label.setText("")
             self.question_progress.setText("")
+            self.clarification_methods.hide()
             return
-        method_id, method_name, question = self._round_items[self._round_index]
         message = self._clarification
         round_no = message.round if message is not None else 1
         max_rounds = message.max_rounds if message is not None else 1
         self.question_progress.setText(
-            f"Вопрос {self._round_index + 1} из {len(self._round_items)} · "
-            f"раунд {round_no} из {max_rounds}"
+            f"Вопросов: {len(self._round_items)} · раунд {round_no} из {max_rounds}"
         )
-        method_obj = next(
-            (m for m in (message.methods if message is not None else []) if m.id == method_id),
-            None,
-        )
-        non_catalog = method_obj is not None and _is_non_catalog_method(method_obj)
-        visible_name = method_name if non_catalog else f"{method_id} — {method_name}"
-        accessible_ref = method_name if non_catalog else method_id
-        self.question_label.setText(f"{visible_name}\nВопрос модели: {question}")
-        self.question_label.setAccessibleName(f"Вопрос для {accessible_ref}: {question}")
-        with QSignalBlocker(self.unknown_button), QSignalBlocker(self.yes_button), QSignalBlocker(self.no_button):
-            self.unknown_button.setChecked(True)
-            self.yes_button.setChecked(False)
-            self.no_button.setChecked(False)
+        self.question_label.setText("Вопросы модели:")
+        method_map = {
+            method.id: method for method in (message.methods if message is not None else [])
+        }
+        for method_id, method_name, question in self._round_items:
+            method_obj = method_map.get(method_id)
+            non_catalog = method_obj is not None and _is_non_catalog_method(method_obj)
+            visible_name = method_name if non_catalog else f"{method_id} — {method_name}"
+            accessible_ref = method_name if non_catalog else method_id
+            row = QWidget()
+            row_layout = QVBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(4)
+            label = _plain_label(f"{visible_name}\nВопрос модели: {question}")
+            label.setAccessibleName(f"Вопрос для {accessible_ref}: {question}")
+            row_layout.addWidget(label)
+            answer_row = QHBoxLayout()
+            group = QButtonGroup(row)
+            group.setExclusive(True)
+            yes = QRadioButton(ANSWER_YES)
+            no = QRadioButton(ANSWER_NO)
+            unknown = QRadioButton(ANSWER_UNKNOWN)
+            for button in (yes, no, unknown):
+                group.addButton(button)
+                answer_row.addWidget(button)
+            unknown.setChecked(True)
+            answer_row.addStretch(1)
+            row_layout.addLayout(answer_row)
+            self.clarification_methods_layout.addWidget(row)
+            self._answer_choices.append(
+                (method_id, method_name, question, yes, no, unknown)
+            )
+        self.clarification_methods.show()
 
-    def _record_current_answer(self) -> None:
-        if not self._round_items:
-            return
-        method_id, _name, question = self._round_items[self._round_index]
-        if self.yes_button.isChecked():
-            answer = ANSWER_YES
-        elif self.no_button.isChecked():
-            answer = ANSWER_NO
-        else:
-            answer = ""
-        self._round_answers[(method_id, question)] = answer
+    def _record_round_answers(self) -> None:
+        self._round_answers = {}
+        for method_id, _name, question, yes, no, _unknown in self._answer_choices:
+            if yes.isChecked():
+                answer = ANSWER_YES
+            elif no.isChecked():
+                answer = ANSWER_NO
+            else:
+                answer = ""
+            self._round_answers[(method_id, question)] = answer
 
     def _continue_round(self) -> None:
         if not self._awaiting_answers or self._submitting_round:
             return
-        self._record_current_answer()
-        if self._round_index + 1 < len(self._round_items):
-            self._round_index += 1
-            self._show_current_question()
-            return
+        self._record_round_answers()
         self._submit_round(finish=False)
 
     def _finish_early(self) -> None:
         if not self._awaiting_answers or self._submitting_round:
             return
-        self._record_current_answer()
+        self._record_round_answers()
         self._submit_round(finish=True)
 
     def _submit_round(self, *, finish: bool) -> None:
@@ -1571,6 +1579,7 @@ class LocalAITab(QWidget):
 
     def _clear_clarification_ui(self) -> None:
         self._round_items = []
+        self._answer_choices = []
         self._round_answers = {}
         self._answer_history = []
         self._round_index = 0
@@ -1580,6 +1589,7 @@ class LocalAITab(QWidget):
         self.question_progress.setText("")
         self.clarification_analysis.setText("")
         _clear_layout(self.clarification_methods_layout)
+        self.clarification_methods.hide()
 
     def _clear_result_ui(self) -> None:
         self._current_result = None

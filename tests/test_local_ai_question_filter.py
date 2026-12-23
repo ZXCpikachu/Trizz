@@ -306,23 +306,19 @@ def test_worker_mixed_questions_shows_only_usable_groups_and_keeps_all_methods(
     clarifications = [
         message for message in messages if isinstance(message, ClarificationMessage)
     ]
-    assert len(clarifications) == 3
-    assert all(
-        len(message.methods) == 1 and len(message.methods[0].questions) == 1
-        for message in clarifications
-    )
-    shown = [
-        (message.methods[0].id, message.methods[0].questions[0])
-        for message in clarifications
-    ]
+    assert len(clarifications) == 1
+    assert clarifications[0].round == 1
     # Первый метод даёт два уникальных вопроса; дубль «Труба стальная?» во
     # втором методе и непригодные формулировки не показываются.
-    assert shown == [
-        (runner.issued_ids[0], "Труба стальная?"),
-        (runner.issued_ids[0], "Есть ли доступ к наружной поверхности?"),
-        (runner.issued_ids[2], "Труба заполнена жидкостью?"),
+    assert [
+        (method.id, method.questions) for method in clarifications[0].methods
+    ] == [
+        (
+            runner.issued_ids[0],
+            ["Труба стальная?", "Есть ли доступ к наружной поверхности?"],
+        ),
+        (runner.issued_ids[2], ["Труба заполнена жидкостью?"]),
     ]
-    assert [message.round for message in clarifications] == [1, 2, 3]
 
     result = next(m for m in messages if isinstance(m, ResultMessage)).result
     assert result.answers_used is False

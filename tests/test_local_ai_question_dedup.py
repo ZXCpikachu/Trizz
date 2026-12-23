@@ -265,15 +265,15 @@ def _run_session(
         if len(clarifications) > handled:
             current = clarifications[handled]
             handled += 1
-            assert len(current.methods) == 1
-            method = current.methods[0]
-            assert len(method.questions) == 1
-            question = method.questions[0]
             answer = (answers_by_round or {}).get(current.round, "")
-            assert session.provide_answers(
-                [AnswerGroup(id=method.id, answers=[AnswerItem(question=question, answer=answer)])],
-                round_no=current.round,
-            )
+            groups = [
+                AnswerGroup(
+                    id=method.id,
+                    answers=[AnswerItem(question=question, answer=answer) for question in method.questions],
+                )
+                for method in current.methods
+            ]
+            assert session.provide_answers(groups, round_no=current.round)
         time.sleep(0.02)
     thread.join(timeout=20)
     assert not thread.is_alive()
@@ -290,8 +290,10 @@ def test_worker_shows_each_unique_question_once_and_keeps_distinct_conditions(
         message for message in messages if isinstance(message, ClarificationMessage)
     ]
     shown = [
-        (message.methods[0].id, message.methods[0].questions[0])
+        (method.id, question)
         for message in clarifications
+        for method in message.methods
+        for question in method.questions
     ]
     # Внутри карточки и между карточками убраны точный повтор и перефраз;
     # различающиеся условия, объекты и действия сохранены по одному разу.
@@ -302,11 +304,15 @@ def test_worker_shows_each_unique_question_once_and_keeps_distinct_conditions(
         (runner.issued_ids[2], Q_ACTION_IN),
         (runner.issued_ids[2], Q_ACTION_OUT),
     ]
-    assert [message.round for message in clarifications] == [1, 2, 3, 4, 5]
-    assert all(
-        len(message.methods) == 1 and len(message.methods[0].questions) == 1
-        for message in clarifications
-    )
+    assert len(clarifications) == 1
+    assert clarifications[0].round == 1
+    assert [
+        (method.id, method.questions) for method in clarifications[0].methods
+    ] == [
+        (runner.issued_ids[0], [Q_ACCESS, Q_INNER]),
+        (runner.issued_ids[1], [Q_OBJECT]),
+        (runner.issued_ids[2], [Q_ACTION_IN, Q_ACTION_OUT]),
+    ]
     # Все ответы «Неизвестно»: повторные вызовы модели не делаются.
     assert runner.stage_calls["analysis"] == 1
     assert runner.stage_calls["selection"] == 1
@@ -333,26 +339,28 @@ def test_worker_remembers_asked_after_unknown_and_yes_and_shows_next_unique(
         tmp_path,
         monkeypatch,
         runner,
-        answers_by_round={2: "Да", 3: "Нет"},
+        answers_by_round={1: "Да", 2: "Нет"},
     )
     assert not any(isinstance(m, ErrorMessage) for m in messages)
     clarifications = [
         message for message in messages if isinstance(message, ClarificationMessage)
     ]
     shown = [
-        (message.round, message.methods[0].id, message.methods[0].questions[0])
+        (message.round, method.id, question)
         for message in clarifications
+        for method in message.methods
+        for question in method.questions
     ]
     assert shown == [
         (1, runner.issued_ids[0], Q_ACCESS),
-        (2, runner.issued_ids[0], Q_INNER),
-        (3, runner.issued_ids[0], Q_NEW),
-        (4, runner.issued_ids[1], Q_ACTION_IN),
-        (5, runner.issued_ids[1], Q_OBJECT),
+        (1, runner.issued_ids[0], Q_INNER),
+        (1, runner.issued_ids[1], Q_OBJECT),
+        (1, runner.issued_ids[1], Q_ACTION_IN),
+        (2, runner.issued_ids[0], Q_NEW),
     ]
-    # «Неизвестно» по Q_ACCESS и «Да»/«Нет» по Q_INNER/Q_NEW: перефраз Q_ACCESS
-    # и повторы уже заданных вопросов не показываются; ответы Неизвестно не
-    # вызывают модель, а Да/Нет вызывают повторный выбор.
+    # В первом раунде показаны все уникальные вопросы сразу; перефраз Q_ACCESS
+    # и повторы уже заданных вопросов не показываются; ответы «Да»/«Нет»
+    # вызывают повторный выбор, новый уникальный вопрос задаётся во втором раунде.
     assert runner.stage_calls["analysis"] == 3
     assert runner.stage_calls["selection"] == 3
     assert runner.stage_calls["application"] == 1
@@ -363,11 +371,11 @@ def test_worker_remembers_asked_after_unknown_and_yes_and_shows_next_unique(
     validate_catalog_references(result, triz_catalog.cards_by_id(cards))
     assert [m.id for m in result.methods] == runner.issued_ids[:2]
     critique_prompt = runner.prompts_for("critique")[0]
-    assert f"| {Q_ACCESS}: пропуск — неизвестно" in critique_prompt
+    assert f"| {Q_ACCESS}: Да — пользователь подтвердил это условие" in critique_prompt
     assert f"| {Q_INNER}: Да — пользователь подтвердил это условие" in critique_prompt
+    assert f"| {Q_OBJECT}: Да — пользователь подтвердил это условие" in critique_prompt
+    assert f"| {Q_ACTION_IN}: Да — пользователь подтвердил это условие" in critique_prompt
     assert f"| {Q_NEW}: Нет — пользователь опроверг это условие" in critique_prompt
-    assert f"| {Q_ACTION_IN}: пропуск — неизвестно" in critique_prompt
-    assert f"| {Q_OBJECT}: пропуск — неизвестно" in critique_prompt
 
 
 def test_worker_question_state_resets_for_new_task_and_stops_without_more_questions(
@@ -424,7 +432,13 @@ def test_mount_once_across_methods_and_reselection(
         monkeypatch.setitem(globals(), key, text)
     runner = DedupRunner("dynamic" if answer else "all_unknown")
     messages, _ = _run_session(tmp_path, monkeypatch, runner, answers_by_round={1: answer})
-    shown = [m.methods[0].questions[0] for m in messages if isinstance(m, ClarificationMessage)]
+    shown = [
+        question
+        for message in messages
+        if isinstance(message, ClarificationMessage)
+        for method in message.methods
+        for question in method.questions
+    ]
     assert [q for q in shown if q in variants] == variants[:1]
     assert Q_INNER in shown
     assert any(isinstance(m, ResultMessage) for m in messages)
