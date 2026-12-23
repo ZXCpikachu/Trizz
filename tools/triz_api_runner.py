@@ -58,10 +58,10 @@ PROVIDER_KEY_ENV: dict[str, str] = {
 # Запас на JSON-ответ стадии для облака: локальный лимит рассчитан на Qwen,
 # а DeepSeek без отключённого thinking может потратить весь лимит на рассуждение.
 CLOUD_MIN_MAX_TOKENS: dict[str, int] = {
-    "analysis": 3000,
-    "selection": 3000,
-    "application": 5000,
-    "critique": 8000,
+    "analysis": 4000,
+    "selection": 4000,
+    "application": 8000,
+    "critique": 16000,
 }
 USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
@@ -346,7 +346,14 @@ class ApiChatRunner:
             ]
             content = "\n".join(parts)
         if first.get("finish_reason") == "length":
-            raise triz_pipeline.LLMError(f"{label}: ответ обрезан по лимиту токенов.")
+            # Некоторые шлюзы выставляют length, даже когда финальный JSON уже
+            # полностью сформирован; такой ответ принимаем, частичный — нет.
+            try:
+                parsed = json.loads(content) if isinstance(content, str) else None
+            except (json.JSONDecodeError, TypeError):
+                parsed = None
+            if not (isinstance(parsed, dict) and parsed):
+                raise triz_pipeline.LLMError(f"{label}: ответ обрезан по лимиту токенов.")
         if not isinstance(content, str) or not content.strip():
             raise triz_pipeline.LLMError(f"{label}: сервис вернул пустой ответ.")
         return content.strip()

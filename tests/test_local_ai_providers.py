@@ -991,3 +991,46 @@ def test_runner_requests_json_mode_and_falls_back_if_unsupported() -> None:
         bad_runner(prompt="x", stage="analysis", attempt=1)
     assert len(bad.calls) == 2
     assert "response_format" not in bad.calls[1]["body"]
+
+
+def test_runner_accepts_complete_json_marked_length_but_not_partial() -> None:
+    complete = FakeOpener(
+        {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": '{"ok": true}'},
+                    "finish_reason": "length",
+                }
+            ]
+        }
+    )
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=complete)
+    assert runner(prompt="x", stage="critique", attempt=1) == '{"ok": true}'
+
+    partial = FakeOpener(
+        {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": '{"ok": true'},
+                    "finish_reason": "length",
+                }
+            ]
+        }
+    )
+    partial_runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=partial)
+    with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
+        partial_runner(prompt="x", stage="critique", attempt=1)
+
+    empty = FakeOpener(
+        {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": ""},
+                    "finish_reason": "length",
+                }
+            ]
+        }
+    )
+    empty_runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=empty)
+    with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
+        empty_runner(prompt="x", stage="critique", attempt=1)
