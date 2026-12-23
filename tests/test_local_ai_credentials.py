@@ -99,6 +99,33 @@ def test_credential_store_roundtrip_permissions_and_provider_isolation(
     assert store.load(LLMProvider.opencode_go) == "recovered"
 
 
+def test_credential_store_selected_provider_and_legacy_format(tmp_path: Path) -> None:
+    path = tmp_path / "credentials.json"
+    store = CredentialStore(path)
+    assert store.load_selected_provider() is None
+    store.save_selected_provider(LLMProvider.opencode_go)
+    assert store.load_selected_provider() is LLMProvider.opencode_go
+    store.save(LLMProvider.opencode_go, "go-key")
+    assert store.load(LLMProvider.opencode_go) == "go-key"
+    assert store.load_selected_provider() is LLMProvider.opencode_go
+
+    store.save_selected_provider(LLMProvider.local)
+    assert store.load_selected_provider() is LLMProvider.local
+    assert store.load(LLMProvider.opencode_go) == "go-key"
+    store.delete(LLMProvider.opencode_go)
+    assert not path.exists()
+
+    path.write_text('{"opencode_go": "legacy-key"}', encoding="utf-8")
+    assert store.load(LLMProvider.opencode_go) == "legacy-key"
+    assert store.load_selected_provider() is None
+    store.save_selected_provider(LLMProvider.deepseek)
+    assert store.load(LLMProvider.opencode_go) == "legacy-key"
+    assert store.load_selected_provider() is LLMProvider.deepseek
+    store.delete(LLMProvider.opencode_go)
+    assert store.load(LLMProvider.opencode_go) is None
+    assert store.load_selected_provider() is LLMProvider.deepseek
+
+
 def test_gui_saves_and_autofills_key_per_provider(
     qtbot: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -150,6 +177,46 @@ def test_gui_saves_and_autofills_key_per_provider(
     reopened.api_key_edit.editingFinished.emit()
     assert store.load(LLMProvider.opencode_go) is None
     assert store.load(LLMProvider.deepseek) == ds_secret
+    reopened.shutdown()
+
+
+def test_gui_save_button_and_provider_autorestore(
+    qtbot: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "credentials.json")
+    tab = LocalAITab(lambda: TASK, backend=FakeBackend(), key_store=store)
+    qtbot.addWidget(tab)
+    tab.show()
+    assert tab._provider() is LLMProvider.local
+    assert tab.cloud_box.isHidden()
+
+    _select_provider(tab, LLMProvider.opencode_go)
+    assert not tab.cloud_box.isHidden()
+    assert tab.save_key_button.isEnabled()
+    secret = "GO_BUTTON_SAVED_KEY_555"
+    tab.api_key_edit.setText(secret)
+    tab.save_key_button.click()
+    assert "Ключ сохранён" in tab.key_hint.text()
+    assert secret not in tab.key_hint.text()
+    assert store.load(LLMProvider.opencode_go) == secret
+    assert store.load_selected_provider() is LLMProvider.opencode_go
+    tab.shutdown()
+
+    reopened = LocalAITab(lambda: TASK, backend=FakeBackend(), key_store=store)
+    qtbot.addWidget(reopened)
+    reopened.show()
+    assert reopened._provider() is LLMProvider.opencode_go
+    assert not reopened.cloud_box.isHidden()
+    assert reopened.api_key_edit.text() == secret
+    assert reopened._provider_key() == secret
+
+    reopened.api_key_edit.clear()
+    reopened.save_key_button.click()
+    assert "удалён" in reopened.key_hint.text().lower()
+    assert store.load(LLMProvider.opencode_go) is None
+    assert store.load_selected_provider() is LLMProvider.opencode_go
     reopened.shutdown()
 
 

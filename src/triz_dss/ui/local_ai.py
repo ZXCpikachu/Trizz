@@ -293,6 +293,7 @@ class LocalAITab(QWidget):
         self._manual_review_confirmed = False
 
         self._build_panels(notice_label)
+        self._restore_saved_state()
         if not embedded:
             self.start_button.show()
             outer = QVBoxLayout(self)
@@ -377,6 +378,10 @@ class LocalAITab(QWidget):
         self.api_key_edit.textChanged.connect(lambda _text: self._update_controls())
         self.api_key_edit.editingFinished.connect(self._remember_current_key)
         key_row.addWidget(self.api_key_edit, 1)
+        self.save_key_button = QPushButton("Сохранить ключ")
+        self.save_key_button.setAccessibleName("Сохранить ключ API для выбранного провайдера")
+        self.save_key_button.clicked.connect(self.save_current_key)
+        key_row.addWidget(self.save_key_button)
         cloud_layout.addLayout(key_row)
         self.key_hint = _plain_label("")
         self.key_hint.setObjectName("hint")
@@ -582,22 +587,58 @@ class LocalAITab(QWidget):
         return resolve_api_key(provider, self.api_key_edit.text())
 
     def _remember_current_key(
-        self, provider: LLMProvider | None = None
-    ) -> None:
+        self, provider: LLMProvider | None = None, *, explicit: bool = False
+    ) -> bool:
         """Сохранить введённый ключ для его провайдера (пустое поле — удалить)."""
         target = provider if provider is not None else self._key_provider
         if target is LLMProvider.local:
-            return
+            return False
         text = self.api_key_edit.text().strip()
+        label = PROVIDER_LABELS[target]
         try:
             if text:
                 self._key_store.save(target, text)
             else:
                 self._key_store.delete(target)
         except OSError as exc:
+            self.key_hint.setText(f"Не удалось сохранить ключ локально: {exc}")
+            return False
+        if explicit:
             self.key_hint.setText(
-                f"Не удалось сохранить ключ локально: {exc}"
+                f"Ключ сохранён локально для «{label}» и будет подставляться автоматически."
+                if text
+                else f"Сохранённый ключ для «{label}» удалён."
             )
+        return True
+
+    def save_current_key(self) -> None:
+        """Явное сохранение ключа кнопкой «Сохранить ключ»."""
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            return
+        self._remember_current_key(provider, explicit=True)
+
+    def _restore_saved_state(self) -> None:
+        """Восстановить последний выбранный режим и сохранённый ключ при запуске."""
+        try:
+            saved_provider = self._key_store.load_selected_provider()
+        except OSError:
+            saved_provider = None
+        if saved_provider is None:
+            saved_provider = LLMProvider.local
+        index = self.provider_combo.findData(saved_provider.value)
+        if index >= 0:
+            with QSignalBlocker(self.provider_combo):
+                self.provider_combo.setCurrentIndex(index)
+        self._key_provider = saved_provider
+        if saved_provider is not LLMProvider.local:
+            try:
+                saved_key = self._key_store.load(saved_provider)
+            except OSError:
+                saved_key = None
+            if saved_key:
+                with QSignalBlocker(self.api_key_edit):
+                    self.api_key_edit.setText(saved_key)
 
     def _update_provider_ui(self) -> None:
         provider = self._provider()
@@ -638,6 +679,11 @@ class LocalAITab(QWidget):
                 pass
         old_provider = self._key_provider
         self._remember_current_key(old_provider)
+        new_provider = self._provider()
+        try:
+            self._key_store.save_selected_provider(new_provider)
+        except OSError:
+            pass
         self._generation += 1
         self._request_id = None
         self._request_generation = -1
@@ -647,7 +693,6 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._clear_clarification_ui()
         self._clear_result_ui()
-        new_provider = self._provider()
         self._key_provider = new_provider
         with QSignalBlocker(self.api_key_edit):
             self.api_key_edit.clear()
@@ -730,6 +775,7 @@ class LocalAITab(QWidget):
             is_cloud and key_present and not self._running and not self._checking
         )
         self.cloud_confirm.setEnabled(not self._running and not self._checking)
+        self.save_key_button.setEnabled(is_cloud and not self._running and not self._checking)
         self.confirm_review_button.setEnabled(self._current_result is not None)
 
     # ------------------------------------------------------------------ task changes
