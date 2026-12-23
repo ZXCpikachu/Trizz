@@ -8,10 +8,11 @@ import pytest
 from local_ai_helpers import (
     PH1_NAME,
     TASK,
+    make_clarification,
     make_result,
 )
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QGroupBox
+from PySide6.QtWidgets import QFrame, QGroupBox
 
 from triz_dss.application.local_ai import (
     LLMProvider,
@@ -227,6 +228,48 @@ def test_main_window_sidebar_toggle_and_settings_groups(qtbot: Any) -> None:
     assert "Некорректно" not in window.weights_sum_label.text()
     assert window.threshold_field.value() == pytest.approx(0.5)
     assert window.fuzzy_threshold_field.value() == pytest.approx(0.85)
+
+
+def test_clarification_questions_are_grouped_into_readable_cards(qtbot: Any) -> None:
+    backend = FakeBackend()
+    holder = {"text": TASK}
+    tab = LocalAITab(lambda: holder["text"], backend=backend)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.start_analysis()
+    request_id = backend.started[-1][0]
+    tab._on_clarification(make_clarification(request_id))
+    assert not tab.clarification_box.isHidden()
+    cards = tab.clarification_methods.findChildren(QFrame, "clarificationCard")
+    assert len(cards) == 2
+    assert len(cards[0].findChildren(QFrame, "clarificationQuestionRow")) == 2
+    assert len(cards[1].findChildren(QFrame, "clarificationQuestionRow")) == 1
+    method_labels = [
+        label.text()
+        for label in tab.clarification_methods.findChildren(
+            type(tab.question_label), "clarificationMethod"
+        )
+    ]
+    assert PH1_NAME in method_labels
+    question_labels = [
+        label.text()
+        for label in tab.clarification_methods.findChildren(
+            type(tab.question_label), "clarificationQuestion"
+        )
+    ]
+    assert len(question_labels) == 3
+    assert question_labels[0].startswith("1. ") and "Труба стальная?" in question_labels[0]
+    assert not any("Вопрос модели:" in text for text in question_labels)
+    radios = tab.clarification_methods.findChildren(
+        type(tab._answer_choices[0][3]), "answerRadio"
+    )
+    assert len(radios) == 9
+    assert all(choice[5].isChecked() for choice in tab._answer_choices)
+    assert tab.question_progress.objectName() == "clarificationMeta"
+    assert tab.continue_button.objectName() == "primary"
+    assert tab.finish_button.property("variant") == "secondary"
+    notes = tab.clarification_box.findChildren(type(tab.question_label), "clarificationNote")
+    assert notes and "сразу все" in notes[0].text()
 
 
 def test_design_system_is_centralized_and_cross_platform() -> None:

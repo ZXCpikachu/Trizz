@@ -617,10 +617,10 @@ class LocalAITab(QWidget):
             "модель формирует с учётом всех ответов и ваших правок. «Завершить досрочно» "
             "останавливает уточнения; ручные оценки и правки не сбрасываются."
         )
-        clarification_note.setObjectName("hint")
+        clarification_note.setObjectName("clarificationNote")
         self.clarification_analysis = _plain_label("")
         self.question_progress = _plain_label("")
-        self.question_progress.setObjectName("hint")
+        self.question_progress.setObjectName("clarificationMeta")
         clarification_layout.addWidget(self.question_progress)
         self.question_label = _plain_label("")
         self.question_label.setObjectName("questionHeader")
@@ -632,10 +632,15 @@ class LocalAITab(QWidget):
         self.clarification_methods.hide()
         clarification_layout.addWidget(self.clarification_methods)
         clarification_buttons = QHBoxLayout()
+        clarification_buttons.setSpacing(8)
         self.continue_button = QPushButton("Продолжить")
+        self.continue_button.setObjectName("primary")
+        self.continue_button.setAccessibleName("Отправить ответы раунда и продолжить")
         self.continue_button.setEnabled(False)
         self.continue_button.clicked.connect(self._continue_round)
         self.finish_button = QPushButton("Завершить досрочно")
+        self.finish_button.setProperty("variant", "secondary")
+        self.finish_button.setAccessibleName("Завершить уточнения досрочно")
         self.finish_button.setEnabled(False)
         self.finish_button.clicked.connect(self._finish_early)
         self.skip_button = self.finish_button
@@ -1649,7 +1654,7 @@ class LocalAITab(QWidget):
             self.results_widget.verticalScrollBar().setValue(0)
 
     def _render_questions(self) -> None:
-        """Показать сразу все вопросы текущего раунда с отдельными Да/Нет/Неизвестно."""
+        """Показать все вопросы раунда карточками по методам с выбором Да/Нет/Неизвестно."""
         _clear_layout(self.clarification_methods_layout)
         self._answer_choices = []
         if not self._round_items:
@@ -1664,30 +1669,77 @@ class LocalAITab(QWidget):
             f"Вопросов: {len(self._round_items)} · раунд {round_no} из {max_rounds}"
         )
         self.question_label.setText("Вопросы модели:")
+        groups: list[tuple[str, str, list[str]]] = []
         for method_id, method_name, question in self._round_items:
-            row = QWidget()
-            row_layout = QVBoxLayout(row)
-            row_layout.setContentsMargins(0, 0, 0, 0)
-            row_layout.setSpacing(4)
-            label = _plain_label(f"{method_name}\nВопрос модели: {question}")
-            label.setAccessibleName(f"Вопрос для {method_name}: {question}")
-            row_layout.addWidget(label)
-            answer_row = QHBoxLayout()
-            group = QButtonGroup(row)
-            group.setExclusive(True)
-            yes = QRadioButton(ANSWER_YES)
-            no = QRadioButton(ANSWER_NO)
-            unknown = QRadioButton(ANSWER_UNKNOWN)
-            for button in (yes, no, unknown):
-                group.addButton(button)
-                answer_row.addWidget(button)
-            unknown.setChecked(True)
-            answer_row.addStretch(1)
-            row_layout.addLayout(answer_row)
-            self.clarification_methods_layout.addWidget(row)
-            self._answer_choices.append(
-                (method_id, method_name, question, yes, no, unknown)
+            if groups and groups[-1][0] == method_id:
+                groups[-1][2].append(question)
+            else:
+                groups.append((method_id, method_name, [question]))
+        question_index = 0
+        for method_id, method_name, questions in groups:
+            safe_method = _strip_model_ids(method_name)
+            card = QFrame()
+            card.setObjectName("clarificationCard")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(12, 10, 12, 10)
+            card_layout.setSpacing(8)
+            header_row = QHBoxLayout()
+            header_row.setSpacing(8)
+            method_label = _plain_label(safe_method, "clarificationMethod")
+            method_label.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
             )
+            method_label.setAccessibleName(f"Метод: {safe_method}")
+            header_row.addWidget(method_label, 1)
+            count = len(questions)
+            if 11 <= count % 100 <= 14:
+                suffix = "вопросов"
+            elif count % 10 == 1:
+                suffix = "вопрос"
+            elif count % 10 in (2, 3, 4):
+                suffix = "вопроса"
+            else:
+                suffix = "вопросов"
+            count_label = _plain_label(f"{count} {suffix}", "clarificationCount")
+            count_label.setSizePolicy(
+                QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred
+            )
+            header_row.addWidget(count_label, 0, Qt.AlignmentFlag.AlignTop)
+            card_layout.addLayout(header_row)
+            for question in questions:
+                question_index += 1
+                safe_question = _strip_model_ids(question)
+                row = QFrame()
+                row.setObjectName("clarificationQuestionRow")
+                row_layout = QVBoxLayout(row)
+                row_layout.setContentsMargins(10, 8, 10, 8)
+                row_layout.setSpacing(6)
+                label = _plain_label(
+                    f"{question_index}. {safe_question}", "clarificationQuestion"
+                )
+                label.setAccessibleName(
+                    f"Вопрос для {safe_method}: {safe_question}"
+                )
+                row_layout.addWidget(label)
+                answer_row = QHBoxLayout()
+                answer_row.setSpacing(4)
+                group = QButtonGroup(row)
+                group.setExclusive(True)
+                yes = QRadioButton(ANSWER_YES)
+                no = QRadioButton(ANSWER_NO)
+                unknown = QRadioButton(ANSWER_UNKNOWN)
+                for button in (yes, no, unknown):
+                    button.setObjectName("answerRadio")
+                    group.addButton(button)
+                    answer_row.addWidget(button)
+                unknown.setChecked(True)
+                answer_row.addStretch(1)
+                row_layout.addLayout(answer_row)
+                card_layout.addWidget(row)
+                self._answer_choices.append(
+                    (method_id, method_name, question, yes, no, unknown)
+                )
+            self.clarification_methods_layout.addWidget(card)
         self.clarification_methods.show()
 
     def _record_round_answers(self) -> None:

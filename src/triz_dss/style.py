@@ -132,6 +132,26 @@ QToolButton#factClear:hover {{ color: {c['red']}; background: {c['red_soft']};
 #subheading {{ color: {c['text']}; font-size: 15px; font-weight: 700; }}
 #hint {{ color: {c['text_muted']}; font-size: {TYPE_SCALE['caption']}; }}
 #questionHeader {{ color: {c['text']}; font-size: 15px; font-weight: 700; }}
+#clarificationMeta {{ color: {c['text_secondary']}; font-size: {TYPE_SCALE['label']};
+                       font-weight: 600; }}
+#clarificationNote {{ color: {c['text_secondary']}; font-size: {TYPE_SCALE['label']};
+                       background: {c['surface_alt']}; border: 1px solid {c['border']};
+                       border-radius: {RADIUS['md']}px; padding: 8px 10px; }}
+#clarificationCard {{ background: {c['surface']}; border: 1px solid {c['border']};
+                       border-radius: {RADIUS['lg']}px; }}
+#clarificationCard:hover {{ border-color: {c['border_strong']}; }}
+#clarificationMethod {{ color: {c['text']}; font-size: 14px; font-weight: 700; }}
+#clarificationCount {{ background: {c['primary_soft']}; color: {c['primary']};
+                        border-radius: {RADIUS['sm']}px; padding: 2px 8px; font-size: 11px;
+                        font-weight: 600; }}
+#clarificationQuestionRow {{ background: {c['surface_alt']}; border: 1px solid {c['border']};
+                             border-radius: {RADIUS['md']}px; }}
+#clarificationQuestion {{ color: {c['text']}; font-size: 14px; font-weight: 600; }}
+QRadioButton#answerRadio {{ color: {c['text_secondary']}; padding: 4px 10px 4px 6px;
+                            border: 1px solid transparent; border-radius: {RADIUS['sm']}px; }}
+QRadioButton#answerRadio:hover {{ background: {c['primary_soft']}; color: {c['primary']}; }}
+QRadioButton#answerRadio:checked {{ background: {c['primary_soft']}; color: {c['primary']};
+                                    border-color: #b7dfd9; font-weight: 700; }}
 #questionCategory {{ background: {c['primary_soft']}; color: {c['primary']};
                     border-radius: {RADIUS['sm']}px; padding: 2px 8px; font-size: 11px;
                     font-weight: 600; }}

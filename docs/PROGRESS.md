@@ -828,3 +828,10 @@
 - Причина: в глобальном QSS не были заданы `QCheckBox::indicator`/`QRadioButton::indicator`, поэтому Fusion рисовал индикатор сплошным тёмным квадратом.
 - Исправление: в `src/triz_dss/style.py` добавлены явные стили индикаторов (рамка/фон/наведение/недоступность/отмеченное состояние) и ресурсы `check.svg`, `radio-checked.svg`, `radio-unchecked.svg`, `radio-unchecked-disabled.svg`; отмеченный чекбокс — основной цвет с белой галочкой, радиокнопки — круглая рамка с точкой. Цвет не единственный признак состояния.
 - Проверка: offscreen-рендер `QCheckBox`/`QRadioButton` — чёрных пикселей 0 (ранее индикатор был сплошным тёмным); целевые UI-тесты, Ruff и mypy — см. итог ниже.
+
+## 23.12.2026 — Уточнения по задаче: карточки по методам вместо сплошного списка
+
+- Переработан `_render_questions` в `src/triz_dss/ui/local_ai.py`: вопросы группируются в карточки методов (`clarificationCard`), название метода показывается один раз с бейджем количества вопросов, каждый вопрос — отдельная строка (`clarificationQuestionRow`) с номером и читаемым текстом без повторения «Вопрос модели:», варианты ответа — компактные радиокнопки `answerRadio` с выделением выбранного. Сохранены порядок вопросов, тексты, эксклюзивность Да/Нет/Неизвестно, доступные имена и контракт `_answer_choices`.
+- В `src/triz_dss/style.py` добавлены стили `clarificationMeta`, `clarificationNote`, `clarificationCard`, `clarificationMethod`, `clarificationCount`, `clarificationQuestionRow`, `clarificationQuestion`, `answerRadio`; пояснение вынесено в читаемый блок, кнопка «Продолжить» оформлена как основная, «Завершить досрочно» — вторичная.
+- Добавлен тест `test_clarification_questions_are_grouped_into_readable_cards` в `tests/test_ui_redesign.py`.
+- Проверки: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -p no:cacheprovider` — **586 passed, 2 skipped, 14 subtests passed за 83,21 с**; Ruff и mypy — чисто.
