@@ -224,13 +224,6 @@ def _is_non_catalog_method(method: Any) -> bool:
     )
 
 
-def _method_display_ref(method: Any) -> str:
-    """Видимое имя решения: каталожный ID сохраняется, для некаталожных — название."""
-    if _is_non_catalog_method(method):
-        return str(method.name)
-    return f"{method.id} — {method.name}"
-
-
 class LocalAITab(QWidget):
     """Единый контроллер ИИ-сценария с переиспользуемыми панелями.
 
@@ -1288,20 +1281,13 @@ class LocalAITab(QWidget):
             f"Вопросов: {len(self._round_items)} · раунд {round_no} из {max_rounds}"
         )
         self.question_label.setText("Вопросы модели:")
-        method_map = {
-            method.id: method for method in (message.methods if message is not None else [])
-        }
         for method_id, method_name, question in self._round_items:
-            method_obj = method_map.get(method_id)
-            non_catalog = method_obj is not None and _is_non_catalog_method(method_obj)
-            visible_name = method_name if non_catalog else f"{method_id} — {method_name}"
-            accessible_ref = method_name if non_catalog else method_id
             row = QWidget()
             row_layout = QVBoxLayout(row)
             row_layout.setContentsMargins(0, 0, 0, 0)
             row_layout.setSpacing(4)
-            label = _plain_label(f"{visible_name}\nВопрос модели: {question}")
-            label.setAccessibleName(f"Вопрос для {accessible_ref}: {question}")
+            label = _plain_label(f"{method_name}\nВопрос модели: {question}")
+            label.setAccessibleName(f"Вопрос для {method_name}: {question}")
             row_layout.addWidget(label)
             answer_row = QHBoxLayout()
             group = QButtonGroup(row)
@@ -1357,9 +1343,6 @@ class LocalAITab(QWidget):
         by_method: dict[str, list[AnswerItem]] = {}
         answer_lines: list[str] = []
         answered = 0
-        method_map = {
-            method.id: method for method in (self._clarification.methods or [])
-        }
         for method_id, method_name, question in self._round_items:
             answer = self._round_answers.get((method_id, question), "")
             by_method.setdefault(method_id, []).append(
@@ -1367,13 +1350,7 @@ class LocalAITab(QWidget):
             )
             if answer:
                 answered += 1
-                method_obj = method_map.get(method_id)
-                visible_ref = (
-                    method_name
-                    if method_obj is not None and _is_non_catalog_method(method_obj)
-                    else method_id
-                )
-                answer_lines.append(f"• {visible_ref} | {question}: {answer}")
+                answer_lines.append(f"• {method_name} | {question}: {answer}")
         for method in self._clarification.methods:
             items = by_method.get(method.id, [])
             if items:
@@ -1695,7 +1672,7 @@ class LocalAITab(QWidget):
 
     def _build_method_card(self, method: MethodResult) -> QGroupBox:
         non_catalog = _is_non_catalog_method(method)
-        title = method.name if non_catalog else f"{method.id} — {method.name}"
+        title = method.name
         card = QGroupBox(title)
         card.setObjectName("localAiMethodCard")
         card.setAccessibleName(title)
@@ -1733,10 +1710,10 @@ class LocalAITab(QWidget):
             kind = KIND_LABELS.get(method.kind, method.kind)
             details_layout.addWidget(
                 _plain_label(
-                    "Карточка каталога (ID, название и источник сверены с каталогом; "
+                    "Карточка каталога (название и источник сверены с каталогом; "
                     "это не подтверждает применимость)\n"
                     f"Название: {method.name}\n"
-                    f"Тип: {kind}; статус: {method.status}; источник: {method.source}"
+                    f"Тип: {kind}; статус: {method.status}; источник: {method.source.partition('#')[0]}"
                 )
             )
         if method.feasibility is not None:
@@ -1885,7 +1862,7 @@ class LocalAITab(QWidget):
         combo.addItem("соблюдены", ConstraintStatus.satisfied.value)
         combo.addItem("нарушены", ConstraintStatus.violated.value)
         combo.setCurrentIndex(0)
-        combo.setAccessibleName(f"Обязательные ограничения для {_method_display_ref(method)}")
+        combo.setAccessibleName(f"Обязательные ограничения для {method.name}")
         combo.currentIndexChanged.connect(lambda _index: self._recompute_rating())
         constraint_row.addWidget(combo)
         constraint_row.addStretch(1)
@@ -1927,7 +1904,7 @@ class LocalAITab(QWidget):
             spin.setSpecialValueText("неизвестно")
             spin.setValue(-0.01 if ai_value is None else float(ai_value))
             spin.setAccessibleName(
-                f"Оценка «{CRITERIA_LABELS[criterion]}» для {_method_display_ref(method)}"
+                f"Оценка «{CRITERIA_LABELS[criterion]}» для {method.name}"
             )
             spin.valueChanged.connect(lambda _value: self._recompute_rating())
             estimate = method.preliminary_scores.get(criterion)
@@ -2326,9 +2303,8 @@ class LocalAITab(QWidget):
             if not row.complete:
                 score_text += " (неполный)"
         status = _STATUS_TITLES[row.status]
-        reference = row.name if row.origin == "model" else f"{row.name} [{row.method_id}]"
         return (
-            f"{reference} — балл {score_text} из 100; "
+            f"{row.name} — балл {score_text} из 100; "
             f"полнота {row.rating.completeness * 100:.0f}%; "
             f"покрытие весов {row.rating.coverage * 100:.0f}%; {status}: {row.recommendation}"
         )

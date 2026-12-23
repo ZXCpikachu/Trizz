@@ -308,7 +308,8 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
         "Допустим ли локальный нагрев?",
     ]
     questions_text = _labels_text(tab.clarification_methods)
-    assert "PH-001" in questions_text and "PH-002" in questions_text
+    assert PH1_NAME in questions_text and PH2_NAME in questions_text
+    assert "PH-001" not in questions_text and "PH-002" not in questions_text
     assert choices[0][3].text() == "Да" and choices[0][4].text() == "Нет"
     assert choices[0][5].text() == "Неизвестно"
     assert all(choice[5].isChecked() for choice in choices)
@@ -344,7 +345,8 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     assert not tab.result_box.isHidden()
     cards_text = _labels_text(tab.methods_widget)
     assert PH1_NAME in cards_text and PH2_NAME in cards_text
-    assert "tools/data/triz_supplement.json#PH-001" in cards_text
+    assert "tools/data/triz_supplement.json" in cards_text
+    assert "PH-001" not in cards_text
     assert "Шаги применения (модель)" in cards_text
     assert "Почему выбрано (модель)" in cards_text
     assert "Условия карточки каталога" in cards_text
@@ -353,7 +355,7 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     assert "Гипотезы модели" in cards_text
     assert "Критика модели" in cards_text
     assert "Экспериментальная проверка (модель)" in cards_text
-    assert tab._method_cards["PH-001"].title() == f"PH-001 — {PH1_NAME}"
+    assert tab._method_cards["PH-001"].title() == PH1_NAME
 
     # Подробности карточки раскрываются по кнопке.
     details_buttons = [
@@ -404,6 +406,7 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     tab.confirm_review_button.click()
     assert "Итоговая рекомендация после ручной проверки ограничений" in tab.rating_summary.text()
     assert "Победитель: " + PH1_NAME in tab.rating_summary.text()
+    assert "PH-001" not in tab.rating_summary.text()
     lines = [line for line in tab.rating_summary.text().splitlines() if line[:2].rstrip(".").isdigit()]
     assert lines and PH1_NAME in lines[0]
 
@@ -475,9 +478,10 @@ def test_clarification_shows_all_questions_at_once_yes_no_unknown_and_finish_ear
     ]
     assert backend.finish_flags[-1] is True
     user_text = tab.user_text.text()
-    assert "• PH-001 | Труба стальная?: Да" in user_text
-    assert "• PH-001 | Есть ли доступ к наружной поверхности?: Нет" in user_text
-    assert "PH-002" not in user_text
+    assert f"• {PH1_NAME} | Труба стальная?: Да" in user_text
+    assert f"• {PH1_NAME} | Есть ли доступ к наружной поверхности?: Нет" in user_text
+    assert PH2_NAME not in user_text
+    assert "PH-001" not in user_text
     assert "Уточнения переданы" in tab.notice.text()
     assert all(
         spin.value() <= -0.005
@@ -662,10 +666,10 @@ def test_result_with_empty_questions_and_skipped_clarification_renders(qtbot: An
     backend.emit_result(request_id, result)
     qtbot.waitUntil(lambda: tab._current_result is not None and not tab._running, timeout=5000)
     assert not tab.result_box.isHidden()
-    assert tab._method_cards["PH-001"].title().startswith("PH-001 —")
+    assert tab._method_cards["PH-001"].title() == PH1_NAME
     assert "пригодных закрытых вопросов нет" in tab.analysis_label.text()
     assert "ожидание ответов пропущено" in tab.analysis_label.text()
-    assert "PH-001" in _labels_text(tab.methods_widget)
+    assert "PH-001" not in _labels_text(tab.methods_widget)
 
 
 def test_selection_fallback_warning_is_visible_and_persistent(qtbot: Any) -> None:
@@ -787,8 +791,8 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
     ]
     assert len(tab._answer_choices) == 1
     round1_text = tab.user_text.text()
-    assert "• PH-001 | Труба стальная?: Да" in round1_text
-    assert "• PH-001 | Есть ли доступ к наружной поверхности?: Нет" in round1_text
+    assert f"• {PH1_NAME} | Труба стальная?: Да" in round1_text
+    assert f"• {PH1_NAME} | Есть ли доступ к наружной поверхности?: Нет" in round1_text
     assert "Допустим ли локальный нагрев?" not in round1_text
     assert TASK in round1_text
 
@@ -798,9 +802,9 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
         lambda: tab._current_result is not None and not tab._running, timeout=5000
     )
     user_text = tab.user_text.text()
-    assert "• PH-001 | Труба стальная?: Да" in user_text
-    assert "• PH-001 | Есть ли доступ к наружной поверхности?: Нет" in user_text
-    assert "• PH-001 | Материал стенки известен?: Да" in user_text
+    assert f"• {PH1_NAME} | Труба стальная?: Да" in user_text
+    assert f"• {PH1_NAME} | Есть ли доступ к наружной поверхности?: Нет" in user_text
+    assert f"• {PH1_NAME} | Материал стенки известен?: Да" in user_text
     assert TASK in user_text
     assert len(backend.answers_sent) == 2
     _rid2, groups2 = backend.answers_sent[-1]
@@ -886,7 +890,7 @@ def test_gui_finish_early_in_next_round_keeps_previous_answer_history(qtbot: Any
         lambda: tab._current_result is not None and not tab._running, timeout=5000
     )
     user_text = tab.user_text.text()
-    assert "• PH-001 | Труба стальная?: Да" in user_text
+    assert f"• {PH1_NAME} | Труба стальная?: Да" in user_text
     assert "Материал стенки известен?: Да" not in user_text
     assert "завершены досрочно" in tab.notice.text()
     assert backend.finish_flags == [False, True]

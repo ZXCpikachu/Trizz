@@ -405,9 +405,10 @@ def test_result_cards_ai_preliminary_scores_user_overrides_ranking_and_model_ide
     assert tab._method_cards["IDEA-001"].title() == "Корреляционный акустический способ"
     assert tab._method_cards["IDEA-001"].accessibleName() == "Корреляционный акустический способ"
     assert "IDEA-001" not in tab._method_cards["IDEA-001"].title()
-    assert tab._method_cards["PH-001"].title().startswith("PH-001 —")
-    assert "PH-001" in tab._method_cards["PH-001"].title()
-    assert "tools/data/triz_supplement.json#PH-001" in cards_text
+    assert tab._method_cards["PH-001"].title() == PH1_NAME
+    assert tab._method_cards["PH-001"].accessibleName() == PH1_NAME
+    assert "tools/data/triz_supplement.json" in cards_text
+    assert "PH-001" not in cards_text
     assert "Карточка каталога" in cards_text
     # Доступные подписи некаталожного решения не содержат технических меток.
     idea_combo = tab._constraint_combos["IDEA-001"]
@@ -415,7 +416,7 @@ def test_result_cards_ai_preliminary_scores_user_overrides_ranking_and_model_ide
     assert "Корреляционный акустический способ" in idea_combo.accessibleName()
     assert "IDEA-001" not in tab._criteria_spins["IDEA-001"]["goal"].accessibleName()
     assert "Корреляционный акустический способ" in tab._criteria_spins["IDEA-001"]["goal"].accessibleName()
-    assert "PH-001" in tab._constraint_combos["PH-001"].accessibleName()
+    assert PH1_NAME in tab._constraint_combos["PH-001"].accessibleName()
     assert "Суть решения:" in cards_text
     assert "Ресурсы:" in cards_text
     assert "Расчёты (только по известным данным):" in cards_text

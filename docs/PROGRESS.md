@@ -2,6 +2,11 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Названия решений без кодов
+
+- В src/triz_dss/ui/local_ai.py скрыты коды методов в карточках, источниках, уточнениях, ответах и рейтинге. Обновлены tests/test_local_ai_gui.py, tests/test_local_ai_rework.py, DEVELOPMENT_PLAN.md, docs/LOCAL_AI.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_local_ai_{gui,rework,feasibility_ui,cloud_infra_gui,contract,yes_no}.py` — 51 тест прошёл. Ручная проверка с живой моделью не проводилась.
+
 ## 23.12.2026 — Повтор при обрезке на всех облачных стадиях
 
 - В tools/triz_api_runner.py расширен повтор на selection, application и critique. Обновлены tests/test_local_ai_providers.py, DEVELOPMENT_PLAN.md, docs/LOCAL_AI.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).
