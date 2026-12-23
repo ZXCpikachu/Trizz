@@ -2290,7 +2290,10 @@ class LocalAITab(QWidget):
     @staticmethod
     def _format_rating(row: MethodRating) -> str:
         if row.rating.score is None:
-            score_text = "— (нет известных оценок)"
+            score_text = (
+                "— (нет известных оценок; заполните «Оценки критериев» "
+                "в «Подробнее» или повторите анализ)"
+            )
         else:
             score_text = f"{row.rating.score:.1f} из 100"
             if not row.complete:

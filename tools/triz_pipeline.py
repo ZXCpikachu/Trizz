@@ -2333,7 +2333,7 @@ def build_application_prompt(
 Схема ответа:
 {{"applications": [{{"id": "ID", "essence": "суть решения одной фразой", "triz_principles": ["Дробление"], "steps": ["шаг 1"], "confirmed": ["подтверждено фактом"], "hypotheses": ["условная идея"], "data_gaps": ["не хватает данных"], "resources": ["ресурс"], "calculations": ["расчёт только по известным величинам с единицами"], "pros": ["плюс"], "cons": ["минус"], "risks": ["риск"], "limitations": ["ограничение"], "preliminary_estimates": {{"goal": {{"value": 0.7, "rationale": "обоснование предварительной оценки"}}, "risks": {{"value": null, "rationale": "неизвестно"}}}}}}]}}
 
-Требования к подробным полям: в essence свяжи действие с физическим механизмом и целью, в limitations укажи причину неоднозначности. Не дублируй поля. Шаги/ресурсы/расчёты/плюсы/минусы/риски/ограничения заполняй по существу и только по известным данным; расчёты — только по известным величинам с единицами; preliminary_estimates — предварительные оценки 0..1 или null с обоснованием для каждого критерия, не итоговый балл; ID бери только из списка."""
+Требования к подробным полям: в essence свяжи действие с физическим механизмом и целью, в limitations укажи причину неоднозначности. Не дублируй поля. Шаги/ресурсы/расчёты/плюсы/минусы/риски/ограничения заполняй по существу и только по известным данным; расчёты — только по известным величинам с единицами. preliminary_estimates — обязательный объект ровно с 8 ключами ({", ".join(ESTIMATE_CRITERIA)}): для каждого критерия числовая предварительная оценка 0..1 в поле value с кратким rationale или value=null с причиной, если оценить нельзя; не пропускай критерии, не заменяй value строкой и не выставляй итоговый балл (это не итоговый балл); ID бери только из списка."""
 
 
 def build_application_retry_prompt(
@@ -2347,6 +2347,10 @@ def build_application_retry_prompt(
 ) -> str:
     """Компактный запрос применения только одного недостающего варианта."""
     cards_text = _selected_cards_prompt_text([selected_card])
+    preliminary_example = ", ".join(
+        f'"{criterion}": {{"value": 0.5, "rationale": "краткое обоснование"}}'
+        for criterion in ESTIMATE_CRITERIA
+    )
     fallback_note = ""
     if selection_fallback:
         fallback_note = _selection_fallback_prompt_note(
@@ -2368,6 +2372,7 @@ def build_application_retry_prompt(
 
 Для каждой карточки из списка ({item_id}) верни ровно одну заявку — один объект с точным id "{item_id}" без обёртки applications:
 - triz_principles: 1–3 применённых приёма ТРИЗ точными названиями из справочника 40 приёмов (например, «Дробление», «Посредник», «Обратить вред в пользу»); не приписывай лишние.
+- preliminary_estimates: обязательный объект ровно с 8 ключами ({", ".join(ESTIMATE_CRITERIA)}); для каждого value 0..1 с rationale или null с причиной; не пропускай критерии и не выставляй итоговый балл.
 - Вопрос в questions без ответа — неизвестное условие. В confirmed только цитаты пользователя или []. В первом шаге проверь неизвестную предпосылку, далее укажи действие и наблюдаемый эффект. Известный запрет соблюдай, не проси подтвердить его повторно.
 - steps: конкретные шаги применения; неподтверждённые врезка, контакт с рабочей средой, ввод вещества, нагрев или доступ пометь как условные/ограничение;
 - confirmed: только прямо данные факты и уточнения; неизвестные свойства, материал, доступ и т. п. переноси в hypotheses/data_gaps;
@@ -2379,8 +2384,8 @@ def build_application_retry_prompt(
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
-Компактная схема (обязательные поля; при наличии данных можно добавить essence/triz_principles/resources/calculations/pros/cons/risks/limitations/preliminary_estimates):
-{{"id": "{item_id}", "steps": ["шаг 1"], "confirmed": [], "hypotheses": ["условная идея"], "data_gaps": ["нет данных"], "triz_principles": ["Посредник"]}}"""
+Компактная схема (обязательные поля; при наличии данных можно добавить essence/triz_principles/resources/calculations/pros/cons/risks/limitations):
+{{"id": "{item_id}", "steps": ["шаг 1"], "confirmed": [], "hypotheses": ["условная идея"], "data_gaps": ["нет данных"], "triz_principles": ["Посредник"], "preliminary_estimates": {{{preliminary_example}}}}}"""
 
 
 def _normalized_prompt_text(value: Any) -> str:
