@@ -387,9 +387,9 @@ class ApiChatRunner:
         try:
             answer = self._extract_content(payload, self.label)
         except _TruncatedResponse:
-            if stage != "analysis" or (self.max_tokens or 0) > 0 or max_tokens >= 5000:
+            if (self.max_tokens or 0) > 0:
                 raise
-            max_tokens = 5000
+            max_tokens = max(5000, 2 * max_tokens)
             body["max_tokens"] = max_tokens
             answer = self._extract_content(self._request_chat(body), self.label)
         elapsed = round(time.monotonic() - started, 3)

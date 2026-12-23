@@ -2,6 +2,11 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Повтор при обрезке на всех облачных стадиях
+
+- В tools/triz_api_runner.py расширен повтор на selection, application и critique. Обновлены tests/test_local_ai_providers.py, DEVELOPMENT_PLAN.md, docs/LOCAL_AI.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).
+- `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_local_ai_providers.py tests/test_triz_application_batches.py` — 54 теста прошли. Платные запросы не выполнялись, поддержка повышенных лимитов конкретными моделями не проверялась.
+
 ## 23.12.2026 — Повтор облачного анализа при обрезке ответа
 
 - В tools/triz_api_runner.py добавлен один повтор analysis с лимитом 5000 после обрезки при 1500. Обновлены tests/test_local_ai_providers.py, DEVELOPMENT_PLAN.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).

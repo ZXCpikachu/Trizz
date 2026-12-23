@@ -1038,18 +1038,29 @@ def test_runner_accepts_complete_json_marked_length_but_not_partial() -> None:
 
 
 @pytest.mark.parametrize("content", ["", '{"facts": ['])
-def test_analysis_retries_truncated_json_once(content: str) -> None:
+@pytest.mark.parametrize(
+    ("stage", "initial", "retry"),
+    [
+        ("analysis", 1500, 5000),
+        ("selection", 2500, 5000),
+        ("application", 3500, 7000),
+        ("critique", 5000, 10000),
+    ],
+)
+def test_cloud_retries_truncated_json_once(
+    content: str, stage: str, initial: int, retry: int
+) -> None:
     truncated = _ok_payload(content)
     truncated["choices"][0]["finish_reason"] = "length"
     responses = iter([truncated, _ok_payload()])
     opener = FakeOpener(lambda request, timeout: FakeResponse(next(responses)))
     runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=opener)
-    assert runner("Верни JSON", "analysis", 1) == '{"ok": true}'
-    assert [call["body"]["max_tokens"] for call in opener.calls] == [1500, 5000]
-    assert runner.calls[0]["max_tokens"] == 5000
+    assert runner("Верни JSON", stage, 1) == '{"ok": true}'
+    assert [call["body"]["max_tokens"] for call in opener.calls] == [initial, retry]
+    assert runner.calls[0]["max_tokens"] == retry
 
     fixed = FakeOpener(truncated)
     runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=fixed, max_tokens=900)
     with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
-        runner("Верни JSON", "analysis", 1)
+        runner("Верни JSON", stage, 1)
     assert len(fixed.calls) == 1
