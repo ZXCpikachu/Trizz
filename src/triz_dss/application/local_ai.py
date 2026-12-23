@@ -149,11 +149,16 @@ class RuntimeStatus(ContractModel):
     worker: str | None = None
     llama_cli: str | None = None
     model: str | None = None
+    hardware_status: str = ""
+    hardware_warning: str = ""
+    acceleration: str = ""
+    local_cpu_only: bool = False
 
-    @field_validator("message")
+    @field_validator("message", "hardware_status", "hardware_warning", "acceleration")
     @classmethod
     def _check_message(cls, value: str) -> str:
-        return _clean_str(value)
+        cleaned = " ".join(value.split())
+        return cleaned
 
 
 class TaskCard(ContractModel):
@@ -711,6 +716,7 @@ class AnalyzeRequest(ContractModel):
     api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
     model: str | None = Field(default=None, max_length=200)
     user_edits: TaskContextEdits | None = None
+    cpu_only: bool = False
 
     @field_validator("model")
     @classmethod

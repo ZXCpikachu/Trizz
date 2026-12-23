@@ -13,6 +13,7 @@ import os
 import shutil
 import uuid
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 from pydantic import SecretStr
@@ -43,11 +44,37 @@ from triz_dss.application.local_ai import (
     TaskContextEdits,
     parse_worker_message,
 )
+from triz_dss.infrastructure.hardware import (
+    CPU_ACCELERATION_WARNING,
+    EMBEDDER_RELATIVE,
+    LLAMA_TAG,
+    MODEL_RELATIVE,
+    HardwareReport,
+    HardwareStatus,
+    detect_hardware,
+)
 
-LLAMA_TAG = "b13580-cuda-12.4"
-MODEL_RELATIVE = Path("models") / "Qwen3-8B-GGUF" / "Qwen3-8B-Q4_K_M.gguf"
-EMBEDDER_RELATIVE = Path("models") / "multilingual-e5-small"
 MAX_STDERR_BUFFER = 4000
+
+
+@lru_cache(maxsize=16)
+def _cached_hardware_report(
+    project_root: str,
+    llama_cli: str,
+    model_path: str,
+    embedder_dir: str,
+    python_path: str,
+) -> HardwareReport:
+    return detect_hardware(
+        Path(project_root),
+        llama_cli=Path(llama_cli),
+        model_path=Path(model_path),
+        embedder_dir=Path(embedder_dir),
+    )
+
+
+def clear_hardware_cache() -> None:
+    _cached_hardware_report.cache_clear()
 
 
 def _short(text: str, limit: int) -> str:
@@ -122,12 +149,29 @@ class LocalAIRuntime:
             deps_dir=root / ".deps",
         )
 
+    def hardware_report(self, *, refresh: bool = False) -> HardwareReport:
+        """Определить оборудование и локальный бэкенд (кэшируется, без сети)."""
+        if refresh:
+            clear_hardware_cache()
+        return _cached_hardware_report(
+            str(self.project_root),
+            str(self.llama_cli),
+            str(self.model),
+            str(self.embedder_dir),
+            str(self.python),
+        )
+
     def availability(
         self,
         provider: LLMProvider = LLMProvider.local,
         retrieval_mode: str = "hybrid",
+        *,
+        hardware: HardwareReport | None = None,
+        refresh_hardware: bool = False,
     ) -> RuntimeStatus:
+        del retrieval_mode  # e5-small опционален и проверяется worker при поиске
         missing: list[str] = []
+        report: HardwareReport | None = None
         if not self.python.is_file():
             missing.append(f"Python окружения .local-ai/rag/venv: {self.python}")
         if not self.worker.is_file():
@@ -140,6 +184,12 @@ class LocalAIRuntime:
                 missing.append(f"модель Qwen3-8B Q4_K_M: {self.model}")
         if not self.deps_dir.is_dir():
             missing.append(f"каталог зависимостей: {self.deps_dir}")
+        if provider is LLMProvider.local and not missing:
+            report = hardware or self.hardware_report(refresh=refresh_hardware)
+            if not report.backend_cpu_supported and not report.cuda_available:
+                missing.append(
+                    "бэкенд не поддерживает CPU inference, а CUDA недоступна"
+                )
         if provider is LLMProvider.local:
             if missing:
                 message = (
@@ -147,20 +197,49 @@ class LocalAIRuntime:
                     + "; ".join(missing)
                     + "). Штатный режим приложения доступен."
                 )
+                available = False
             else:
-                message = (
-                    "Локальный ИИ доступен: офлайн Qwen3-8B Q4_K_M (CUDA, без LoRA). "
-                    "Поиск e5-small опционален; при его отсутствии используется лексический "
-                    "поиск или решения без контекста каталога. Облако не используется."
-                )
+                available = True
+                assert report is not None
+                if report.cuda_available:
+                    gpu = report.gpu_name or "NVIDIA GPU"
+                    vram = f", {report.vram_mb} МБ VRAM" if report.vram_mb else ""
+                    message = (
+                        "Локальный ИИ доступен: офлайн Qwen3-8B Q4_K_M (CUDA, без LoRA): "
+                        f"GPU-ускорение CUDA доступно ({gpu}{vram}). "
+                        "Поиск e5-small опционален; при его отсутствии используется "
+                        "лексический поиск или решения без контекста каталога. "
+                        "Облако не используется."
+                    )
+                else:
+                    warning = report.local_cpu_warning() or CPU_ACCELERATION_WARNING
+                    if report.status is HardwareStatus.INSUFFICIENT_VRAM:
+                        warning = (
+                            "Недостаточно видеопамяти для GPU-ускорения. "
+                            + warning
+                        )
+                    message = (
+                        "Локальный ИИ доступен вручную: офлайн Qwen3-8B Q4_K_M "
+                        "(без LoRA). "
+                        + warning
+                        + ". Штатный офлайн-режим не меняется; для облака выберите "
+                        "провайдера явно."
+                    )
             return RuntimeStatus(
-                available=not missing,
+                available=available,
                 missing=missing,
                 message=message,
                 rag_python=str(self.python),
                 worker=str(self.worker),
                 llama_cli=str(self.llama_cli),
                 model=str(self.model),
+                hardware_status=report.status_text if report else "",
+                hardware_warning=(report.local_cpu_warning() if report else ""),
+                acceleration=(
+                    "cuda" if report and report.cuda_available else
+                    ("cpu" if report and report.local_available else "")
+                ),
+                local_cpu_only=bool(report and report.cpu_fallback_available),
             )
         label = PROVIDER_LABELS[provider]
         env_name = PROVIDER_ENV_KEYS.get(provider, "")
@@ -231,7 +310,10 @@ class LocalAIWorkerProcess(QObject):
         provider: LLMProvider = LLMProvider.local,
         retrieval_mode: str = "hybrid",
     ) -> RuntimeStatus:
-        return self.runtime.availability(provider, retrieval_mode)
+        return self.runtime.availability(provider, retrieval_mode, refresh_hardware=True)
+
+    def hardware_report(self, *, refresh: bool = False) -> HardwareReport:
+        return self.runtime.hardware_report(refresh=refresh)
 
     @staticmethod
     def _normalize_provider(provider: LLMProvider | str) -> LLMProvider:
@@ -274,6 +356,7 @@ class LocalAIWorkerProcess(QObject):
         api_key: object | None = None,
         model: str | None = None,
         user_edits: TaskContextEdits | None = None,
+        cpu_only: bool = False,
     ) -> None:
         """Запустить worker с задачей через stdin; при занятости или сбое — исключение."""
         if self._process is not None:
@@ -308,6 +391,7 @@ class LocalAIWorkerProcess(QObject):
                 api_key=SecretStr(resolved_key) if resolved_key else None,
                 model=model,
                 user_edits=user_edits,
+                cpu_only=bool(cpu_only) if provider_enum is LLMProvider.local else False,
             )
         except ValueError as exc:
             shutil.rmtree(tmp_dir, ignore_errors=True)

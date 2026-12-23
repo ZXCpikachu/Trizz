@@ -338,6 +338,7 @@ class WorkerSession:
                 model_path=MODEL_PATH,
                 work_root=tmp_dir,
                 cancel_event=self.cancel_event,
+                gpu_layers=0 if self.request.cpu_only else 99,
             )
         key = (
             self.request.api_key.get_secret_value().strip()

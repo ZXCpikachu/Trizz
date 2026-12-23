@@ -9,7 +9,7 @@ from html import escape
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, Qt, QThreadPool, QUrl
-from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
+from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QFrame,
+    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QHeaderView,
@@ -45,7 +46,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
-from triz_dss.application.local_ai import TaskCard, TaskContextEdits
+from triz_dss.application.local_ai import LLMProvider, TaskCard, TaskContextEdits
+from triz_dss.application.mode_policy import (
+    MODE_AI,
+    MODE_NO_AI,
+    choose_default_mode,
+    cloud_provider_configured,
+)
 from triz_dss.construction_dialog import ConstructionDialog
 from triz_dss.dictionary_dialog import DictionaryButton
 from triz_dss.domain.models import AnalysisSession, ConstraintStatus
@@ -65,8 +72,11 @@ from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
 from triz_dss.infrastructure.construction_repository import load_constructions
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
+from triz_dss.infrastructure.hardware import HardwareReport
+from triz_dss.infrastructure.local_ai import resolve_api_key
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.models import Principle
+from triz_dss.infrastructure.preferences import load_preferences, save_analysis_mode
 from triz_dss.infrastructure.rule_editor import (
     applicable_questions,
     enabled_fact_questions,
@@ -84,8 +94,9 @@ from triz_dss.infrastructure.settings import (
 from triz_dss.infrastructure.workbook_data import load_workbook_lexicon
 from triz_dss.infrastructure.xlsx_dictionary import load_aliases
 from triz_dss.infrastructure.xlsx_scenarios import scenario_prompts
-from triz_dss.style import STYLE
+from triz_dss.style import COLORS, STYLE, apply_theme
 from triz_dss.ui.background import Background, Steps
+from triz_dss.ui.background_task import BackgroundTask
 from triz_dss.ui.local_ai import LocalAITab
 from triz_dss.ui.widgets.fact_card import FactCard
 
@@ -132,6 +143,11 @@ class MainWindow(QMainWindow):
         self.background = Background(self)
         self.background.failed.connect(self._analysis_failed)
         self._legacy_deterministic_view = False
+        self._applying_default_mode = False
+        self.hardware_report: HardwareReport | None = None
+        self._hardware_task = BackgroundTask(self)
+        self._hardware_task.succeeded.connect(self._apply_hardware_report)
+        self._hardware_task.failed.connect(self._hardware_failed)
         self.last_result: WorkflowResult | None = None
         self.scores: dict[str, dict[str, float | str]] = {}
         self.effects: dict[str, tuple[float, float, float]] = {}
@@ -150,7 +166,11 @@ class MainWindow(QMainWindow):
         self.resize(1360, 880)
         self.setMinimumSize(1024, 700)
         self.input = QTextEdit()
-        self.input.setFixedHeight(104)
+        self.input.setMinimumHeight(88)
+        self.input.setMaximumHeight(150)
+        self.input.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
         self.input.setAcceptRichText(False)
         self.input.setPlaceholderText("Опишите задачу на русском языке")
         self.input.setAccessibleName("Текст задачи")
@@ -160,7 +180,12 @@ class MainWindow(QMainWindow):
         self.output.anchorClicked.connect(self._result_link)
         self.answers: dict[str, QComboBox] = {}
         self.server_form = QFormLayout()
-        settings_form = QFormLayout()
+        contradiction_form = QFormLayout()
+        weights_form = QFormLayout()
+        thresholds_form = QFormLayout()
+        for form in (contradiction_form, weights_form, thresholds_form):
+            form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+            form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         self.overrides: dict[str, QLineEdit] = {}
         self.custom_answers: dict[str, QComboBox | TypedAnswer] = {}
         self.same_questions: dict[str, str] = {}
@@ -240,8 +265,14 @@ class MainWindow(QMainWindow):
             combo.addItem("Не выбрано", None)
             for index, name in enumerate(PARAMETERS, 1):
                 combo.addItem(f"{index}. {name}", index)
-        settings_form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
-        settings_form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
+        self.improving.setToolTip(
+            "Улучшаемый параметр из 39 параметров ТРИЗ; влияет только на выбор ячейки матрицы."
+        )
+        self.worsening.setToolTip(
+            "Параметр, который ухудшается при попытке улучшить первый; выбор необязателен."
+        )
+        contradiction_form.addRow("Улучшаемый параметр ТРИЗ", self.improving)
+        contradiction_form.addRow("Ухудшаемый параметр ТРИЗ", self.worsening)
         initial_weights = dict(DEFAULT_WEIGHTS)
         initial_threshold = DEFAULT_THRESHOLD
         initial_fuzzy = DEFAULT_FUZZY_THRESHOLD
@@ -258,19 +289,34 @@ class MainWindow(QMainWindow):
         self.mode = QComboBox()
         self.mode.addItems(["Автоматический · стандартные веса", "Пользовательский"])
         self.mode.setCurrentIndex(int(initial_weights != DEFAULT_WEIGHTS))
-        settings_form.addRow("Режим оценки", self.mode)
+        self.mode.setToolTip(
+            "Автоматический режим использует стандартные веса; пользовательский — ваши значения."
+        )
+        weights_form.addRow("Режим оценки", self.mode)
         self.weight_fields: dict[str, QDoubleSpinBox] = {}
         self.weight_names = {"goal": "Соответствие цели", "constraints": "Ограничения",
                              "principle": "Применимость приёма", "feasibility": "Реализуемость",
                              "effectiveness": "Эффективность", "resources": "Ресурсоёмкость",
                              "complexity": "Сложность", "risks": "Риски"}
+        self.weight_tooltips = {
+            "goal": "Насколько решение соответствует цели задачи.",
+            "constraints": "Соблюдение обязательных ограничений и запретов.",
+            "principle": "Применимость выбранного приёма/метода к условиям задачи.",
+            "feasibility": "Физическая и техническая реализуемость.",
+            "effectiveness": "Ожидаемый эффект относительно цели.",
+            "resources": "Ресурсоёмкость: 1 — максимум затрат (инверсия в rank).",
+            "complexity": "Сложность реализации: 1 — максимальная сложность (инверсия в rank).",
+            "risks": "Риски: 1 — максимальный риск (инверсия в rank).",
+        }
         for key, label in self.weight_names.items():
             weight_field = QDoubleSpinBox()
             weight_field.setRange(0, 100)
             weight_field.setDecimals(2)
             weight_field.setValue(initial_weights[key])
+            weight_field.setToolTip(self.weight_tooltips[key])
+            weight_field.setAccessibleName(f"Вес критерия: {label}")
             self.weight_fields[key] = weight_field
-            settings_form.addRow(f"Вес: {label}", weight_field)
+            weights_form.addRow(f"Вес: {label}", weight_field)
         self.custom_weights = dict(initial_weights)
         self.threshold_field = QDoubleSpinBox()
         self.threshold_field.setRange(0, 1)
@@ -279,7 +325,7 @@ class MainWindow(QMainWindow):
         self.threshold_field.setValue(initial_threshold)
         self.threshold_field.setToolTip("Минимальный балл применимости приёма от 0 до 1")
         self.threshold_field.setAccessibleName("Порог применимости приёма")
-        settings_form.addRow("Порог применимости приёма", self.threshold_field)
+        thresholds_form.addRow("Порог применимости приёма", self.threshold_field)
         self.threshold_field.valueChanged.connect(self._threshold_changed)
         self.fuzzy_threshold_field = QDoubleSpinBox()
         self.fuzzy_threshold_field.setRange(0.5, 1)
@@ -287,14 +333,21 @@ class MainWindow(QMainWindow):
         self.fuzzy_threshold_field.setSingleStep(0.01)
         self.fuzzy_threshold_field.setValue(initial_fuzzy)
         self.fuzzy_threshold_field.setToolTip(
-            "Минимальное сходство для нечёткого сопоставления слов и фраз"
+            "Минимальное сходство для нечёткого сопоставления слов и фраз (0,5–1)"
         )
         self.fuzzy_threshold_field.setAccessibleName("Порог нечёткого сопоставления")
-        settings_form.addRow("Порог нечёткого сопоставления", self.fuzzy_threshold_field)
+        thresholds_form.addRow("Порог нечёткого сопоставления", self.fuzzy_threshold_field)
         self.fuzzy_threshold_field.valueChanged.connect(self._fuzzy_changed)
         self.mode.activated.connect(self._select_mode)
         reset_weights = QPushButton("Восстановить стандартные веса")
         reset_weights.clicked.connect(self.reset_weights)
+        reset_weights.setToolTip("Вернуть стандартные веса всех восьми критериев.")
+        self.reset_weights_button = reset_weights
+        self.reset_all_button = QPushButton("Восстановить стандартные значения")
+        self.reset_all_button.clicked.connect(self.reset_all_settings)
+        self.reset_all_button.setToolTip(
+            "Вернуть стандартные веса, порог применимости и порог сопоставления."
+        )
         save_weights_button = QPushButton("Сохранить веса")
         save_weights_button.setEnabled(self.engine is not None)
         save_weights_button.clicked.connect(self.save_weights)
@@ -304,6 +357,16 @@ class MainWindow(QMainWindow):
         save_fuzzy_button = QPushButton("Сохранить порог сопоставления")
         save_fuzzy_button.setEnabled(self.engine is not None)
         save_fuzzy_button.clicked.connect(self.save_fuzzy_threshold)
+        self.save_all_button = QPushButton("Сохранить настройки расчёта")
+        self.save_all_button.setObjectName("primary")
+        self.save_all_button.setEnabled(self.engine is not None)
+        self.save_all_button.clicked.connect(self.save_all_settings)
+        self.save_weights_button = save_weights_button
+        self.save_threshold_button = save_threshold_button
+        self.save_fuzzy_button = save_fuzzy_button
+        self.weights_sum_label = QLabel("")
+        self.weights_sum_label.setObjectName("hint")
+        self.weights_sum_label.setWordWrap(True)
         self.weights_status = QLabel(settings_notice)
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
@@ -349,6 +412,12 @@ class MainWindow(QMainWindow):
         self.mode_combo.addItem("ИИ-анализ (локальный Qwen по умолчанию)", "ai")
         self.mode_combo.addItem("Без ИИ (детерминированный расчёт)", "no_ai")
         self.mode_combo.setCurrentIndex(0)
+        try:
+            saved_mode = load_preferences().analysis_mode
+        except OSError:
+            saved_mode = None
+        if saved_mode == MODE_NO_AI:
+            self.mode_combo.setCurrentIndex(1)
         self.mode_combo.setAccessibleName("Режим анализа задачи")
         self.mode_combo.currentIndexChanged.connect(self._mode_changed)
         mode_row.addWidget(self.mode_combo, 1)
@@ -431,6 +500,13 @@ class MainWindow(QMainWindow):
             else "Окно запущено без базы знаний, доступны встроенные сценарии"
         )
         top.addWidget(self.db_badge)
+        self.sidebar_toggle = QPushButton("Скрыть панель")
+        self.sidebar_toggle.setObjectName("sidebarToggle")
+        self.sidebar_toggle.setAccessibleName("Свернуть или развернуть левую панель")
+        self.sidebar_toggle.setToolTip("Свернуть/развернуть левую панель (Ctrl+B)")
+        self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
+        top.addWidget(self.sidebar_toggle)
+        reset_button.setObjectName("bannerAction")
         top.addWidget(reset_button)
         layout.addWidget(banner)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
@@ -441,6 +517,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.splitter, 1)
         left_panel = QWidget()
         left_panel.setObjectName("leftPanel")
+        left_panel.setMinimumWidth(300)
+        self.left_panel = left_panel
+        self._sidebar_collapsed = False
+        self._sidebar_sizes = [470, 770]
         left = QVBoxLayout(left_panel)
         left.setContentsMargins(0, 0, 0, 0)
         left.setSpacing(12)
@@ -454,7 +534,7 @@ class MainWindow(QMainWindow):
         stack.addStretch()
         scroll = QScrollArea()
         scroll.setObjectName("taskScroll")
-        scroll.setMinimumWidth(340)
+        scroll.setMinimumWidth(300)
         scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
@@ -536,13 +616,66 @@ class MainWindow(QMainWindow):
         settings_heading = QLabel("Параметры расчёта")
         settings_heading.setObjectName("heading")
         settings_layout.addWidget(settings_heading)
-        settings_layout.addWidget(QLabel("Выбор ячейки матрицы необязателен."))
-        settings_layout.addLayout(settings_form)
-        settings_layout.addWidget(reset_weights)
-        settings_layout.addWidget(save_weights_button)
-        settings_layout.addWidget(save_threshold_button)
-        settings_layout.addWidget(save_fuzzy_button)
-        settings_layout.addWidget(self.weights_status)
+        settings_hint = QLabel(
+            "Настройки сгруппированы по смыслу. Выбор ячейки матрицы необязателен; "
+            "неизвестные значения не считаются нулём."
+        )
+        settings_hint.setObjectName("hint")
+        settings_hint.setWordWrap(True)
+        settings_layout.addWidget(settings_hint)
+
+        contradiction_group = QGroupBox("Параметры противоречия ТРИЗ")
+        contradiction_layout = QVBoxLayout(contradiction_group)
+        contradiction_layout.setContentsMargins(12, 12, 12, 12)
+        contradiction_layout.addLayout(contradiction_form)
+        settings_layout.addWidget(contradiction_group)
+
+        weights_group = QGroupBox("Режим оценки и веса критериев")
+        weights_group_layout = QVBoxLayout(weights_group)
+        weights_group_layout.setContentsMargins(12, 12, 12, 12)
+        weights_group_layout.addLayout(weights_form)
+        weights_group_layout.addWidget(self.weights_sum_label)
+        weights_note = QLabel(
+            "Сумма весов влияет на масштаб балла; при всех нулевых весах расчёт "
+            "решений невозможен. Для ресурсоёмкости, сложности и рисков 1 — максимум "
+            "затрат/сложности/риска; инверсию выполняет rank."
+        )
+        weights_note.setObjectName("hint")
+        weights_note.setWordWrap(True)
+        weights_group_layout.addWidget(weights_note)
+        settings_layout.addWidget(weights_group)
+
+        thresholds_group = QGroupBox("Пороги применимости и сопоставления")
+        thresholds_group_layout = QVBoxLayout(thresholds_group)
+        thresholds_group_layout.setContentsMargins(12, 12, 12, 12)
+        thresholds_group_layout.addLayout(thresholds_form)
+        thresholds_hint = QLabel(
+            "Порог применимости отсекает приёмы с баллом ниже значения; порог "
+            "нечёткого сопоставления (0,5–1) управляет сходством слов и фраз."
+        )
+        thresholds_hint.setObjectName("hint")
+        thresholds_hint.setWordWrap(True)
+        thresholds_group_layout.addWidget(thresholds_hint)
+        settings_layout.addWidget(thresholds_group)
+
+        actions_group = QGroupBox("Сохранение настроек")
+        actions_layout = QVBoxLayout(actions_group)
+        actions_layout.setContentsMargins(12, 12, 12, 12)
+        actions_layout.setSpacing(8)
+        primary_actions = QHBoxLayout()
+        primary_actions.addWidget(self.save_all_button)
+        primary_actions.addWidget(self.reset_all_button)
+        primary_actions.addStretch(1)
+        actions_layout.addLayout(primary_actions)
+        secondary_actions = QHBoxLayout()
+        secondary_actions.addWidget(save_weights_button)
+        secondary_actions.addWidget(save_threshold_button)
+        secondary_actions.addWidget(save_fuzzy_button)
+        secondary_actions.addWidget(reset_weights)
+        secondary_actions.addStretch(1)
+        actions_layout.addLayout(secondary_actions)
+        actions_layout.addWidget(self.weights_status)
+        settings_layout.addWidget(actions_group)
         settings_layout.addStretch()
 
         self.local_ai = LocalAITab(
@@ -579,21 +712,37 @@ class MainWindow(QMainWindow):
         constructions_button.clicked.connect(self.edit_constructions)
         effects_button = QPushButton("Физические эффекты")
         effects_button.clicked.connect(self.open_effects)
-        for action in (edit_button, rules_button, principles_button, effects_button, domains_button,
-                       constructions_button):
-            action.setMinimumHeight(38)
-            catalog_layout.addWidget(action)
+        catalog_actions = QGridLayout()
+        catalog_actions.setHorizontalSpacing(8)
+        catalog_actions.setVerticalSpacing(8)
+        for index, action in enumerate(
+            (
+                edit_button,
+                rules_button,
+                principles_button,
+                domains_button,
+                constructions_button,
+                effects_button,
+            )
+        ):
+            action.setMinimumHeight(36)
+            action.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+            )
+            catalog_actions.addWidget(action, index // 2, index % 2)
+        catalog_layout.addLayout(catalog_actions)
         self.import_button = DictionaryButton(engine)
-        self.import_button.setMinimumHeight(38)
+        self.import_button.setMinimumHeight(36)
         self.import_button.imported.connect(self._dictionary_changed)
         catalog_layout.addWidget(self.import_button)
-        catalog_layout.addStretch()
+        catalog_layout.addStretch(1)
         self.knowledge_tabs.addTab(catalog_page, "Каталог и знания")
         settings_scroll = QScrollArea()
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setWidget(self.local_ai.settings_widget)
         self.knowledge_tabs.addTab(settings_scroll, "Настройки ИИ")
+        self.knowledge_tabs.currentChanged.connect(self._knowledge_tab_changed)
         knowledge_layout.addWidget(self.knowledge_tabs, 1)
 
         settings_scroll_old = QScrollArea()
@@ -641,6 +790,7 @@ class MainWindow(QMainWindow):
         self.shortcuts: list[QShortcut] = []
         self._install_shortcuts()
         self._apply_mode_ui(True)
+        self._update_weights_sum()
 
     def _set_status(self, message: str) -> None:
         bar = self.statusBar()
@@ -649,6 +799,20 @@ class MainWindow(QMainWindow):
             bar.showMessage(message)
         else:
             bar.hide()
+
+    def _toggle_sidebar(self) -> None:
+        if not self._sidebar_collapsed:
+            self._sidebar_sizes = self.splitter.sizes()
+            self._sidebar_collapsed = True
+            self.left_panel.hide()
+            self.sidebar_toggle.setText("Показать панель")
+            total = sum(self._sidebar_sizes) or 1200
+            self.splitter.setSizes([0, total])
+        else:
+            self._sidebar_collapsed = False
+            self.left_panel.show()
+            self.sidebar_toggle.setText("Скрыть панель")
+            self.splitter.setSizes(self._sidebar_sizes or [470, 770])
 
     def _is_ai_mode(self) -> bool:
         return bool(self.mode_combo.currentData() != "no_ai")
@@ -717,6 +881,13 @@ class MainWindow(QMainWindow):
 
     def _mode_changed(self, _index: int = 0) -> None:
         self._legacy_deterministic_view = False
+        if not self._applying_default_mode:
+            try:
+                save_analysis_mode(
+                    MODE_NO_AI if self.mode_combo.currentData() == "no_ai" else MODE_AI
+                )
+            except OSError:
+                pass
         if self._is_ai_mode():
             self._clear_deterministic_view_state()
             self._apply_mode_ui(True)
@@ -756,6 +927,94 @@ class MainWindow(QMainWindow):
         if clicked is retry_button:
             return "retry"
         return "cancel"
+
+    def _knowledge_tab_changed(self, index: int) -> None:
+        """При первом открытии «Настройки ИИ» проверить оборудование (не блокируя GUI)."""
+        if index != 1 or getattr(self.local_ai, "_hardware_report", None) is not None:
+            return
+        self.local_ai.refresh_hardware(async_check=True)
+
+    def start_hardware_probe(self) -> None:
+        """Запустить неблокирующую проверку оборудования при старте приложения."""
+        resolver = getattr(self.local_ai.backend, "hardware_report", None)
+        if not callable(resolver) or self._hardware_task.busy:
+            return
+        self._hardware_task.start(lambda: resolver(refresh=True))
+
+    def _hardware_failed(self, error: str) -> None:
+        self._set_status("Проверка оборудования не выполнена")
+        handler = getattr(self.local_ai, "_on_hardware_failed", None)
+        if callable(handler):
+            handler(error)
+
+    def _apply_hardware_report(self, report: HardwareReport) -> None:
+        """Обновить статус оборудования и применить режим по умолчанию без подмены."""
+        if not isinstance(report, HardwareReport):
+            return
+        self.hardware_report = report
+        handler = getattr(self.local_ai, "_on_hardware_report", None)
+        if callable(handler):
+            handler(report)
+        try:
+            saved_mode = load_preferences().analysis_mode
+        except OSError:
+            saved_mode = None
+        try:
+            saved_provider = self.local_ai._key_store.load_selected_provider()
+        except OSError:
+            saved_provider = None
+        if saved_mode is None and saved_provider is not None:
+            saved_mode = MODE_AI
+        cloud_allowed = False
+        key_available = False
+        if saved_provider in {LLMProvider.opencode_go, LLMProvider.deepseek}:
+            try:
+                stored_key = self.local_ai._key_store.load(saved_provider)
+            except OSError:
+                stored_key = None
+            key_available = bool(resolve_api_key(saved_provider, stored_key))
+        cloud_configured = cloud_provider_configured(
+            saved_provider, key_available=key_available
+        )
+        cloud_allowed = bool(
+            saved_provider in {LLMProvider.opencode_go, LLMProvider.deepseek}
+            and key_available
+        )
+        decision = choose_default_mode(
+            report,
+            saved_mode=saved_mode,
+            saved_provider=saved_provider,
+            cloud_provider=saved_provider if cloud_allowed else None,
+            cloud_configured=cloud_configured,
+            cloud_allowed=cloud_allowed,
+        )
+        if saved_mode is not None:
+            if decision.warning:
+                self.notice.setText(decision.warning)
+            else:
+                self.notice.setText(decision.reason)
+            return
+        if not decision.applied_default:
+            return
+        self._applying_default_mode = True
+        try:
+            if decision.mode == MODE_AI and decision.provider is not None:
+                index = self.local_ai.provider_combo.findData(decision.provider.value)
+                if index >= 0:
+                    self.local_ai.provider_combo.setCurrentIndex(index)
+                mode_index = self.mode_combo.findData("ai")
+                if mode_index >= 0 and self.mode_combo.currentIndex() != mode_index:
+                    self.mode_combo.setCurrentIndex(mode_index)
+                self.notice.setText(decision.reason)
+            else:
+                mode_index = self.mode_combo.findData("no_ai")
+                if mode_index >= 0:
+                    self.mode_combo.setCurrentIndex(mode_index)
+                self.notice.setText(
+                    f"{decision.reason} {self.notice.text()}".strip()
+                )
+        finally:
+            self._applying_default_mode = False
 
     def analyze_task(self) -> None:
         """Главное действие «Проанализировать задачу»: ИИ по умолчанию, «Без ИИ» явно."""
@@ -863,6 +1122,7 @@ class MainWindow(QMainWindow):
             ("Ctrl+Return", self.analyze_task),
             ("Ctrl+Shift+Return", self.solve_action),
             ("Ctrl+N", self.reset_task),
+            ("Ctrl+B", self._toggle_sidebar),
         ):
             shortcut = QShortcut(QKeySequence(sequence), self)
             shortcut.activated.connect(slot)
@@ -946,6 +1206,45 @@ class MainWindow(QMainWindow):
             field.blockSignals(previous)
         self._weights_changed()
         self.mode.setCurrentIndex(0)
+        self._update_weights_sum()
+
+    def reset_all_settings(self) -> None:
+        """Вернуть стандартные веса и пороги, сохранив текущие данные задачи."""
+        self.reset_weights()
+        with QSignalBlocker(self.threshold_field):
+            self.threshold_field.setValue(DEFAULT_THRESHOLD)
+        with QSignalBlocker(self.fuzzy_threshold_field):
+            self.fuzzy_threshold_field.setValue(DEFAULT_FUZZY_THRESHOLD)
+        self._threshold_changed()
+        self._update_weights_sum()
+        self.weights_status.setText("Восстановлены стандартные значения настроек расчёта")
+
+    def save_all_settings(self) -> None:
+        """Сохранить веса и пороги одной транзакцией."""
+        if self.engine is None:
+            return
+        try:
+            with Session(self.engine) as db:
+                save_weights(db, self._weights())
+                save_threshold(db, self.threshold_field.value())
+                save_fuzzy_threshold(db, self.fuzzy_threshold_field.value())
+                db.commit()
+        except (ValueError, TypeError, SQLAlchemyError) as exc:
+            self.weights_status.setText(f"Не удалось сохранить настройки: {exc}")
+            return
+        self.weights_status.setText("Настройки расчёта сохранены")
+
+    def _update_weights_sum(self) -> None:
+        weights = self._weights()
+        total = sum(weights.values())
+        positive = sum(1 for value in weights.values() if value > 0)
+        text = f"Сумма весов критериев: {total:g} · положительных весов: {positive} из 8"
+        if total <= 0:
+            text += " · Некорректно: укажите хотя бы один положительный вес."
+        self.weights_sum_label.setText(text)
+        self.weights_sum_label.setProperty("tone", "error" if total <= 0 else "")
+        self.weights_sum_label.style().unpolish(self.weights_sum_label)
+        self.weights_sum_label.style().polish(self.weights_sum_label)
 
     def save_weights(self) -> None:
         if self.engine is None:
@@ -1011,6 +1310,7 @@ class MainWindow(QMainWindow):
         self._render_results(self.last_result)
 
     def _weights_changed(self) -> None:
+        self._update_weights_sum()
         if self._ai_ui_active():
             return
         if self.background.busy:
@@ -1018,6 +1318,7 @@ class MainWindow(QMainWindow):
         if self._weights() != DEFAULT_WEIGHTS and any(self._weights().values()):
             self.custom_weights = self._weights()
         self.mode.setCurrentIndex(int(self._weights() != DEFAULT_WEIGHTS))
+        self._update_weights_sum()
         self.weights_status.setText("Веса изменены. Для сохранения нажмите «Сохранить веса»."
                                     if any(self._weights().values()) else "Все веса равны нулю.")
         if self.last_result is None:
@@ -1893,6 +2194,32 @@ class MainWindow(QMainWindow):
         self.details_button.setVisible(bool(result.recommendations))
         self.details_button.setText("Вернуться к краткому ответу" if detailed else "Показать обоснование и расчёт")
         parts: list[str] = []
+        c = COLORS
+        conditional_count = sum(1 for item in result.recommendations if item.conditional)
+        applicable_count = len(result.recommendations) - conditional_count
+        excluded_count = len(result.exclusions)
+        analysis_status = (
+            "Расчёт завершён с замечаниями" if self.unknown_context else "Расчёт завершён"
+        )
+        goal_text = result.context.get("goal") or "не указана"
+        parts.append(
+            f'<table width="100%" cellspacing="0" cellpadding="10" '
+            f'style="background-color:{c["surface_alt"]}; '
+            f'border:1px solid {c["border"]}; margin-bottom:12px;"><tr>'
+            f'<td><b>Цель задачи</b><br>{escape(str(goal_text))}</td>'
+            f'<td><b>Статус расчёта</b><br>{analysis_status}</td>'
+            f'<td><b>Найдено решений</b><br>{len(result.recommendations)}</td></tr><tr>'
+            f'<td><b>Применимо</b><br>{applicable_count}</td>'
+            f'<td><b>Условно применимо</b><br>{conditional_count}</td>'
+            f'<td><b>Неприменимо / исключено</b><br>{excluded_count}</td></tr></table>'
+        )
+        if self.unknown_context:
+            parts.append(
+                f'<p style="background-color:{c["yellow_soft"]}; color:{c["yellow"]}; '
+                f'padding:8px;"><b>Критические ограничения:</b> не уточнены сведения — '
+                + ", ".join(escape(item) for item in self.unknown_context)
+                + ".</p>"
+            )
         if result.recommendations:
             info = [f"{label} — {escape(result.context[key])}" for key, label in (
                 ("object", "Объект"), ("component", "Компонент"), ("goal", "Цель"),
@@ -2109,8 +2436,14 @@ def main() -> int:
 
     from triz_dss.infrastructure.database import create_database_engine, data_directory
 
+    try:
+        QGuiApplication.setHighDpiScaleFactorRoundingPolicy(
+            Qt.HighDpiScaleFactorRoundingPolicy.PassThrough
+        )
+    except AttributeError:
+        pass
     app = QApplication(sys.argv)
-    app.setStyleSheet(STYLE)
+    apply_theme(app)
     try:
         engine = create_database_engine(data_directory() / "knowledge.sqlite3")
         initialize_knowledge(engine)
@@ -2118,6 +2451,7 @@ def main() -> int:
         QMessageBox.critical(None, "Ошибка базы знаний", str(exc))
         return 1
     window = MainWindow(engine)
+    window.start_hardware_probe()
     window.show()
     code = app.exec()
     # Завершить активный шаг до уничтожения Qt и объектов сигналов.

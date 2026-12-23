@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, QTimer, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLayout,
     QLineEdit,
@@ -33,6 +34,8 @@ from PySide6.QtWidgets import (
     QRadioButton,
     QScrollArea,
     QSizePolicy,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -80,7 +83,16 @@ from triz_dss.application.local_ai import (
 )
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
 from triz_dss.infrastructure.credentials import CredentialStore
+from triz_dss.infrastructure.hardware import (
+    CLOUD_CONFIGURED_LABEL,
+    CLOUD_NOT_CONFIGURED_LABEL,
+    CPU_ACCELERATION_WARNING,
+    HardwareReport,
+    hardware_lines,
+)
 from triz_dss.infrastructure.local_ai import LocalAIWorkerProcess, resolve_api_key
+from triz_dss.infrastructure.preferences import load_preferences, save_local_cpu_mode
+from triz_dss.ui.background_task import BackgroundTask
 
 KIND_LABELS = {
     "rule": "правило",
@@ -169,6 +181,49 @@ def _plain_label(text: str = "", object_name: str | None = None) -> QLabel:
         label.setObjectName(object_name)
     label.setText(text)
     return label
+
+
+class SortableNumberItem(QTableWidgetItem):
+    """Ячейка числовой сортировки; неизвестное значение (None) всегда в конце."""
+
+    def __init__(self, text: str, value: float | None) -> None:
+        super().__init__(text)
+        self._value = value
+
+    def __lt__(self, other: object) -> bool:
+        if not isinstance(other, QTableWidgetItem):
+            return NotImplemented
+        if not isinstance(other, SortableNumberItem):
+            return super().__lt__(other)
+        if self._value is None:
+            return False
+        if other._value is None:
+            return True
+        return self._value < other._value
+
+
+def _stat_card(
+    label_text: str, tone: str = "", object_name: str = "statCard"
+) -> tuple[QFrame, QLabel, QLabel]:
+    frame = QFrame()
+    frame.setObjectName(object_name)
+    if tone:
+        frame.setProperty("tone", tone)
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(12, 8, 12, 8)
+    layout.setSpacing(2)
+    title = QLabel(label_text)
+    title.setObjectName("statLabel")
+    value = QLabel("—")
+    value.setObjectName("statValue")
+    value.setWordWrap(True)
+    note = QLabel("")
+    note.setObjectName("statNote")
+    note.setWordWrap(True)
+    layout.addWidget(title)
+    layout.addWidget(value)
+    layout.addWidget(note)
+    return frame, value, note
 
 
 def _bullets(values: list[str]) -> str:
@@ -292,6 +347,14 @@ class LocalAITab(QWidget):
         self._feasibility_reasons: dict[str, QLabel] = {}
         self._method_cards: dict[str, QGroupBox] = {}
         self._manual_review_confirmed = False
+        self._status_badges: dict[str, QLabel] = {}
+        self._method_briefs: dict[str, QLabel] = {}
+        self._comparison_rows: list[MethodRating] = []
+        self._comparison_methods: dict[str, MethodResult] = {}
+        self._hardware_report: HardwareReport | None = None
+        self._hardware_task = BackgroundTask(self)
+        self._hardware_task.succeeded.connect(self._on_hardware_report)
+        self._hardware_task.failed.connect(self._on_hardware_failed)
 
         self._build_panels(notice_label)
         self._restore_saved_state()
@@ -347,20 +410,25 @@ class LocalAITab(QWidget):
         self.settings_widget = QWidget()
         self.settings_widget.setObjectName("localAiSettings")
         settings_layout = QVBoxLayout(self.settings_widget)
-        settings_layout.setContentsMargins(0, 0, 0, 0)
+        settings_layout.setContentsMargins(4, 4, 4, 4)
         settings_layout.setSpacing(10)
         heading = _plain_label("Настройки ИИ-анализа")
         heading.setObjectName("heading")
         settings_layout.addWidget(heading)
         hint = _plain_label(
             "Основной сценарий «Проанализировать задачу» использует локальный Qwen3-8B "
-            "офлайн. Детерминированный расчёт доступен как явный режим «Без ИИ». "
-            "Облачный провайдер выбирается только осознанно; ключ сохраняется локально "
-            "для выбранного провайдера."
+            "офлайн при доступной CUDA; на оборудовании без совместимой CUDA локальный "
+            "режим по умолчанию не включается. Детерминированный расчёт доступен как "
+            "явный режим «Без ИИ». Облачный провайдер выбирается только осознанно; ключ "
+            "сохраняется локально для выбранного провайдера."
         )
         hint.setObjectName("hint")
         settings_layout.addWidget(hint)
 
+        mode_group = QGroupBox("Режим работы")
+        mode_group_layout = QVBoxLayout(mode_group)
+        mode_group_layout.setContentsMargins(12, 12, 12, 12)
+        mode_group_layout.setSpacing(8)
         provider_row = QHBoxLayout()
         provider_row.addWidget(_plain_label("Режим модели:"))
         self.provider_combo = QComboBox()
@@ -370,11 +438,22 @@ class LocalAITab(QWidget):
         self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
         provider_row.addWidget(self.provider_combo)
         provider_row.addStretch(1)
-        settings_layout.addLayout(provider_row)
+        mode_group_layout.addLayout(provider_row)
+        self.mode_status_hint = _plain_label(
+            "Локальный режим: llama.cpp CUDA (при отсутствии CUDA — только вручную на CPU). "
+            "Облачный режим требует явного выбора провайдера и ключа."
+        )
+        self.mode_status_hint.setObjectName("hint")
+        mode_group_layout.addWidget(self.mode_status_hint)
+        settings_layout.addWidget(mode_group)
 
+        self.cloud_group = QGroupBox("Облачные провайдеры")
+        cloud_group_layout = QVBoxLayout(self.cloud_group)
+        cloud_group_layout.setContentsMargins(12, 12, 12, 12)
         self.cloud_box = QWidget()
         cloud_layout = QVBoxLayout(self.cloud_box)
         cloud_layout.setContentsMargins(0, 0, 0, 0)
+        cloud_layout.setSpacing(8)
         self.cloud_warning = _plain_label("")
         self.cloud_warning.setObjectName("hint")
         cloud_layout.addWidget(self.cloud_warning)
@@ -415,17 +494,70 @@ class LocalAITab(QWidget):
         cloud_layout.addWidget(self.key_hint)
         self.check_connection_button = QPushButton("Проверить подключение")
         self.check_connection_button.clicked.connect(self.check_connection)
-        cloud_layout.addWidget(self.check_connection_button)
+        cloud_layout.addWidget(self.check_connection_button, 0, Qt.AlignmentFlag.AlignLeft)
+        cloud_group_layout.addWidget(self.cloud_box)
         self.cloud_box.hide()
-        settings_layout.addWidget(self.cloud_box)
+        self.cloud_group.hide()
+        settings_layout.addWidget(self.cloud_group)
 
-        status_row = QHBoxLayout()
+        hardware_group = QGroupBox("Локальные модели и аппаратная совместимость")
+        hardware_layout = QVBoxLayout(hardware_group)
+        hardware_layout.setContentsMargins(12, 12, 12, 12)
+        hardware_layout.setSpacing(8)
+        self.hardware_summary = _plain_label(
+            "Проверка оборудования ещё не выполнялась."
+        )
+        self.hardware_summary.setObjectName("hardwareSummary")
+        hardware_layout.addWidget(self.hardware_summary)
+        self.hardware_details = _plain_label("")
+        self.hardware_details.setObjectName("hardwareDetail")
+        hardware_layout.addWidget(self.hardware_details)
+        self.local_cpu_checkbox = QCheckBox(
+            "Разрешить ручной запуск локальной модели на CPU (медленнее)"
+        )
+        self.local_cpu_checkbox.setAccessibleName(
+            "Разрешить ручной запуск локальной модели на процессоре"
+        )
+        try:
+            self.local_cpu_checkbox.setChecked(load_preferences().local_cpu_mode)
+        except OSError:
+            self.local_cpu_checkbox.setChecked(False)
+        self.local_cpu_checkbox.toggled.connect(self._local_cpu_toggled)
+        hardware_layout.addWidget(self.local_cpu_checkbox)
+        self.local_cpu_warning = _plain_label("")
+        self.local_cpu_warning.setObjectName("nodeAlert")
+        self.local_cpu_warning.setProperty("tone", "warning")
+        self.local_cpu_warning.hide()
+        hardware_layout.addWidget(self.local_cpu_warning)
+        hardware_actions = QHBoxLayout()
+        self.hardware_button = QPushButton("Проверить оборудование")
+        self.hardware_button.clicked.connect(lambda: self.refresh_hardware(async_check=True))
+        hardware_actions.addWidget(self.hardware_button)
+        hardware_actions.addStretch(1)
+        hardware_layout.addLayout(hardware_actions)
+        settings_layout.addWidget(hardware_group)
+
+        generation_group = QGroupBox("Дополнительные параметры")
+        generation_layout = QVBoxLayout(generation_group)
+        generation_layout.setContentsMargins(12, 12, 12, 12)
+        self.generation_info = _plain_label(
+            "Локальная генерация: контекст 8192 токена, температура 0.2, до 4 методов, "
+            "до 5 раундов уточнений. Облачный ответ при обрезке повторяется с увеличенным "
+            "лимитом. Текст задачи и ключи не записываются в постоянные логи."
+        )
+        self.generation_info.setObjectName("hint")
+        generation_layout.addWidget(self.generation_info)
+        settings_layout.addWidget(generation_group)
+
+        status_group = QGroupBox("Проверка компонентов")
+        status_group_layout = QHBoxLayout(status_group)
+        status_group_layout.setContentsMargins(12, 12, 12, 12)
         self.status_label = _plain_label("Проверка компонентов…")
-        status_row.addWidget(self.status_label, 1)
+        status_group_layout.addWidget(self.status_label, 1)
         self.recheck_button = QPushButton("Проверить компоненты")
-        self.recheck_button.clicked.connect(self._refresh_availability)
-        status_row.addWidget(self.recheck_button)
-        settings_layout.addLayout(status_row)
+        self.recheck_button.clicked.connect(self._on_recheck_clicked)
+        status_group_layout.addWidget(self.recheck_button)
+        settings_layout.addWidget(status_group)
         settings_layout.addStretch(1)
 
         # --- progress panel (Результаты) ---
@@ -455,6 +587,9 @@ class LocalAITab(QWidget):
         self.progress_bar.setValue(0)
         self.progress_bar.setFormat("%v из %m этапов")
         progress_layout.addWidget(self.progress_bar)
+        self.progress_steps = _plain_label("Завершено этапов: 0 из 4")
+        self.progress_steps.setObjectName("hint")
+        progress_layout.addWidget(self.progress_steps)
         progress_layout.addWidget(self.stage_label)
         self.notice = notice_label if notice_label is not None else _plain_label("")
         self.notice.setObjectName("status")
@@ -539,14 +674,120 @@ class LocalAITab(QWidget):
         result_layout.addWidget(self.result_warning)
         self.solution_count = _plain_label("", object_name="solutionCount")
         result_layout.addWidget(self.solution_count)
+        self.summary_strip = QFrame()
+        self.summary_strip.setObjectName("summaryStrip")
+        summary_grid = QGridLayout(self.summary_strip)
+        summary_grid.setContentsMargins(0, 0, 0, 0)
+        summary_grid.setHorizontalSpacing(8)
+        summary_grid.setVerticalSpacing(8)
+        self.summary_values: dict[str, QLabel] = {}
+        self.summary_notes: dict[str, QLabel] = {}
+        summary_specs = (
+            ("goal", "Цель задачи", "blue", 0, 0, 1, 2),
+            ("status", "Статус анализа", "", 0, 2, 1, 1),
+            ("total", "Найдено решений", "", 0, 3, 1, 1),
+            ("applicable", "Применимо", "green", 1, 0, 1, 1),
+            ("conditional", "Условно применимо", "yellow", 1, 1, 1, 1),
+            ("not_applicable", "Неприменимо", "red", 1, 2, 1, 1),
+            ("critical", "Критические ограничения", "red", 1, 3, 1, 1),
+        )
+        for key, title, tone, row, column, row_span, column_span in summary_specs:
+            card, value, note = _stat_card(title, tone=tone)
+            self.summary_values[key] = value
+            self.summary_notes[key] = note
+            summary_grid.addWidget(card, row, column, row_span, column_span)
+        summary_grid.setColumnStretch(0, 1)
+        summary_grid.setColumnStretch(1, 1)
+        summary_grid.setColumnStretch(2, 1)
+        summary_grid.setColumnStretch(3, 1)
+        self.summary_strip.hide()
+        result_layout.addWidget(self.summary_strip)
         self.methods_widget = QWidget()
         self.methods_layout = QVBoxLayout(self.methods_widget)
         self.methods_layout.setContentsMargins(0, 0, 0, 0)
+        self.methods_layout.setSpacing(10)
         result_layout.addWidget(self.methods_widget)
+        comparison_frame = QFrame()
+        comparison_frame.setObjectName("technicalBox")
+        comparison_layout = QVBoxLayout(comparison_frame)
+        comparison_layout.setContentsMargins(10, 8, 10, 8)
+        comparison_layout.setSpacing(6)
+        comparison_heading = _plain_label("Сравнение решений")
+        comparison_heading.setObjectName("subheading")
+        comparison_layout.addWidget(comparison_heading)
+        comparison_controls = QHBoxLayout()
+        comparison_controls.addWidget(_plain_label("Фильтр:"))
+        self.comparison_filter = QComboBox()
+        self.comparison_filter.setAccessibleName("Фильтр сравнения решений")
+        self.comparison_filter.addItem("Все решения", "all")
+        self.comparison_filter.addItem("Применимые", "green")
+        self.comparison_filter.addItem("Условно применимые", "yellow")
+        self.comparison_filter.addItem("Неприменимые", "red")
+        self.comparison_filter.currentIndexChanged.connect(self._apply_comparison_filter)
+        comparison_controls.addWidget(self.comparison_filter)
+        self.comparison_search = QLineEdit()
+        self.comparison_search.setPlaceholderText("Поиск по названию метода")
+        self.comparison_search.setClearButtonEnabled(True)
+        self.comparison_search.setAccessibleName("Поиск в сравнении решений")
+        self.comparison_search.textChanged.connect(self._apply_comparison_filter)
+        comparison_controls.addWidget(self.comparison_search, 1)
+        comparison_layout.addLayout(comparison_controls)
+        self.comparison_table = QTableWidget(0, 10)
+        self.comparison_table.setObjectName("comparisonTable")
+        self.comparison_table.setHorizontalHeaderLabels(
+            [
+                "Метод решения",
+                "Статус применимости",
+                "Соответствие цели",
+                "Реализуемость",
+                "Эффективность",
+                "Ресурсоёмкость",
+                "Сложность",
+                "Риски",
+                "Итоговая оценка",
+                "Полнота оценки",
+            ]
+        )
+        self.comparison_table.verticalHeader().hide()
+        self.comparison_table.setAlternatingRowColors(True)
+        self.comparison_table.setShowGrid(False)
+        self.comparison_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.comparison_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+        self.comparison_table.setSortingEnabled(True)
+        self.comparison_table.setMinimumHeight(130)
+        self.comparison_table.setMaximumHeight(240)
+        comparison_header = self.comparison_table.horizontalHeader()
+        comparison_header.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
+        comparison_header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        comparison_header.setStretchLastSection(False)
+        self.comparison_table.setColumnWidth(1, 140)
+        self.comparison_table.setColumnWidth(8, 110)
+        self.comparison_table.setColumnWidth(9, 110)
+        comparison_layout.addWidget(self.comparison_table)
+        comparison_layout.addWidget(
+            _plain_label(
+                "«—» означает неизвестное значение (не ноль). Условно применимое решение "
+                "не становится гарантированно применимым из-за высокого балла. Итоговая "
+                "рекомендация появляется только после ручной проверки ограничений.",
+                object_name="hint",
+            )
+        )
+        self.comparison_frame = comparison_frame
+        self.comparison_frame.hide()
+        result_layout.addWidget(self.comparison_frame)
         self.answer_summary = _plain_label("", object_name="answerSummary")
         self.answer_summary.hide()
         result_layout.addWidget(self.answer_summary)
+        self.technical_toggle = QPushButton("Показать технические сведения")
+        self.technical_toggle.setCheckable(True)
+        self.technical_toggle.setChecked(False)
+        self.technical_toggle.toggled.connect(self._toggle_technical_details)
+        self.technical_toggle.hide()
+        result_layout.addWidget(self.technical_toggle, 0, Qt.AlignmentFlag.AlignLeft)
         self.analysis_label = _plain_label("")
+        self.analysis_label.hide()
         result_layout.addWidget(self.analysis_label)
         rating_heading = _plain_label("Сравнение и рейтинг решений")
         rating_heading.setObjectName("heading")
@@ -642,7 +883,7 @@ class LocalAITab(QWidget):
                 text = f"{name} ({model_id})" if name != model_id else model_id
                 combo.addItem(text, model_id)
             index = combo.findData(desired)
-            combo.setCurrentIndex(index if index >= 0 else 0)
+            combo.setCurrentIndex(max(index, 0))
 
     def _on_model_changed(self, _index: int = 0) -> None:
         provider = self._provider()
@@ -783,6 +1024,25 @@ class LocalAITab(QWidget):
         provider = self._provider()
         is_cloud = provider is not LLMProvider.local
         self.cloud_box.setVisible(is_cloud)
+        self.cloud_group.setVisible(is_cloud)
+        if hasattr(self, "local_cpu_warning"):
+            if not is_cloud:
+                message = ""
+                report = self._hardware_report
+                if report is not None:
+                    if report.local_available and not report.cuda_available:
+                        message = report.local_cpu_warning() or CPU_ACCELERATION_WARNING
+                    elif not report.local_available:
+                        message = f"{report.status_text}. Выберите «Без ИИ» или настройте облачный провайдер."
+                self.local_cpu_warning.setText(message)
+                self.local_cpu_warning.setVisible(bool(message))
+                self.local_cpu_warning.setProperty(
+                    "tone", "error" if report is not None and not report.local_available else "warning"
+                )
+                self.local_cpu_warning.style().unpolish(self.local_cpu_warning)
+                self.local_cpu_warning.style().polish(self.local_cpu_warning)
+            else:
+                self.local_cpu_warning.hide()
         if not is_cloud:
             self.cloud_warning.setText("")
             self.key_hint.setText("")
@@ -865,6 +1125,7 @@ class LocalAITab(QWidget):
     # ------------------------------------------------------------------ status
     def _refresh_availability(self) -> RuntimeStatus:
         provider = self._provider()
+        status: RuntimeStatus
         try:
             refresh = getattr(self.backend, "refresh_availability", None)
             query = refresh if callable(refresh) else self.backend.availability
@@ -893,8 +1154,108 @@ class LocalAITab(QWidget):
             )
         self._status = status
         self.status_label.setText(status.message)
+        self._refresh_hardware_warning(status)
         self._update_controls()
         return self._status
+
+    def _refresh_hardware_warning(self, status: RuntimeStatus) -> None:
+        if self._provider() is not LLMProvider.local:
+            self.local_cpu_warning.hide()
+            return
+        message = ""
+        if status.local_cpu_only or status.hardware_warning:
+            message = status.hardware_warning or CPU_ACCELERATION_WARNING
+        elif status.hardware_status:
+            message = ""
+        if message:
+            self.local_cpu_warning.setText(message)
+            self.local_cpu_warning.setProperty("tone", "warning")
+            self.local_cpu_warning.show()
+            self.local_cpu_warning.style().unpolish(self.local_cpu_warning)
+            self.local_cpu_warning.style().polish(self.local_cpu_warning)
+        elif self._hardware_report is None:
+            self.local_cpu_warning.hide()
+
+    # ------------------------------------------------------------------ hardware
+    def _on_recheck_clicked(self) -> None:
+        self._refresh_availability()
+        self.refresh_hardware(async_check=True)
+
+    def _local_cpu_toggled(self, checked: bool) -> None:
+        try:
+            save_local_cpu_mode(bool(checked))
+        except OSError:
+            pass
+        if self._hardware_report is not None and self._provider() is LLMProvider.local:
+            self._update_provider_ui()
+
+    def refresh_hardware(self, *, async_check: bool = True) -> None:
+        """Проверить оборудование без блокировки GUI (результат — сигналом)."""
+        resolver = getattr(self.backend, "hardware_report", None)
+        if not callable(resolver):
+            self._on_hardware_report(None)
+            return
+        if not async_check:
+            try:
+                report = resolver(refresh=True)
+            except Exception as exc:  # noqa: BLE001 — сбой проверки не должен ломать окно
+                self._on_hardware_failed(str(exc))
+            else:
+                self._on_hardware_report(report)
+            return
+        self.hardware_button.setEnabled(False)
+        self.hardware_summary.setText("Проверка оборудования…")
+        self._hardware_task.start(lambda: resolver(refresh=True))
+
+    def _cloud_status_text(self) -> str:
+        configured = False
+        for provider in (LLMProvider.opencode_go, LLMProvider.deepseek):
+            try:
+                saved_key = self._key_store.load(provider)
+            except OSError:
+                saved_key = None
+            if resolve_api_key(provider, saved_key):
+                configured = True
+                break
+        return CLOUD_CONFIGURED_LABEL if configured else CLOUD_NOT_CONFIGURED_LABEL
+
+    def _on_hardware_report(self, report: HardwareReport | None) -> None:
+        self.hardware_button.setEnabled(True)
+        if report is None:
+            self._hardware_report = None
+            self.hardware_summary.setText(
+                "Определение оборудования недоступно для текущего backend."
+            )
+            self.hardware_details.setText(
+                "Локальный режим и предупреждения о CPU появятся после подключения "
+                "рабочего окружения."
+            )
+            self._update_provider_ui()
+            return
+        self._hardware_report = report
+        self.hardware_summary.setText(f"Статус оборудования: {report.status_text}")
+        lines = hardware_lines(report)
+        lines.append(self._cloud_status_text())
+        if self._provider() is LLMProvider.local and not report.cuda_available:
+            lines.append(f"Предупреждение: {CPU_ACCELERATION_WARNING}")
+        self.hardware_details.setText("\n".join(lines))
+        self._update_provider_ui()
+
+    def _on_hardware_failed(self, error: str) -> None:
+        self.hardware_button.setEnabled(True)
+        self._hardware_report = None
+        self.hardware_summary.setText("Не удалось проверить оборудование.")
+        self.hardware_details.setText(
+            f"Причина: {error}. Приложение продолжает работать в доступном режиме; "
+            "проверьте драйверы и компоненты."
+        )
+        self._update_provider_ui()
+
+    def _toggle_technical_details(self, checked: bool) -> None:
+        self.analysis_label.setVisible(checked)
+        self.technical_toggle.setText(
+            "Скрыть технические сведения" if checked else "Показать технические сведения"
+        )
 
     def _update_controls(self) -> None:
         provider = self._provider()
@@ -1065,6 +1426,7 @@ class LocalAITab(QWidget):
         self._running = True
         self._update_controls()
         self.progress_bar.setValue(0)
+        self.progress_steps.setText("Завершено этапов: 0 из 4 · выполняется подготовка")
         if is_cloud:
             self.stage_label.setText(f"Запуск ИИ-анализа через {PROVIDER_LABELS[provider]}…")
         else:
@@ -1078,13 +1440,19 @@ class LocalAITab(QWidget):
                 kwargs["provider"] = provider
                 kwargs["api_key"] = api_key
                 kwargs["model"] = self._current_model()
+            elif status.local_cpu_only or (
+                self._hardware_report is not None
+                and not self._hardware_report.cuda_available
+            ):
+                kwargs["cpu_only"] = True
             if edits is not None:
                 kwargs["user_edits"] = edits
             try:
                 self.backend.start_analysis(request_id, task, **kwargs)
             except TypeError:
                 legacy_kwargs = {
-                    key: value for key, value in kwargs.items() if key != "user_edits"
+                    key: value for key, value in kwargs.items()
+                    if key not in {"user_edits", "cpu_only"}
                 }
                 self.backend.start_analysis(request_id, task, **legacy_kwargs)
         except Exception as exc:  # noqa: BLE001 — ошибка запуска показывается понятно
@@ -1190,6 +1558,17 @@ class LocalAITab(QWidget):
             and self._request_generation == self._generation
         )
 
+    def _update_progress_steps(self, current: str = "", *, done: bool = False) -> None:
+        value = self.progress_bar.value()
+        order = ("analysis", "selection", "application", "critique")
+        completed = sum(1 for name in order if _DONE_PROGRESS.get(name, 0) <= value)
+        if done:
+            completed = 4
+        text = f"Завершено этапов: {min(completed, 4)} из 4"
+        if current and not done:
+            text += f" · текущая операция: {current}"
+        self.progress_steps.setText(text)
+
     def _on_progress(self, message: ProgressMessage) -> None:
         if not self._is_current(message.id):
             return
@@ -1199,6 +1578,7 @@ class LocalAITab(QWidget):
             self.progress_bar.setValue(_RUNNING_PROGRESS.get(message.stage.value, 0))
             detail = f" {message.message}" if message.message else ""
             self.stage_label.setText(f"Этап: {label}…{detail}")
+            self._update_progress_steps(label)
         elif state == "done":
             self.progress_bar.setValue(
                 max(self.progress_bar.value(), _DONE_PROGRESS.get(message.stage.value, 0))
@@ -1209,12 +1589,15 @@ class LocalAITab(QWidget):
             if message.elapsed_seconds is not None:
                 extra += f", {message.elapsed_seconds:.1f} с"
             self.stage_label.setText(f"Готово: {label}{extra}")
+            self._update_progress_steps()
         elif state == "waiting":
             if not self._clarification_closed and not self._awaiting_answers:
                 self.notice.setText("Подготовка следующего вопроса…")
                 self.stage_label.setText("Получаем уточнение…")
+                self._update_progress_steps("уточнение")
         elif state == "cancelled":
             self.stage_label.setText("Отменено.")
+            self._update_progress_steps("отменено")
         elif state == "error":
             self.stage_label.setText(f"Предупреждение ({label}): {message.message}")
 
@@ -1470,6 +1853,8 @@ class LocalAITab(QWidget):
             self.stage_label.setText(
                 "Анализ завершён. Проверьте предположения, ограничения и оценки."
             )
+        self.progress_bar.setValue(5)
+        self._update_progress_steps(done=True)
 
     def _on_error(self, message: ErrorMessage) -> None:
         if self._listing_models and message.id == self._models_request_id:
@@ -1498,6 +1883,7 @@ class LocalAITab(QWidget):
         else:
             self.stage_label.setText("Локальный анализ не завершён из-за ошибки.")
             self.notice.setText(f"Ошибка локального анализа: {message.message}")
+        self._update_progress_steps("ошибка")
         self._update_controls()
 
     def _on_cancelled(self, message: CancelledMessage) -> None:
@@ -1526,6 +1912,7 @@ class LocalAITab(QWidget):
         else:
             self.stage_label.setText("Локальный анализ отменён.")
             self.notice.setText("Локальный анализ отменён; временные файлы удаляются.")
+        self._update_progress_steps("отменено")
         self._update_controls()
 
     def _on_finished(self) -> None:
@@ -1586,8 +1973,24 @@ class LocalAITab(QWidget):
         self._feasibility_headers.clear()
         self._feasibility_reasons.clear()
         self._method_cards.clear()
+        self._status_badges.clear()
+        self._method_briefs.clear()
+        self._comparison_rows = []
+        self._comparison_methods = {}
         _clear_layout(self.methods_layout)
         _clear_layout(self.rejected_layout)
+        self.summary_strip.hide()
+        for label in self.summary_values.values():
+            label.setText("—")
+        for label in self.summary_notes.values():
+            label.setText("")
+        self.comparison_table.setRowCount(0)
+        self.comparison_frame.hide()
+        with QSignalBlocker(self.technical_toggle):
+            self.technical_toggle.setChecked(False)
+        self.technical_toggle.setText("Показать технические сведения")
+        self.technical_toggle.hide()
+        self.analysis_label.hide()
         with QSignalBlocker(self.rejected_toggle):
             self.rejected_toggle.setChecked(False)
         self.rejected_toggle.setText("Отклонённые решения (0) — показать")
@@ -1664,10 +2067,23 @@ class LocalAITab(QWidget):
             f"уточнения пользователя {'учтены' if result.answers_used else 'не заданы'}."
             f"{retrieval_line}{clarification_line}{alternatives_line}{partial_line}"
         )
+        self.summary_values["goal"].setText(analysis.goal or "не указана")
+        self.summary_notes["goal"].setText("Цель по карточке задачи")
+        self.summary_values["status"].setText(
+            "Частичный результат" if warning_parts else "Завершён"
+        )
+        self.summary_notes["status"].setText(
+            "Есть предупреждения — см. выше" if warning_parts else "Все этапы выполнены"
+        )
+        self.summary_strip.show()
         for method in result.methods:
             self.methods_layout.addWidget(self._build_method_card(method))
+        self._comparison_rows = []
+        self._comparison_methods = {method.id: method for method in result.methods}
         self.result_box.show()
         self.confirm_review_button.setEnabled(True)
+        self.technical_toggle.show()
+        self.comparison_frame.show()
         self._recompute_rating()
 
     def _build_method_card(self, method: MethodResult) -> QGroupBox:
@@ -1711,6 +2127,31 @@ class LocalAITab(QWidget):
         )
         layout.addWidget(details_button)
         layout.addWidget(details_widget)
+        badge = _plain_label("Статус применимости: проверяется", "statusBadge")
+        badge.setProperty("state", "gray")
+        layout.addWidget(badge, 0, Qt.AlignmentFlag.AlignLeft)
+        self._status_badges[method.id] = badge
+        brief_lines: list[str] = []
+        principle_text = method.essence or method.reason
+        brief_lines.append(f"Принцип действия: {_strip_model_ids(principle_text)}")
+        if method.essence:
+            brief_lines.append(f"Обоснование выбора: {_strip_model_ids(method.reason)}")
+        else:
+            brief_lines.append(
+                "Обоснование выбора: модель привела только общее обоснование (см. принцип действия)."
+            )
+        conditions = method.card_conditions or method.limitations
+        if conditions:
+            brief_lines.append("Ключевые условия: " + "; ".join(conditions[:3]))
+        critical = method.card_contraindications or method.limitations
+        if critical:
+            brief_lines.append("Критические ограничения: " + "; ".join(critical[:3]))
+        brief_checks = method.card_checks or method.verification
+        if brief_checks:
+            brief_lines.append("Способ проверки: " + "; ".join(brief_checks[:2]))
+        brief = _plain_label("\n".join(brief_lines), "methodBrief")
+        layout.addWidget(brief)
+        self._method_briefs[method.id] = brief
 
         if not non_catalog:
             kind = KIND_LABELS.get(method.kind, method.kind)
@@ -2165,6 +2606,8 @@ class LocalAITab(QWidget):
                 )
         has_feasibility = any(method.feasibility is not None for method in result.methods)
         self._reorder_cards(rows)
+        self._update_method_status_badges(rows)
+        self._update_summary_and_table(rows, methods_by_id, constraints)
         rejected_count = sum(self._row_group(row) == "red" for row in rows)
         counts = f"Всего решений — {len(rows)}"
         if rejected_count:
@@ -2236,6 +2679,118 @@ class LocalAITab(QWidget):
                 "«Подтвердить ручную проверку ограничений»."
             )
         self.rating_summary.setText("\n".join(lines))
+
+    def _update_method_status_badges(self, rows: list[MethodRating]) -> None:
+        for row in rows:
+            badge = self._status_badges.get(row.method_id)
+            if badge is None:
+                continue
+            group = self._row_group(row)
+            titles = {
+                "green": ("Применимо", "green"),
+                "yellow": ("Условно применимо", "yellow"),
+                "red": ("Неприменимо", "red"),
+            }
+            title, state = titles[group]
+            if row.status is RecommendationStatus.not_recommended and group == "yellow":
+                title = "Не рекомендуется без проверки"
+            badge.setText(f"Статус применимости: {title}")
+            badge.setProperty("state", state)
+            badge.style().unpolish(badge)
+            badge.style().polish(badge)
+
+    def _update_summary_and_table(
+        self,
+        rows: list[MethodRating],
+        methods_by_id: dict[str, MethodResult],
+        constraints: dict[str, ConstraintStatus],
+    ) -> None:
+        self._comparison_rows = list(rows)
+        self._comparison_methods = dict(methods_by_id)
+        groups = [self._row_group(row) for row in rows]
+        green = groups.count("green")
+        yellow = groups.count("yellow")
+        red = groups.count("red")
+        critical = 0
+        for index, row in enumerate(rows):
+            method = methods_by_id.get(row.method_id)
+            audit = method.feasibility if method is not None else None
+            violated = constraints.get(row.method_id) is ConstraintStatus.violated
+            if audit is not None:
+                violated = violated or audit.status is FeasibilityStatus.not_applicable or any(
+                    check.status.value == "violated" for check in audit.requirements
+                )
+            if violated or groups[index] == "red":
+                critical += 1
+        self.summary_values["total"].setText(str(len(rows)))
+        self.summary_notes["total"].setText(
+            f"Отклонено/неприменимо: {red}" if red else "Все варианты в сравнении"
+        )
+        self.summary_values["applicable"].setText(str(green))
+        self.summary_notes["applicable"].setText("Проверены ограничения" if green else "Нет применимых")
+        self.summary_values["conditional"].setText(str(yellow))
+        self.summary_notes["conditional"].setText(
+            "Требуют уточнения условий" if yellow else "Нет условных"
+        )
+        self.summary_values["not_applicable"].setText(str(red))
+        self.summary_notes["not_applicable"].setText(
+            "Отклонены ограничениями" if red else "Нет отклонённых"
+        )
+        self.summary_values["critical"].setText(str(critical))
+        self.summary_notes["critical"].setText(
+            "Есть критические ограничения" if critical else "Критических нет"
+        )
+        table = self.comparison_table
+        with QSignalBlocker(table):
+            table.setSortingEnabled(False)
+            table.setRowCount(len(rows))
+            status_titles = {
+                "green": "Применимо",
+                "yellow": "Условно применимо",
+                "red": "Неприменимо",
+            }
+            for index, row in enumerate(rows):
+                group = groups[index]
+                normalized = row.rating.normalized
+                name_item = QTableWidgetItem(row.name)
+                name_item.setData(Qt.ItemDataRole.UserRole, group)
+                table.setItem(index, 0, name_item)
+                table.setItem(index, 1, QTableWidgetItem(status_titles[group]))
+                for column, key in enumerate(
+                    ("goal", "feasibility", "effectiveness", "resources", "complexity", "risks"),
+                    start=2,
+                ):
+                    value = normalized.get(key)
+                    text = "—" if value is None else f"{value:.2f}"
+                    table.setItem(index, column, SortableNumberItem(text, value))
+                score = row.rating.score
+                table.setItem(
+                    index, 8, SortableNumberItem("—" if score is None else f"{score:.1f}", score)
+                )
+                completeness = row.rating.completeness
+                complete_text = f"{completeness * 100:.0f}%"
+                if not row.complete:
+                    complete_text += " (неполная)"
+                table.setItem(
+                    index, 9, SortableNumberItem(complete_text, completeness)
+                )
+            table.setSortingEnabled(True)
+        self._apply_comparison_filter()
+
+    def _apply_comparison_filter(self, *_args: object) -> None:
+        table = self.comparison_table
+        selected = self.comparison_filter.currentData() or "all"
+        query = self.comparison_search.text().strip().casefold()
+        for row_index in range(table.rowCount()):
+            name_item = table.item(row_index, 0)
+            group_item = table.item(row_index, 1)
+            if name_item is None:
+                continue
+            group = name_item.data(Qt.ItemDataRole.UserRole)
+            status_title = group_item.text() if group_item is not None else ""
+            matches_filter = selected == "all" or group == selected
+            matches_query = not query or query in name_item.text().casefold() or query in status_title.casefold()
+            table.setRowHidden(row_index, not (matches_filter and matches_query))
 
     def _reorder_cards(self, rows: list[MethodRating]) -> None:
         all_cards = [card for card in self._method_cards.values()]
