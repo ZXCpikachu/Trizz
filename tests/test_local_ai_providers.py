@@ -227,13 +227,14 @@ def test_go_runner_endpoint_headers_model_prompt_and_stable_session(
         assert session_header is not None and session_header.startswith("ses_triz_")
         assert call["body"]["model"] == "deepseek-v4.1-flash"
         assert call["body"]["stream"] is False
+        assert call["body"]["thinking"] == {"type": "disabled"}
         content = call["body"]["messages"][0]["content"]
         assert "/no_think" not in content
         assert "JSON" in content
         assert call["timeout"] == 5
     assert [c["body"]["max_tokens"] for c in opener.calls] == [
-        triz_pipeline.STAGE_MAX_TOKENS["analysis"],
-        triz_pipeline.STAGE_MAX_TOKENS["critique"],
+        triz_api_runner.CLOUD_MIN_MAX_TOKENS["analysis"],
+        triz_api_runner.CLOUD_MIN_MAX_TOKENS["critique"],
     ]
     assert opener.calls[0]["body"]["messages"][0]["content"] != (
         opener.calls[1]["body"]["messages"][0]["content"]
@@ -257,6 +258,7 @@ def test_deepseek_runner_uses_own_endpoint_key_and_model() -> None:
     call = opener.calls[0]
     assert call["request"].full_url == "https://api.deepseek.com/chat/completions"
     assert call["body"]["model"] == "deepseek-flash"
+    assert call["body"]["thinking"] == {"type": "disabled"}
     assert _header(call["headers"], "Authorization") == "Bearer ds-key-456"
     assert _header(call["headers"], "User-Agent") == triz_api_runner.USER_AGENT
     assert _header(call["headers"], "x-opencode-session") is None
@@ -381,6 +383,7 @@ def test_check_connection_sends_minimal_request_without_user_data() -> None:
     )
     assert call["body"]["model"] == "deepseek-v4.1-flash"
     assert call["body"]["messages"] == [{"role": "user", "content": "ping"}]
+    assert call["body"]["thinking"] == {"type": "disabled"}
     assert call["body"]["max_tokens"] <= 8
     assert _header(call["headers"], "x-opencode-session") == runner.session_id
     assert _header(call["headers"], "Authorization") == "Bearer check-key-1"

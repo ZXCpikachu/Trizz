@@ -50,6 +50,14 @@ PROVIDER_KEY_ENV: dict[str, str] = {
     "opencode_go": "OPENCODE_GO_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
 }
+# Запас на JSON-ответ стадии для облака: локальный лимит рассчитан на Qwen,
+# а DeepSeek без отключённого thinking может потратить весь лимит на рассуждение.
+CLOUD_MIN_MAX_TOKENS: dict[str, int] = {
+    "analysis": 1400,
+    "selection": 1600,
+    "application": 3600,
+    "critique": 5200,
+}
 USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
 CHECK_TIMEOUT = 20.0
@@ -190,7 +198,8 @@ class ApiChatRunner:
     def _max_tokens_for(self, stage: str) -> int:
         if self.max_tokens is not None and self.max_tokens > 0:
             return int(self.max_tokens)
-        return int(triz_pipeline.STAGE_MAX_TOKENS.get(stage, 1000))
+        base = int(triz_pipeline.STAGE_MAX_TOKENS.get(stage, 1000))
+        return max(base, CLOUD_MIN_MAX_TOKENS.get(stage, base))
 
     def _headers(self) -> dict[str, str]:
         headers = {
@@ -210,6 +219,10 @@ class ApiChatRunner:
             "max_tokens": max_tokens,
             "temperature": self.temperature,
             "stream": False,
+            # DeepSeek V4.1 Flash по умолчанию может тратить весь max_tokens на
+            # reasoning_content и возвращать пустой content с finish_reason=length.
+            # Для структурированного JSON-ответа рассуждение отключается.
+            "thinking": {"type": "disabled"},
         }
 
     def _send(
@@ -347,6 +360,7 @@ class ApiChatRunner:
             "max_tokens": 8,
             "temperature": 0.0,
             "stream": False,
+            "thinking": {"type": "disabled"},
         }
         payload = self._request_json(body, timeout=min(self.timeout, CHECK_TIMEOUT))
         choices = payload.get("choices")

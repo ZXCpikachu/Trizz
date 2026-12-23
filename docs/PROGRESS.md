@@ -2,6 +2,13 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Исправлена обрезка ответа облачной модели на этапе analysis
+
+- Симптом: живой запуск через OpenCode Go (`deepseek-v4.1-flash`) завершался ошибкой «Этап analysis: ошибка вызова LLM: OpenCode Go: ответ обрезан по лимиту токенов». Причина: DeepSeek V4.1 Flash в thinking-режиме тратит весь `max_tokens` на `reasoning_content`, возвращает пустой `content` и `finish_reason="length"`; локальный лимит analysis (700 токенов) для этого мал.
+- Исправление в `tools/triz_api_runner.py`: в теле запроса (и в `check_connection`) передаётся `thinking: {"type": "disabled"}` по официальной документации DeepSeek/OpenCode; для облака увеличен лимит `max_tokens` по стадиям (`CLOUD_MIN_MAX_TOKENS`: analysis 1400, selection 1600, application 3600, critique 5200), явный `max_tokens` конструктора по-прежнему переопределяет значение.
+- Тесты: в `tests/test_local_ai_providers.py` добавлены проверки `thinking: {"type": "disabled"}` для OpenCode Go, DeepSeek и `check_connection`, обновлены ожидаемые лимиты. `pytest tests/test_local_ai_providers.py tests/test_local_ai_cloud_infra_gui.py -q` — 33 passed. Ruff/mypy недоступны в `.venv` (не установлены).
+- Ограничения: ключа в среде нет, повторный живой запуск с OpenCode Go не выполнялся; исправление опирается на официальную документацию и ответ пользователя об ошибке.
+
 ## 23.12.2026 — Запуск приложения на Linux
 
 - Добавлен исполняемый `start.sh` для запуска GUI из корня проекта на Linux: выбирает `.venv/bin/python` (затем `.local-ai/rag/venv/bin/python`, затем системный `python3`), проверяет версию Python 3.12+ и наличие зависимостей, задаёт `PYTHONPATH` с `src` (и `.deps`, если есть) и запускает `python -m triz_dss.main`.
