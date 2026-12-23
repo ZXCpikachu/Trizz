@@ -20,6 +20,14 @@ from typing import Any
 
 from triz_dss.infrastructure import engineering_functions
 
+_rf_fuzz: Any = None
+try:
+    from rapidfuzz import fuzz as _rapidfuzz_fuzz
+
+    _rf_fuzz = _rapidfuzz_fuzz
+except ImportError:  # pragma: no cover - необязательное ускорение
+    pass
+
 _SPACE_RE = re.compile(r"[^\w]+", re.UNICODE)
 _ENDINGS = (
     "иями", "ями", "ами", "ого", "его", "ому", "ему", "ыми", "ими", "ией", "иях",
@@ -111,6 +119,7 @@ def _entry_from_card(card: Mapping[str, Any]) -> dict[str, Any]:
         "check": checks,
         "source": str(card.get("source") or ""),
         "status": str(card.get("status") or ""),
+        "reference_only": bool(card.get("reference_only", False)),
     }
 
 
@@ -139,6 +148,7 @@ def _normalized_entry(entry: Mapping[str, Any]) -> dict[str, Any]:
         "check": _as_list(entry.get("check") or entry.get("checks")),
         "source": str(entry.get("source") or entry.get("provenance") or ""),
         "status": str(entry.get("status") or ""),
+        "reference_only": bool(entry.get("reference_only", False)),
     }
 
 
@@ -182,9 +192,14 @@ def _token_set(*values: Any) -> set[str]:
     return result
 
 
-def _ratio(left: str, right: str) -> float:
+def _ratio(left: str, right: str, *, fast: bool = False) -> float:
     if not left or not right:
         return 0.0
+    # Для пар со справочными (reference_only) записями допустимо быстрое
+    # LCS-сходство RapidFuzz; базовые карточки считаем прежним difflib,
+    # чтобы сохранить воспроизводимость их аудита.
+    if fast and _rf_fuzz is not None:
+        return float(_rf_fuzz.ratio(left, right)) / 100.0
     return difflib.SequenceMatcher(None, left, right).ratio()
 
 
@@ -298,10 +313,12 @@ def find_duplicates(
             "functions": frozenset(entry["function_keys"]),
             "domain": normalize_text(entry["domain"]),
             "summary": normalize_text(entry["summary"]),
+            "summary_tokens": frozenset(stem_words(entry["summary"])),
             "conditions": " | ".join(sorted(normalize_text(x) for x in entry["conditions"])),
             "contraindications": " | ".join(
                 sorted(normalize_text(x) for x in entry["contraindications"])
             ),
+            "reference_only": bool(entry.get("reference_only", False)),
         }
     for kind, kind_entries in by_kind.items():
         if kind == "principle":
@@ -315,11 +332,35 @@ def find_duplicates(
                 if hashes[right["id"]] == left_hash:
                     continue
                 right_cache = cache[right["id"]]
-                common_tokens = left_cache["tokens"] & right_cache["tokens"]
-                common_functions = left_cache["functions"] & right_cache["functions"]
+                left_tokens = left_cache["tokens"]
+                right_tokens = right_cache["tokens"]
+                left_functions = left_cache["functions"]
+                right_functions = right_cache["functions"]
+                common_tokens = left_tokens & right_tokens
+                common_functions = left_functions & right_functions
                 if not common_tokens and not common_functions:
                     continue
-                name_sim = _ratio(left_cache["main_name"], right_cache["main_name"])
+                fast = (
+                    left_cache["reference_only"]
+                    or right_cache["reference_only"]
+                )
+                token_overlap = (
+                    len(common_tokens)
+                    / max(1, len(left_tokens) + len(right_tokens) - len(common_tokens))
+                )
+                function_overlap = (
+                    len(common_functions)
+                    / max(
+                        1,
+                        len(left_functions) + len(right_functions)
+                        - len(common_functions),
+                    )
+                    if left_functions and right_functions
+                    else 0.0
+                )
+                name_sim = _ratio(
+                    left_cache["main_name"], right_cache["main_name"], fast=fast
+                )
                 if name_sim < 0.5:
                     # Альтернативные названия сравниваем только при высоком
                     # совпадении токенов, чтобы не перебирать все пары слов.
@@ -333,16 +374,7 @@ def find_duplicates(
                                 1, len(a_tokens | b_tokens)
                             )
                             if overlap >= 0.75:
-                                name_sim = max(name_sim, _ratio(a, b))
-                token_overlap = len(common_tokens) / max(
-                    1, len(left_cache["tokens"] | right_cache["tokens"])
-                )
-                function_overlap = (
-                    len(common_functions)
-                    / max(1, len(left_cache["functions"] | right_cache["functions"]))
-                    if left_cache["functions"] and right_cache["functions"]
-                    else 0.0
-                )
+                                name_sim = max(name_sim, _ratio(a, b, fast=fast))
                 if (
                     name_sim < 0.55
                     and token_overlap < 0.4
@@ -353,9 +385,38 @@ def find_duplicates(
                     left_cache["domain"]
                     and left_cache["domain"] == right_cache["domain"]
                 )
-                summary_sim = _ratio(left_cache["summary"], right_cache["summary"])
-                conditions_sim = _ratio(
-                    left_cache["conditions"], right_cache["conditions"]
+                left_summary = left_cache["summary"]
+                right_summary = right_cache["summary"]
+                summary_sim = 0.0
+                if left_summary and right_summary:
+                    if not fast:
+                        summary_sim = _ratio(left_summary, right_summary)
+                    else:
+                        left_summary_tokens = left_cache["summary_tokens"]
+                        right_summary_tokens = right_cache["summary_tokens"]
+                        shared_summary_tokens = (
+                            left_summary_tokens & right_summary_tokens
+                        )
+                        # Дешёвый предфильтр длинных описаний справочных
+                        # карточек: без общих основ и при непохожих
+                        # названиях/токенах не считаем сходство по абзацам.
+                        if (
+                            shared_summary_tokens
+                            or name_sim >= 0.68
+                            or token_overlap >= 0.4
+                            or min(len(left_summary), len(right_summary)) < 30
+                        ):
+                            summary_sim = _ratio(
+                                left_summary, right_summary, fast=True
+                            )
+                conditions_sim = (
+                    _ratio(
+                        left_cache["conditions"],
+                        right_cache["conditions"],
+                        fast=fast,
+                    )
+                    if left_cache["conditions"] and right_cache["conditions"]
+                    else 0.0
                 )
                 critical_conflict = bool(
                     left_cache["main_name"]
@@ -372,6 +433,7 @@ def find_duplicates(
                             and _ratio(
                                 left_cache["contraindications"],
                                 right_cache["contraindications"],
+                                fast=fast,
                             )
                             < 0.5
                         )

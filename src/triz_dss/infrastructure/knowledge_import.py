@@ -181,6 +181,14 @@ def _preview_against(
     for entry in pending:
         by_kind.setdefault(entry["kind"], []).append(entry)
     for kind, new_entries in by_kind.items():
+        # Справочные снимки (reference_only) проверяются на точные/alias-дубли
+        # выше; тяжёлый нечёткий разбор оставляем для курируемых карточек,
+        # чтобы массовый импорт не блокировал запуск приложения.
+        fuzzy_new = [
+            entry for entry in new_entries if not entry.get("reference_only")
+        ]
+        if not fuzzy_new:
+            continue
         existing_kind = [
             item
             for item in existing_for_dedup
@@ -191,8 +199,8 @@ def _preview_against(
             )
             == kind
         ]
-        findings = knowledge_dedup.find_duplicates([*existing_kind, *new_entries])
-        new_ids = {entry["id"] for entry in new_entries}
+        findings = knowledge_dedup.find_duplicates([*existing_kind, *fuzzy_new])
+        new_ids = {entry["id"] for entry in fuzzy_new}
         for finding in findings.findings:
             involved = new_ids & {finding.id_a, finding.id_b}
             if not involved:
@@ -348,6 +356,8 @@ def apply_package(
     updated_ids: list[str] = []
     alias_count = 0
     link_count = 0
+    seen_aliases: set[tuple[str, str]] = set()
+    seen_links: set[tuple[str, str, str]] = set()
     for entry in plan.new_entries:
         payload = dict(entry)
         payload.pop("package_id", None)
@@ -369,20 +379,47 @@ def apply_package(
             updated_at=now,
         )
         session.add(new_row)
-        session.flush()
         added_ids.append(entry["id"])
-        history_aliases = list(entry.get("aliases", []))
-        for alias in history_aliases:
-            if _add_alias(session, entry["id"], alias):
-                alias_count += 1
+        for alias in entry.get("aliases", []):
+            cleaned = " ".join(str(alias or "").split())
+            normalized = knowledge_dedup.normalize_text(cleaned)
+            alias_key = (entry["id"], normalized)
+            if not cleaned or not normalized or alias_key in seen_aliases:
+                continue
+            seen_aliases.add(alias_key)
+            session.add(
+                KnowledgeAlias(
+                    card_id=entry["id"],
+                    alias=cleaned[:300],
+                    normalized_alias=normalized[:300],
+                    language="ru" if any("а" <= ch <= "я" for ch in cleaned.casefold()) else "en",
+                )
+            )
+            alias_count += 1
         for link in entry.get("links", []):
-            if _add_link(session, entry["id"], link["to"], link["relation"]):
-                link_count += 1
-        _history(
-            session,
-            entry["id"],
-            "imported",
-            {"package_id": package.package_id, "version": package.version, "origin": origin},
+            to_id = str(link.get("to") or "")
+            relation = str(link.get("relation") or "")
+            link_key = (entry["id"], to_id, relation)
+            if not to_id or not relation or link_key in seen_links:
+                continue
+            seen_links.add(link_key)
+            session.add(
+                KnowledgeLink(
+                    from_id=entry["id"], to_id=to_id, relation=relation
+                )
+            )
+            link_count += 1
+        session.add(
+            KnowledgeHistory(
+                entity_id=entry["id"],
+                action="imported",
+                details={
+                    "package_id": package.package_id,
+                    "version": package.version,
+                    "origin": origin,
+                },
+                created_at=utc_now(),
+            )
         )
 
     for entry in plan.updates:

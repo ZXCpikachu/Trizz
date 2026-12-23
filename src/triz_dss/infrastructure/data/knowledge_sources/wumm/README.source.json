@@ -1,0 +1,15 @@
+{
+  "schema": "triz-dss.source.wumm.v1",
+  "repository": "https://github.com/wumm-project/RDFData",
+  "commit": "master snapshot fetched 2026-12-23 via raw.githubusercontent.com; exact tree hash not stored by collector",
+  "license": "Apache-2.0 (repository LICENSE). Note: StandardSolutions.ttl header contains malformed CC0 URL http://creativecommons.org/publicdomain/zero/10/; originality/legal status not verified.",
+  "files": {
+    "Principles.ttl": "https://raw.githubusercontent.com/wumm-project/RDFData/master/Matrix/Principles.ttl",
+    "Parameters.ttl": "https://raw.githubusercontent.com/wumm-project/RDFData/master/Matrix/Parameters.ttl",
+    "StandardSolutions.ttl": "https://raw.githubusercontent.com/wumm-project/RDFData/master/Ontologies/StandardSolutions.ttl",
+    "SeparationPrinciples.ttl": "https://raw.githubusercontent.com/wumm-project/RDFData/master/Ontologies/SeparationPrinciples.ttl",
+    "FlowDevelopmentPattern.ttl": "https://raw.githubusercontent.com/wumm-project/RDFData/master/FlowAnalysis/FlowDevelopmentPattern.ttl"
+  },
+  "collected_at": "2026-12-23T23:59:00+03:00",
+  "notice": "Downloaded after wumm.uni-leipzig.de became unreachable; classic.php page content checked via Internet Archive snapshot 20251206114808."
+}

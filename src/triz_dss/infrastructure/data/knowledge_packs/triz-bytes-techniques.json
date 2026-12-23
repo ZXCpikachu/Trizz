@@ -1,0 +1,163 @@
+{
+  "format_version": 1,
+  "package_id": "triz-bytes-techniques",
+  "title": "TRIZ-bytes: 4 техники формулировки и разрешения противоречий",
+  "version": "2026.12.1",
+  "license": "Creative Commons Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)",
+  "source": "https://dkharlanau.github.io/datasets/TRIZ-bytes/ (Dzmitryi Kharlanau)",
+  "description": "4 техники из набора TRIZ-bytes (CC BY-NC 4.0) с сохранением авторства и ссылок; reference_only, без выдуманных условий/проверок. 40 принципов из того же набора использованы для обогащения базовых карточек P-01…P-40 (knowledge_sources/principle_enrichments.json).",
+  "entries": [
+    {
+      "id": "TRIZ-TECH-01",
+      "kind": "method",
+      "name": "Contradiction Formulation (Engineering Contradiction)",
+      "aliases": [],
+      "domain": "triz_methodology",
+      "summary": "Turn a messy situation into a solvable TRIZ problem by expressing it as a trade-off between two parameters.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [
+        "Write the problem in one sentence: 'We need to improve X, but then Y gets worse.'",
+        "Confirm both sides are measurable (even roughly). Replace vague words with proxy metrics.",
+        "Create 2–3 alternative contradictions using the same parameters but different framing (more 'physics', less opinion).",
+        "Select the contradiction that, if resolved, would remove the biggest bottleneck."
+      ],
+      "check": [],
+      "notes": [
+        "Engineering (Technical) Contradiction — Improve one characteristic of a system, but another characteristic worsens as a result.",
+        "Частые ошибки: Using opinions instead of parameters ('team is slow'); Mixing causes and symptoms in X/Y; Choosing contradictions that are not the real bottleneck",
+        "Входы: problem_statement: Plain-language description of the pain (symptoms, constraints, stakeholders).; improving_parameter: What you want to improve (speed, quality, cost, reliability, maintainability, etc.).; worsening_parameter: What gets worse when you push improvement (complexity, risk, latency, cost, etc.).",
+        "Выходы: contradiction: We must improve <X> but it worsens <Y>.; candidate_metrics: ['metric_for_X', 'metric_for_Y']; variants: ['variant_1', 'variant_2']",
+        "Пример (JSON источника): {\"consulting\": {\"contradiction\": \"We must increase governance strictness to reduce data errors, but it increases lead time and user resistance.\"}, \"software\": {\"contradiction\": \"We must increase validation to reduce incidents, but it increases latency and complexity.\"}}"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "TRIZ-bytes: Contradiction Formulation (Engineering Contradiction) (Dzmitryi Kharlanau)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-TECH-01.json",
+          "license": "CC BY-NC 4.0"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "TRIZ-TECH-02",
+      "kind": "method",
+      "name": "Physical Contradiction + Separation Principles",
+      "aliases": [],
+      "domain": "triz_methodology",
+      "summary": "Break a deadlock where the same parameter must be simultaneously high and low by separating requirements across conditions.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [
+        "Convert engineering contradiction into physical form: '<variable> must be HIGH to achieve..., and LOW to avoid...'.",
+        "Choose a separation axis:",
+        "  - Separation in time: high now, low later (or vice versa).",
+        "  - Separation in space: high in one area, low in another.",
+        "  - Separation on condition: high only under specific triggers/risk levels.",
+        "  - Separation between whole and parts: strict globally, flexible locally (or reverse).",
+        "Design a mechanism that enforces the separation (rules, routing, architecture boundary, workflow branching)."
+      ],
+      "check": [],
+      "notes": [
+        "Physical Contradiction — One and the same parameter must have opposite values to satisfy different requirements.",
+        "Частые ошибки: Trying to compromise (medium value) instead of separating; Choosing a separation axis but not implementing an enforcement mechanism; Applying separation everywhere instead of only where the contradiction lives",
+        "Входы: object_or_variable: The thing that must be both A and not-A (e.g., 'validation strictness', 'release speed').; requirement_A: Why it must be high/strong/fast/etc.; requirement_not_A: Why it must be low/weak/slow/etc.",
+        "Выходы: physical_contradiction: <variable> must be HIGH and LOW.; separation_strategy: time | space | condition | whole_vs_parts; solution_candidates: ['branching workflow by risk', 'strict validation at boundary, flexible internally', 'fast path + slow path']",
+        "Пример (JSON источника): {\"enterprise\": {\"physical_contradiction\": \"Master data validation must be strict (to prevent financial errors) and flexible (to avoid blocking operations).\", \"separation_on_condition\": \"Strict rules for high-risk attributes; relaxed rules for low-risk attributes with monitoring.\"}, \"software\": {\"physical_contradiction\": \"Release process must be fast and slow.\", \"separation_in_time\": \"Fast canary releases first; full verification and rollout later.\"}}"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "TRIZ-bytes: Physical Contradiction + Separation Principles (Dzmitryi Kharlanau)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-TECH-02.json",
+          "license": "CC BY-NC 4.0"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "TRIZ-TECH-03",
+      "kind": "method",
+      "name": "System Operator (9 Windows)",
+      "aliases": [],
+      "domain": "triz_methodology",
+      "summary": "Escape tunnel vision by analyzing the problem across time (past/present/future) and hierarchy (subsystem/system/supersystem).",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [
+        "Fill the 9 windows (write short bullet facts, not theories):",
+        "  - Subsystem: parts/components; Supersystem: environment, stakeholders, adjacent systems.",
+        "  - Past: how it worked before; Future: what it must become / trends / constraints.",
+        "Ask 3 forcing questions:",
+        "  1) What changed from past→present that created the problem?",
+        "  2) If the future is forced (scale/regulation/AI), what breaks first?",
+        "  3) Which window contains a lever that avoids changing the core system?",
+        "Extract contradictions from windows (often the real contradiction is in supersystem or subsystem, not in the present system)."
+      ],
+      "check": [],
+      "notes": [
+        "System Operator / Multi-Screen / 9 Windows — A 3×3 view: subsystem/system/supersystem × past/present/future, used to reveal hidden factors and solution directions.",
+        "Частые ошибки: Filling windows with opinions instead of observable facts; Skipping supersystem (where many real constraints live); Treating it as documentation instead of a contradiction generator",
+        "Входы: system_of_interest: The product/process/service you are solving for.; current_problem: The issue in the 'system-present' window.",
+        "Выходы: nine_windows: {'subsystem_past': [], 'subsystem_present': [], 'subsystem_future': [], 'system_past': [], 'system_present': [], 'system_future': [], 'supersystem_past': [], 'supersystem_present': [], 'supersystem_future': []}; new_contradictions_found: []; lever_candidates: ['change environment/contract instead of core logic', 'change subsystem boundary instead of whole system']",
+        "Пример (JSON источника): {\"software\": {\"system_present\": \"API is slow under peak load.\", \"supersystem_present\": \"Downstream vendor rate-limits requests.\", \"lever_candidate\": \"Move to async queue + backpressure instead of optimizing core API.\"}}"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "TRIZ-bytes: System Operator (9 Windows) (Dzmitryi Kharlanau)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-TECH-03.json",
+          "license": "CC BY-NC 4.0"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "TRIZ-TECH-04",
+      "kind": "method",
+      "name": "X-Operator (Exaggeration / Extremes)",
+      "aliases": [],
+      "domain": "triz_methodology",
+      "summary": "Force breakthrough ideas by pushing a system parameter to an extreme and observing what must change to make it work.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [
+        "Pick one parameter that matters most.",
+        "Run two extremes:",
+        "  - Extreme A: 'What if this parameter is 10× bigger?'",
+        "  - Extreme B: 'What if this parameter is ~0 (almost eliminated)?'",
+        "For each extreme, answer:",
+        "  - What breaks first?",
+        "  - What must be removed or added to survive?",
+        "  - What new constraints appear?",
+        "Translate extreme insights back into realistic solutions (often these become Separation-on-Condition or new architecture boundaries)."
+      ],
+      "check": [],
+      "notes": [
+        "Exaggeration / Extremes (often used in OTSM-TRIZ trainings) — Deliberately exaggerate a parameter (very high/very low) to reveal hidden constraints and new solution paths.",
+        "Частые ошибки: Staying realistic too early (kills the point); Not translating insights back to implementable steps; Picking a parameter that is not the real bottleneck",
+        "Входы: target_parameter: The variable tied to the contradiction (e.g., 'lead time', 'validation strictness', 'cost').; extreme_directions: ['make it 10× bigger', 'make it near-zero']",
+        "Выходы: extreme_A_breakpoints: []; extreme_B_breakpoints: []; solution_hypotheses: ['introduce fast/slow lanes', 'automate the expensive checks', 'move checks to boundary', 'change the contract with the environment']",
+        "Пример (JSON источника): {\"consulting\": {\"parameter\": \"Approval lead time\", \"extreme_A\": \"If approvals take 30 days, what must be pre-approved?\", \"insight\": \"Standard cases should be auto-approved; humans handle exceptions only.\"}}"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "TRIZ-bytes: X-Operator (Exaggeration / Extremes) (Dzmitryi Kharlanau)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-TECH-04.json",
+          "license": "CC BY-NC 4.0"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    }
+  ]
+}

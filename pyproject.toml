@@ -20,7 +20,13 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "triz_dss" = ["resources/icons/*.svg"]
-"triz_dss.infrastructure" = ["data/*.json", "data/*.txt"]
+"triz_dss.infrastructure" = [
+  "data/*.json",
+  "data/*.txt",
+  "data/knowledge_packs/*.json",
+  "data/knowledge_sources/*.json",
+  "data/knowledge_sources/wumm/*",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

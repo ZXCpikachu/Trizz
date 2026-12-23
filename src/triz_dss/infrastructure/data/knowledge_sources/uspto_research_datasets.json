@@ -1,0 +1,58 @@
+{
+  "schema": "triz-dss.source.uspto_datasets.v1",
+  "page": "https://www.uspto.gov/ip-policy/economic-research/research-datasets",
+  "collected_at": "2026-12-23T23:59:00+03:00",
+  "license_note": "USPTO page provides datasets and documentation; license/public-domain status was not explicitly stated on the collected page. Only metadata collected; no patent arrays downloaded.",
+  "datasets": [
+    {
+      "title": "Artificial Intelligence Patent Dataset",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/artificial-intelligence-patent-dataset",
+      "description_snippet": "The AIPD 2023 update identifies which of the 15.4 million U.S. patent documents (patents and pre-grant publications, or PGPubs) published from 1976 through 2023 contain super intelligence (SI) Title Trademark Assignment Dataset Updated 04/2024 - Detailed data"
+    },
+    {
+      "title": "Trademark Assignment Dataset",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/trademark-assignment-dataset",
+      "description_snippet": "Detailed data on trademark assignments and other transactions recorded at the USPTO since 1952 Title Patent Assignment Dataset Updated 04/2024 - Detailed data patent assignments and other transactions recorded at the USPTO since 1970 Title Patent Litigation Do"
+    },
+    {
+      "title": "Patent Assignment Dataset",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/patent-assignment-dataset",
+      "description_snippet": "Detailed data patent assignments and other transactions recorded at the USPTO since 1970 Title Patent Litigation Docket Reports Data Updated 03/2024 - Detailed patent litigation data on 96,966 unique district court cases filed during the period 1963-2020 Title"
+    },
+    {
+      "title": "Patent Litigation Docket Reports Data",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/patent-litigation-docket-reports-data",
+      "description_snippet": "Detailed patent litigation data on 96,966 unique district court cases filed during the period 1963-2020 Title Trademark Case Files Dataset Updated 03/2024 - Detailed information on millions of trademark applications filed with or registrations issued by the US"
+    },
+    {
+      "title": "Trademark Case Files Dataset",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/trademark-case-files-dataset",
+      "description_snippet": "Detailed information on millions of trademark applications filed with or registrations issued by the USPTO since 1870 Title Patent Examination Research Dataset (PatEx) Updated 09/2023 - Detailed information on more than 13 million publicly viewable patent appl"
+    },
+    {
+      "title": "Patent Examination Research Dataset (PatEx)",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/patent-examination-research-dataset-public-pair",
+      "description_snippet": "Detailed information on more than 13 million publicly viewable patent applications filed with the USPTO along with more than 1 million PCT applications through June 2023 Title Additional datasets These datasets are static and will not be updated in the future."
+    },
+    {
+      "title": "Office Action Research Dataset for Patents (11/2017)",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/office-action-research-dataset-patents",
+      "description_snippet": ""
+    },
+    {
+      "title": "Patent Claims Research Dataset",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/patent-claims-research-dataset",
+      "description_snippet": ""
+    },
+    {
+      "title": "Cancer Moonshot Patent Data (08/2016)",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/cancer-moonshot-patent-data",
+      "description_snippet": ""
+    },
+    {
+      "title": "Historical Patent Data Files (06/2015)",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets/historical-patent-data-files",
+      "description_snippet": ""
+    }
+  ]
+}

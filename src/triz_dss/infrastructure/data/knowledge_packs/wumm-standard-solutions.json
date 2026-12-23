@@ -1,0 +1,2743 @@
+{
+  "format_version": 1,
+  "package_id": "wumm-standard-solutions",
+  "title": "WUMM / Open Discovery Project: 76 стандартов решения изобретательских задач (100 узлов онтологии)",
+  "version": "2026.12.1",
+  "license": "Apache-2.0 (wumm-project/RDFData LICENSE); RDF header contains malformed CC0 URL (…/zero/10/)",
+  "source": "https://github.com/wumm-project/RDFData (Ontologies/StandardSolutions.ttl); archived site snapshot: https://web.archive.org/web/20251206114808/https://wumm.uni-leipzig.de/classic.php",
+  "description": "Уникальные узлы онтологии стандартных решений WUMM из 100 (исключены 6 повторяющихся по названию/алиасу узлов: S_311, S_321, S_431, S_441, S_445, S_511); русские/английские/немецкие метки и имеющиеся примеры; reference_only, статус source_checked, без экспертной проверки применимости. Полный исходник — knowledge_sources/wumm/extracted.json.",
+  "entries": [
+    {
+      "id": "WUMM-S_0",
+      "kind": "method",
+      "name": "Концепция корня",
+      "aliases": [
+        "The Root Concept",
+        "Das Wurzelkonzept"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "The Root Concept / Концепция корня",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_0)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_1",
+      "kind": "method",
+      "name": "Построение и разрушение вепольных систем",
+      "aliases": [
+        "Construction and deconstruction of complete su-field models",
+        "Aufbau und Zerlegung vollständiger SF-Modelle"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Construction and deconstruction of complete su-field models / Построение и разрушение вепольных систем",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_1)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_11",
+      "kind": "method",
+      "name": "Синтез веполей",
+      "aliases": [
+        "Building su-field models",
+        "Aufbau von SF-Modellen"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Building su-field models / Синтез веполей",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_11)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_111",
+      "kind": "method",
+      "name": "Заполнить модель поля неполного вещества",
+      "aliases": [
+        "Complete an incomplete su-field model",
+        "Vervollständige ein unvollständiges Stoff-Feld-Modell",
+        "Синтез веполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Complete an incomplete su-field model / Заполнить модель поля неполного вещества",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: To separate air or water (S1) from solid particles (S2), centrifuge (F, centrifugal force).",
+        "Пример: Um Luft oder Wasser (S1) von festen Partikeln (S2) abzutrennen, wird zentrifugiert (F, Zentrifugalkraft).",
+        "Пример: Для отделения воздуха или воды (S1) от твердых частиц (S2), центрифуга (F, центробежная сила)."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_111)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_112",
+      "kind": "method",
+      "name": "Если добавки можно добавлять изнутри, заполните",
+      "aliases": [
+        "If additives can be added internally, complete",
+        "Wenn sich Additive intern zufügen lassen, vervollständige",
+        "Переход к внутреннему комплексному веполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "If additives can be added internally, complete / Если добавки можно добавлять изнутри, заполните",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Kleine Flüssigkeitstropfen lassen sich leicht durch Zugabe eines Fluoreszenzfarbstoffes detektieren.",
+        "Пример: Small drops of liquid are easily detected by adding a fluorescent dye.",
+        "Пример: Маленькие капли жидкости легко обнаруживаются при добавлении флуоресцентного красителя."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_112)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_113",
+      "kind": "method",
+      "name": "Если добавки можно добавлять извне, дополните их словом",
+      "aliases": [
+        "If additives can be added externally, complete it with",
+        "Wenn sich Additive extern zufügen lassen, vervollständige damit",
+        "Переход к внешнему комплексному веполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "If additives can be added externally, complete it with / Если добавки можно добавлять извне, дополните их словом",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Gas leak detection by soap spray from the outside onto a pipe.",
+        "Пример: Gasleck-Detektion durch Seifenspray von außen auf ein Rohr.",
+        "Пример: Обнаружение утечки газа с помощью мыльного спрея снаружи на трубу."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_113)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_114",
+      "kind": "method",
+      "name": "Использовать ресурсы для завершения",
+      "aliases": [
+        "Use resources to complete",
+        "Nutze Ressourcen zur Vervollständigung",
+        "Переход к веполю на внешней среде"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use resources to complete / Использовать ресурсы для завершения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_114)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_115",
+      "kind": "method",
+      "name": "Создавать больше ресурсов путем изменения системной среды",
+      "aliases": [
+        "Create more resources by changing the system environment",
+        "Erzeuge weitere Ressourcen durch Veränderung der Systemumgebung",
+        "Переход к веполю на внешней среде с добавками"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Create more resources by changing the system environment / Создавать больше ресурсов путем изменения системной среды",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_115)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_116",
+      "kind": "method",
+      "name": "Использовать чрезмерное действие для завершения и устранения избыточного",
+      "aliases": [
+        "Use Excessive Action to Complete and Eliminate Excess",
+        "Nutze überschüssige Aktionen zur Vervollständigung und eliminiere den Überschuß",
+        "Минимальный режим действия на вещество"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Excessive Action to Complete and Eliminate Excess / Использовать чрезмерное действие для завершения и устранения избыточного",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_116)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_117",
+      "kind": "method",
+      "name": "Если избыточное действие вредно, попробуйте перенаправить его на другой компонент в системе",
+      "aliases": [
+        "If the excess action is harmful, try to redirect it to another component in the system",
+        "Ist die überschüssige Aktion schädlich, dann versuche sie auf eine andere Komponente im System zu lenken",
+        "Максимальный режим действия на вещество"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "If the excess action is harmful, try to redirect it to another component in the system / Если избыточное действие вредно, попробуйте перенаправить его на другой компонент в системе",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_117)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_118",
+      "kind": "method",
+      "name": "Внедрить местные защитные вещества для завершения",
+      "aliases": [
+        "Implement local protective substances for completion",
+        "Führe zur Komplettierung lokal schützende Substanzen ein",
+        "Избирательно-максимальный режим"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Implement local protective substances for completion / Внедрить местные защитные вещества для завершения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Glasampullen werden beim Zuschmelzen in einem Wasserbad von unten her gekühlt, um Überhitzung des thermisch empfindlichen Inhalts zu vermeiden.",
+        "Пример: Glass ampoules are cooled from below when melted in a water bath to avoid overheating the thermally sensitive contents.",
+        "Пример: Стеклянные ампулы охлаждают снизу при расплавлении на водяной бане, чтобы избежать перегрева термочувствительного содержимого."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_118)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_12",
+      "kind": "method",
+      "name": "Рассеяние полевых моделей ткани",
+      "aliases": [
+        "Dissecting Fabric Field Models",
+        "Zerlegung von Stoff-Feld-Modellen",
+        "Разрушение веполей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Dissecting Fabric Field Models / Рассеяние полевых моделей ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_12)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_121",
+      "kind": "method",
+      "name": "Устранить нежелательные взаимодействия путем введения третьего вещества S3",
+      "aliases": [
+        "Eliminate Adverse Interactions by Introducing a Third Substance S3",
+        "Eliminiere schädliche Interaktionen durch Einführung eines dritten Stoffes S3",
+        "Устранение вредной связи введением постороннего вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Eliminate Adverse Interactions by Introducing a Third Substance S3 / Устранить нежелательные взаимодействия путем введения третьего вещества S3",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_121)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_122",
+      "kind": "method",
+      "name": "Устранить вредные взаимодействия путем введения третьего вещества S3, где S3 может быть модификацией двух присутствующих веществ S1 и / или S2",
+      "aliases": [
+        "Eliminate harmful interactions by introducing a third substance S3, where S3 can be a modification of the two substances S1 and / or S2 present",
+        "Eliminiere schädliche Interaktionen durch Einführung eines dritten Stoffes S3, wobei S3 eine Modifikation der beiden vorhandenen Stoffe S1 und/oder S2 sein kann",
+        "Устранение вредной связи видоизменением имеющихся веществ"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Eliminate harmful interactions by introducing a third substance S3, where S3 can be a modification of the two substances S1 and / or S2 present / Устранить вредные взаимодействия путем введения третьего вещества S3, где S3 может быть модификацией двух присутствующих веществ S1 и / или S2",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Die oberflächliche Zerstörung von Rümpfen bei Schnellbooten durch Kavitation des Wassers kann durch Kühlung des Rumpfes und Ausbildung einer Eisschicht vermieden werden.",
+        "Пример: The superficial destruction of hulls in speedboats by cavitation of the water can be avoided by cooling the hull and forming a layer of ice.",
+        "Пример: Поверхностного разрушения корпусов скоростных катеров путем кавитации воды можно избежать, охлаждая корпус и формируя слой льда."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_122)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_123",
+      "kind": "method",
+      "name": "Уменьшить вредное воздействие на менее важное вещество S3, например: стены контейнеров (S1), где вода (S2) замерзает облицованы эластичными материалами (S3) для поглощения теплового расширения и предотвращения повреждения стенки контейнера. ",
+      "aliases": [
+        "Reduce the harmful effect on a less important substance S3 eg: Walls of containers (S1) where water (S2) freezes lined with elastic materials (S3) to absorb the thermal expansion and to prevent damaging the container wall. ",
+        "Lenke die schädliche Wirkung auf einen weniger wichtigen Stoff S3 z.B.: Wände von Behältern (S1), in denen Wasser (S2) gefriert, werden mit elastischen Materialien (S3) ausgekleidet, um die thermische Ausdehnung abzufangen und ein Beschädigen der Behälterwand auszuschließen.",
+        "Оттягивание вредного действия поля"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Reduce the harmful effect on a less important substance S3 eg: Walls of containers (S1) where water (S2) freezes lined with elastic materials (S3) to absorb the thermal expansion and to prevent damaging the container wall.  / Уменьшить вредное воздействие на менее важное вещество S3, например: стены контейнеров (S1), где вода (S2) замерзает облицованы эластичными материалами (S3) для поглощения теплового расширения и предотвращения повреждения стенки контейнера.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_123)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_124",
+      "kind": "method",
+      "name": "Введите новое поле для компенсации вредных воздействий",
+      "aliases": [
+        "Introduce a new field to compensate for harmful effects",
+        "Führe ein neues Feld zur Kompensation schädlicher Effekte ein",
+        "Противодействие вредным связям с помощью поля"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Introduce a new field to compensate for harmful effects / Введите новое поле для компенсации вредных воздействий",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: For pollination of flowers an air current is used, which unfortunately also causes the flowers to close, eliminating this negative effect by electrostatically charging the flowers which keeps them open. ",
+        "Пример: Zur Bestäubung von Blumen wird eine Luftströmung eingesetzt, die leider auch zum Schließen der Blüten führt. Diesen negativen Effekt eliminiert man durch elektrostatische Aufladung der Blüten, wodurch sie offen bleiben.",
+        "Пример: Для опыления цветов используется воздушный поток, который, к сожалению, также вызывает закрытие цветов, устраняя этот негативный эффект за счет электростатической зарядки цветов который держит их открытыми. "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_124)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_125",
+      "kind": "method",
+      "name": "Воспользуйтесь возможностью включать и выключать магнитные поля",
+      "aliases": [
+        "Take the opportunity to turn magnetic fields on and off",
+        "Nutze die Möglichkeit, Magnetfelder ein- und ausschalten zu können",
+        "\"Отключение\" магнитных связей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Take the opportunity to turn magnetic fields on and off / Воспользуйтесь возможностью включать и выключать магнитные поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_125)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_2",
+      "kind": "method",
+      "name": "Улучшение полевых моделей тканей",
+      "aliases": [
+        "Enhancing Fabric Field Models",
+        "Verbesserung von Stoff-Feld-Modellen",
+        "Развитие вепольных систем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Enhancing Fabric Field Models / Улучшение полевых моделей тканей",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_2)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_21",
+      "kind": "method",
+      "name": "Переход к более сложным моделям полевых структур",
+      "aliases": [
+        "Transitioning to More Complex Fabric Field Models",
+        "Übergang zu komplexeren Stoff-Feld-Modellen",
+        "Переход к сложным веполям"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Transitioning to More Complex Fabric Field Models / Переход к более сложным моделям полевых структур",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_21)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_211",
+      "kind": "method",
+      "name": "Связать несколько полевых моделей матрицы",
+      "aliases": [
+        "Link Multiple Fabric Field Models",
+        "Verkette mehrere Stoff-Feld-Modelle",
+        "Переход к цепному веполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Link Multiple Fabric Field Models / Связать несколько полевых моделей матрицы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Hilti principle, drive beats on heavy intermediate chisel, this on the actual chisel, this on the rock to be smashed (= impulse transmission and Reinforcement over several stages). ",
+        "Пример: Hilti-Prinzip, Antrieb schlägt auf schweren Zwischenmeißel, dieser auf den eigentlichen Meißel, dieser auf den zu zerschlagenden Fels (= Impuls-Übertragung und -Verstärkung über mehrere Stufen).",
+        "Пример: Принцип Hilti, приводные удары по тяжелому промежуточному долоту, это на фактическом долоте, это на скале, которая будет разбита (= импульсная передача и Армирование в несколько этапов). "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_211)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_212",
+      "kind": "method",
+      "name": "Двойная модель поля ткани",
+      "aliases": [
+        "Double a Cloth-Field Model",
+        "Verdopple ein Stoff-Feld-Modell",
+        "Переход к двойному веполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Double a Cloth-Field Model / Двойная модель поля ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_212)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_22",
+      "kind": "method",
+      "name": "Дальнейшая разработка модели поля вещества",
+      "aliases": [
+        "Further Development of a Substance Field Model",
+        "Weiterentwicklung eines Stoff-Feld-Modells",
+        "Форсирование веполей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Further Development of a Substance Field Model / Дальнейшая разработка модели поля вещества",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_22)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_221",
+      "kind": "method",
+      "name": "Поместите в более облагаемые налогом поля",
+      "aliases": [
+        "Put in better taxable fields",
+        "Setze besser steuerbare Felder ein",
+        "Переход к более управляемым полям"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Put in better taxable fields / Поместите в более облагаемые налогом поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_221)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_222",
+      "kind": "method",
+      "name": "Фрагмент S2",
+      "aliases": [
+        "Fragment S2",
+        "Fragmentiere S2",
+        "Дробление инструмента"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Fragment S2 / Фрагмент S2",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Knife - Knife with serration - Mirkowellenschliff - targeted roughened blade.",
+        "Пример: Messer - Messer mit Zahnung - Mirkowellenschliff - gezielt angerauhte Klinge.",
+        "Пример: Нож - нож с зазубринами - Mirkowellenschliff - направленный шероховатый клинок."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_222)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_223",
+      "kind": "method",
+      "name": "Использование капилляров и пористых веществ",
+      "aliases": [
+        "Use Capillaries and Porous Substances",
+        "Setze Kapillaren und poröse Stoffe ein",
+        "Переход к капиллярно-пористому веществу"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Capillaries and Porous Substances / Использование капилляров и пористых веществ",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Mehrere kleine Düsen dosieren Klebstoff präziser als eine große Öffnung.",
+        "Пример: Several small nozzles dose glue more precisely than a large opening.",
+        "Пример: Несколько маленьких насадок дозируют клей более точно, чем большое отверстие"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_223)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_224",
+      "kind": "method",
+      "name": "Увеличить степень динамизма",
+      "aliases": [
+        "Increase the degree of dynamism",
+        "Erhöhe den Grad der Dynamik",
+        "Динамизация веполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Increase the degree of dynamism / Увеличить степень динамизма",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Dividing a door leaf into several flexibly connected segments, roller shutter, shutters.",
+        "Пример: Unterteilen eines Türblattes in mehrere flexibel verbundene Segmente, Rolltor, Rolladen.",
+        "Пример: Разделение полотна ворот на несколько гибко соединенных сегментов, рольставни, жалюзи."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_224)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_225",
+      "kind": "method",
+      "name": "Структурированные поля",
+      "aliases": [
+        "Structured Fields",
+        "Strukturierte Felder",
+        "Структуризация поля"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Structured Fields / Структурированные поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_225)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_226",
+      "kind": "method",
+      "name": "Структурированные ткани",
+      "aliases": [
+        "Structured fabrics",
+        "Strukturierte Stoffe",
+        "Структуризация вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Structured fabrics / Структурированные ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_226)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_23",
+      "kind": "method",
+      "name": "Координация ритма",
+      "aliases": [
+        "Rhythm Coordination",
+        "Rhythmus-Koordination",
+        "Форсирование согласования ритмики"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Rhythm Coordination / Координация ритма",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_23)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_231",
+      "kind": "method",
+      "name": "Сопоставить ритм (частоту) прикладного поля (или преднамеренное несоответствие с любым из двух веществ)",
+      "aliases": [
+        "Match the rhythm (frequency) of the applied field (or deliberate non-conformity with either of the two substances)",
+        "Bringe den Rhythmus (die Frequenz) des einwirkenden Feldes in Übereinstimmung (oder gezielte Nicht-Übereinstimmung mit einem der beiden Stoffe)",
+        "Согласование ритмики поля и изделия (или инструмента)"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Match the rhythm (frequency) of the applied field (or deliberate non-conformity with either of the two substances) / Сопоставить ритм (частоту) прикладного поля (или преднамеренное несоответствие с любым из двух веществ)",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Bei der Massage versucht man, den Rhythmus der äußeren Einwirkung mit dem Puls des Patienten in Übereinstimmung zu bringen.z. B.: Gezielte Asymmetrie in Getrieben verhindert laute Geräusche bzw. starke Eigenresonanz.",
+        "Пример: During the massage, you try to match the rhythm of the external impact with the pulse of the patient, such as: targeted asymmetry in gears prevents loud noises or strong self-resonance. ",
+        "Пример: Во время массажа вы пытаетесь согласовать ритм внешнего воздействия с пульсом пациента, например: целевая асимметрия в передачах предотвращает громкие шумы или сильный резонанс. "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_231)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_232",
+      "kind": "method",
+      "name": "Синхронизировать ритм, частоту полей",
+      "aliases": [
+        "Synchronize the rhythm, the frequency of fields",
+        "Synchronisiere den Rhythmus, die Frequenz von Feldern",
+        "Согласование ритмики используемых полей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Synchronize the rhythm, the frequency of fields / Синхронизировать ритм, частоту полей",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_232)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_233",
+      "kind": "method",
+      "name": "Ввести независимые действия в ритмическую связь",
+      "aliases": [
+        "Bring independent actions into rhythmic connection",
+        "Bringe unabhängige Aktionen in rhythmischen Zusammenhang",
+        "Согласование несовместимых или ранее независимых действий"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Bring independent actions into rhythmic connection / Ввести независимые действия в ритмическую связь",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Nutze die Pausen im Ablauf einer nützlichen Funktion, um eine andere Funktion auszuführen, beispielsweise eine Mess- oder Regelaktion.",
+        "Пример: Use the pauses in a useful function to perform another function, such as a measurement or rule action.",
+        "Пример: Используйте паузы в полезной функции для выполнения другой функции, такой как измерение или действие правила."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_233)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_24",
+      "kind": "method",
+      "name": "Сложные усовершенствованные полевые модели матрицы",
+      "aliases": [
+        "Complex Enhanced Fabric Field Models",
+        "Komplex verbesserte Stoff-Feld-Modelle",
+        "Феполи (Комплексно-форсированные веполи)"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Complex Enhanced Fabric Field Models / Сложные усовершенствованные полевые модели матрицы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_24)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_241",
+      "kind": "method",
+      "name": "Использовать ферромагнитные материалы и магнитные поля",
+      "aliases": [
+        "Use ferromagnetic materials and magnetic fields",
+        "Nutze ferromagnetische Stoffe und Magnetfelder",
+        "Переход к \"протофеполю\""
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use ferromagnetic materials and magnetic fields / Использовать ферромагнитные материалы и магнитные поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_241)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_2410",
+      "kind": "method",
+      "name": "Пустые ритмы",
+      "aliases": [
+        "Void the rhythms",
+        "Stimme die Rhythmen ab",
+        "Согласование ритмики в феполе"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Void the rhythms / Пустые ритмы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_2410)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_2411",
+      "kind": "method",
+      "name": "Использовать электрические поля",
+      "aliases": [
+        "Use Electric Fields",
+        "Nutze elektrische Felder",
+        "Переход к эполю - веполю с взаимодействующими токами"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Electric Fields / Использовать электрические поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_2411)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_2412",
+      "kind": "method",
+      "name": "Использовать электрореологию",
+      "aliases": [
+        "Use Electrorheology",
+        "Nutze Elektrorheologie",
+        "Использование электрореологической жидкости"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Electrorheology / Использовать электрореологию",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_2412)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_242",
+      "kind": "method",
+      "name": "Используйте ферромагнитные частицы, гранулы, порошки",
+      "aliases": [
+        "Use ferromagnetic particles, granules, powders",
+        "Nutze ferromagnetische Partikel, Granulate, Pulver",
+        "Переход к феполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use ferromagnetic particles, granules, powders / Используйте ферромагнитные частицы, гранулы, порошки",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_242)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_243",
+      "kind": "method",
+      "name": "Использовать ферромагнитные жидкости",
+      "aliases": [
+        "Use ferromagnetic fluids",
+        "Nutze ferromagnetische Flüssigkeiten",
+        "Использование магнитной жидкости"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use ferromagnetic fluids / Использовать ферромагнитные жидкости",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Ferromagnetic particles suspended in water, kerosene, etc.",
+        "Пример: Ferromagnetische Partikel, die in Wasser, Kerosion etc. suspendiert sind.",
+        "Пример: Ферромагнитные частицы, взвешенные в воде, керосине и т. д."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_243)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_244",
+      "kind": "method",
+      "name": "Использование капиллярных структур в сочетании с ферромагнетизмом",
+      "aliases": [
+        "Use Capillary Structures in Composition with Ferromagnetism",
+        "Nutze Kapillar-Strukturen in Zusammensetzung mit Ferromagnetismus",
+        "Использование капиллярно-пористой структуры феполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Capillary Structures in Composition with Ferromagnetism / Использование капиллярных структур в сочетании с ферромагнетизмом",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_244)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_245",
+      "kind": "method",
+      "name": "Используйте сложные ферромагнитные SFM, такие как внешние магнитные поля, ферромагнитные добавки и т. д.",
+      "aliases": [
+        "Use complex ferromagnetic SFMs, such as external magnetic fields, ferromagnetic additives, etc.",
+        "Nutze komplexe ferromagnetische SFM, beispielsweise externe Magnetfelder, ferromagnetische Additive etc.",
+        "Переход к комплексному феполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use complex ferromagnetic SFMs, such as external magnetic fields, ferromagnetic additives, etc. / Используйте сложные ферромагнитные SFM, такие как внешние магнитные поля, ферромагнитные добавки и т. д.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_245)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_246",
+      "kind": "method",
+      "name": "Внедрить ферромагнетизм в системную среду и использовать полученные эффекты",
+      "aliases": [
+        "Introduce ferromagnetism into the system environment and exploit the resulting effects.",
+        "Führe Ferromagnetismus in das Systemumfeld ein und nutze daraus resultierende Effekte.",
+        "Переход к феполю на внешней среде"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Introduce ferromagnetism into the system environment and exploit the resulting effects. / Внедрить ферромагнетизм в системную среду и использовать полученные эффекты",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_246)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_247",
+      "kind": "method",
+      "name": "Улучшить управляемость ферромагнитных систем с помощью базы данных эффектов",
+      "aliases": [
+        "Improve the controllability of ferromagnetic systems by using the effects database",
+        "Verbessere die Kontrollierbarkeit ferromagnetischer Systeme durch Nutzen der Effekte-Datenbank",
+        "Использование физэффектов"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Improve the controllability of ferromagnetic systems by using the effects database / Улучшить управляемость ферромагнитных систем с помощью базы данных эффектов",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_247)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_248",
+      "kind": "method",
+      "name": "Повышение уровня динамики в сложной модели поля ткани",
+      "aliases": [
+        "Increase the level of dynamics in a complex fabric-field model",
+        "Erhöhe den Grad an Dynamik in einem komplexen Stoff-Feld-Modell",
+        "Динамизация феполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Increase the level of dynamics in a complex fabric-field model / Повышение уровня динамики в сложной модели поля ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_248)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_249",
+      "kind": "method",
+      "name": "Структурировать и подразделять поля и вещества на сложные полевые модели тканей",
+      "aliases": [
+        "Structure and Subdivide Fields and Substances into Complex Fabric Field Models",
+        "Strukturiere und unterteile Felder und Stoffe in komplexe Stoff-Feld-Modelle",
+        "Структуризация феполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Structure and Subdivide Fields and Substances into Complex Fabric Field Models / Структурировать и подразделять поля и вещества на сложные полевые модели тканей",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_249)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_3",
+      "kind": "method",
+      "name": "Переход на супер и подсистему (макро- и микроуровень)",
+      "aliases": [
+        "Transition to Super and Subsystem (Macro and Microlevel)",
+        "Übergang ins Super- und Subsystem (Makro- und Mikrolevel)",
+        "Переход к надсистеме и на микроуровень"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Transition to Super and Subsystem (Macro and Microlevel) / Переход на супер и подсистему (макро- и микроуровень)",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_3)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_31",
+      "kind": "method",
+      "name": "Переход на би- и поли-системы",
+      "aliases": [
+        "Transition to Bi- and Poly-Systems",
+        "Übergang zu Bi- und Poly-Systemen",
+        "Переход к бисистемам и полисистемам"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Transition to Bi- and Poly-Systems / Переход на би- и поли-системы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_31)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_312",
+      "kind": "method",
+      "name": "Создание или усиление связей между отдельными элементами в двух- и поли-системах",
+      "aliases": [
+        "Create or intensify the links between the individual elements in bi and poly systems",
+        "Schaffe oder intensiviere die Verbindungen zwischen den Einzelelementen in Bi- und Poly-Systemen",
+        "Развитие связей в бисистемах и полисистемах"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Create or intensify the links between the individual elements in bi and poly systems / Создание или усиление связей между отдельными элементами в двух- и поли-системах",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_312)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_313",
+      "kind": "method",
+      "name": "Повышение эффективности би- и поли-систем путем увеличения различий отдельных компонентов",
+      "aliases": [
+        "Improve the Efficiency of Bi- and Poly Systems by Increasing the Distinction of Individual Components",
+        "Verbessere die Effizienz von Bi- und Poly-Systemen durch Vergrößerung des Unterschiedes einzelner Komponenten",
+        "Увеличение различия между элементами бисистем и полисистем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Improve the Efficiency of Bi- and Poly Systems by Increasing the Distinction of Individual Components / Повышение эффективности би- и поли-систем путем увеличения различий отдельных компонентов",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Similar components (individual pencils of different colors) are enhanced into different components (a set of drawing instruments) and eventually become combinations of conflicting functions (pencil with eraser). ",
+        "Пример: Ähnliche Komponenten (einzelne Bleistifte verschiedener Farben) werden verbessert zu verschiedenen Komponenten (ein Satz an Zeicheninstrumenten) und werden schließlich zu Kombinationen gegensätzlicher Funktionen (Bleistift mit Radierer).",
+        "Пример: Подобные компоненты (отдельные карандаши разных цветов) превращаются в разные компоненты (набор инструментов для рисования) и в конечном итоге становятся комбинациями конфликтующих функций (карандаш с ластиком). "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_313)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_314",
+      "kind": "method",
+      "name": "Упрощение двух- и полисистем за счет устранения избыточных, избыточных или аналогичных компонентов",
+      "aliases": [
+        "Simplifying Bi and Poly Systems by Eliminating Superfluous, Redundant or Similar Components",
+        "Vereinfache Bi- und Poly-Systeme durch Elimination überflüssiger, redundanter oder ähnlicher Komponenten",
+        "Свертывание бисистем и полисистем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Simplifying Bi and Poly Systems by Eliminating Superfluous, Redundant or Similar Components / Упрощение двух- и полисистем за счет устранения избыточных, избыточных или аналогичных компонентов",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Many devices today only have one LED, which indicates green ON, and red off means OFF, in the past two lights were needed for this information.",
+        "Пример: Viele Geräte besitzen heutzutage nur noch ein LED, das grünleuchtend EIN anzeigt und rotleuchtend AUS bedeutet, früher waren zwei Lämpchen für diese Information notwendig.",
+        "Пример: На многих устройствах в настоящее время имеется только один светодиод, который указывает на зеленый свет, а красный на выключенный означает выключение, в прошлых двух источниках для этой информации требовалось"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_314)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_315",
+      "kind": "method",
+      "name": "Повышение эффективности двух- и поли-систем путем распределения разрушительного или вредного воздействия на различные компоненты",
+      "aliases": [
+        "Improve the Efficiency of Bi- and Poly Systems by Distributing Disruptive or Harmful Effects on Different Components",
+        "Verbessere die Effizienz von Bi- und Poly-Systemen durch Verteilen sich behindernder oder schädlicher Effekte auf verschiedene Komponenten",
+        "Несовместимые свойства системы и ее частей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Improve the Efficiency of Bi- and Poly Systems by Distributing Disruptive or Harmful Effects on Different Components / Повышение эффективности двух- и поли-систем путем распределения разрушительного или вредного воздействия на различные компоненты",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_315)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_32",
+      "kind": "method",
+      "name": "Переход на микросистемы",
+      "aliases": [
+        "Transition to Microsystems",
+        "Übergang zu Mikro-Systemen",
+        "Переход на микроуровень"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Transition to Microsystems / Переход на микросистемы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_32)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_4",
+      "kind": "method",
+      "name": "Распознать и измерить",
+      "aliases": [
+        "Recognize and Measure",
+        "Erkennen und Messen",
+        "Стандарты на обнаружение и измерение систем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Recognize and Measure / Распознать и измерить",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_4)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_41",
+      "kind": "method",
+      "name": "Косвенные методы",
+      "aliases": [
+        "Indirect Methods",
+        "Indirekte Methoden",
+        "Обходные пути"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Indirect Methods / Косвенные методы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_41)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_411",
+      "kind": "method",
+      "name": "Учиться обнаруживать и измерять",
+      "aliases": [
+        "Learn Detect and Measure",
+        "Lerne Erkennen und Messen",
+        "Вместо обнаружения и измерения - изменение системы"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Learn Detect and Measure / Учиться обнаруживать и измерять",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: To protect an electric motor from overheating, a temperature sensor must measure the temperature and initiate actions, and make the poles of the engine from an alloy Curie point just at the temperature where the overheating begins, then the engine stops by itself. ",
+        "Пример: Um einen Elektromotor vor Überhitzung zu schützen, muss ein Temperatursensor die Temperatur messen und Aktionen initiieren. Fertigt man die Pole des Motors aus einer Legierung mit Curie-Punkt genau bei der Temperatur, wo die Überhitzung beginnt, dann stoppt sich der Motor von selbst.",
+        "Пример: Чтобы защитить электродвигатель от перегрева, датчик температуры должен измерять температуру и инициировать действия, а также изготавливать опоры двигателя из сплава. Кюри указывает только на температуру, где начинается перегрев, а затем двигатель останавливается сам по себе. "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_411)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_412",
+      "kind": "method",
+      "name": "Выполнять распознавание и измерение на копии",
+      "aliases": [
+        "Perform Cognition and Measurement on a Copy",
+        "Führe Erkennen und Messen an einer Kopie aus",
+        "Использование копий"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Perform Cognition and Measurement on a Copy / Выполнять распознавание и измерение на копии",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Measuring snakes lengthwise is dangerous, but better with a true-to-scale photo of the snake.",
+        "Пример: Schlangen der Länge nach zu vermessen ist gefährlich. Besser geht das mit einem maßstabsgerechten Foto der Schlange.",
+        "Пример: Измерять змей по длине опасно, но лучше с реалистичной фотографией змеи."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_412)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_413",
+      "kind": "method",
+      "name": "Заменить измерение двумя последовательными процессами обнаружения",
+      "aliases": [
+        "Replace measurement with two consecutive detection processes",
+        "Ersetze Messen durch zwei aufeinanderfolgende Erkennungsvorgänge",
+        "Последовательное обнаружение изменений"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Replace measurement with two consecutive detection processes / Заменить измерение двумя последовательными процессами обнаружения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: To measure temperature, you can use thermochromic substances that have a different color depending on the temperature, but are only interested in exceeding a temperature limit, then only two distinct color states are the more efficient way. ",
+        "Пример: Um Temperatur zu messen, kann man thermochrome Substanzen einsetzen, die je nach Temperatur eine andere Farbe haben. Interessiert jedoch nur das Überschreiten einer Temperaturgrenze, dann sind zwei sicher unterscheidbare Farbzustände der effizientere Weg.",
+        "Пример: Для измерения температуры можно использовать термохромные вещества, которые имеют разные цвета в зависимости от температуры, но заинтересованы только в превышении температурного предела, тогда только два различных цветовых состояния являются более эффективным способом. "
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_413)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_42",
+      "kind": "method",
+      "name": "Создание полевых моделей измеряемых веществ",
+      "aliases": [
+        "Building Measured Substance Field Models",
+        "Aufbau von Mess-Stoff-Feld-Modellen",
+        "Синтез измерительных систем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Building Measured Substance Field Models / Создание полевых моделей измеряемых веществ",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_42)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_421",
+      "kind": "method",
+      "name": "Обнаружение или измерение с помощью дополнительного поля",
+      "aliases": [
+        "Detect or measure by means of an additional field",
+        "Detektiere oder messe mittels eines zusätzlichen Feldes",
+        "Синтез измерительного веполя"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Detect or measure by means of an additional field / Обнаружение или измерение с помощью дополнительного поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: To detect the boiling of water, an electrical current is passed through it, and as it begins to boil, vapor formation increases electrical resistance significantly.",
+        "Пример: Um das Kochen von Wasser zu detektieren, wird ein elektrischer Strom hindurchgeleitet. Bei beginnendem Sieden steigt durch die Dampfblasenbildung der elektrische Widerstand deutlich an.",
+        "Пример: Чтобы обнаружить кипение воды, через нее пропускают электрический ток, и, когда он начинает кипеть, образование пара значительно увеличивает электрическое сопротивление"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_421)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_422",
+      "kind": "method",
+      "name": "Добавить легко обнаружимые или измеримые добавки или вещества",
+      "aliases": [
+        "Add easily detectable or measurable additives or substances",
+        "Füge einfach zu detektierende oder zu messende Additive oder Stoffe hinzu",
+        "Переход к комплексному измерительному веполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Add easily detectable or measurable additives or substances / Добавить легко обнаружимые или измеримые добавки или вещества",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: To detect a leak in the refrigeration circuit of a refrigerator, a luminescent dye is added to the refrigerant.",
+        "Пример: Um ein Leck im Kühlkreislauf eines Kühlschrankes zu entdecken, wird dem Kühlmittel ein Lumineszenz-Farbstoff zugemischt.",
+        "Пример: Чтобы обнаружить утечку в контуре охлаждения холодильника, в хладагент добавляется люминесцентный краситель."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_422)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_423",
+      "kind": "method",
+      "name": "Просто добавьте поля, которые будут обнаружены или измерены в системной среде",
+      "aliases": [
+        "Simply add fields to be detected or measured to the system environment",
+        "Füge einfach zu detektierende oder zu messende Felder in die Systemumgebung hinzu",
+        "Переход к измерительному веполю на внешней среде"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Simply add fields to be detected or measured to the system environment / Просто добавьте поля, которые будут обнаружены или измерены в системной среде",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_423)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_424",
+      "kind": "method",
+      "name": "Добавить легко обнаруживаемые или измеримые добавки или вещества в системную среду",
+      "aliases": [
+        "Add easily detectable or measurable additives or substances into the system environment",
+        "Füge einfach zu detektierende oder zu messende Additive oder Stoffe in die Systemumgebung hinzu",
+        "Получение добавок во внешней среде"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Add easily detectable or measurable additives or substances into the system environment / Добавить легко обнаруживаемые или измеримые добавки или вещества в системную среду",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_424)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_43",
+      "kind": "method",
+      "name": "Совершенствование измерительных систем",
+      "aliases": [
+        "Improving Measurement Systems",
+        "Verbesserung von Mess-Systemen",
+        "Форсирование измерительных веполей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Improving Measurement Systems / Совершенствование измерительных систем",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_43)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_432",
+      "kind": "method",
+      "name": "Используйте резонансные явления для измерения. ",
+      "aliases": [
+        "Use resonance phenomena to measure. ",
+        "Um die Masse eines Festkörpers in einem geschlossen Behälter zu ermitteln, werden mechanische Schwingungen angeregt, deren Frequenz von der Masse abhängt.",
+        "Использование резонанса контролируемого объекта"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use resonance phenomena to measure.  / Используйте резонансные явления для измерения.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_432)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_433",
+      "kind": "method",
+      "name": "Использование резонансных явлений связанных объектов для (косвенного) измерения",
+      "aliases": [
+        "Use resonant phenomena of linked objects for (indirect) measurement",
+        "Nutze Resonanzphänomene verknüpfter Objekte zur (indirekten) Messung",
+        "Использование резонанса присоединенного объекта"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use resonant phenomena of linked objects for (indirect) measurement / Использование резонансных явлений связанных объектов для (косвенного) измерения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_433)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_44",
+      "kind": "method",
+      "name": "Переход к ферромагнитным измерительным системам",
+      "aliases": [
+        "Transition to Ferromagnetic Measurement Systems",
+        "Übergang zu ferromagnetischen Mess-Systemen",
+        "Переход к фепольным измерительным системам"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Transition to Ferromagnetic Measurement Systems / Переход к ферромагнитным измерительным системам",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_44)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_442",
+      "kind": "method",
+      "name": "Заменить вещества с помощью ферромагнитных материалов и обнаружить или измерить с помощью магнитного поля",
+      "aliases": [
+        "Substitute substances through ferromagnetic materials and detect or measure via magnetic field",
+        "Ersetze Stoffe durch ferromagnetische Stoffe und detektiere oder messe via Magnetfeld",
+        "Переход к измерительному феполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Substitute substances through ferromagnetic materials and detect or measure via magnetic field / Заменить вещества с помощью ферромагнитных материалов и обнаружить или измерить с помощью магнитного поля",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_442)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_443",
+      "kind": "method",
+      "name": "Создание сложных моделей связанных волокнистых полей с ферромагнитными компонентами",
+      "aliases": [
+        "Create Complex, Linked Fibrous-Field Models with Ferromagnetic Components",
+        "Erzeuge komplexe, verknüpfte Stoff-Feld-Modelle mit ferromagnetischen Bestandteilen",
+        "Переход к комплексному измерительному феполю"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Create Complex, Linked Fibrous-Field Models with Ferromagnetic Components / Создание сложных моделей связанных волокнистых полей с ферромагнитными компонентами",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_443)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_444",
+      "kind": "method",
+      "name": "Вводить ферромагнитные материалы в среду системы",
+      "aliases": [
+        "Introduce ferromagnetic materials into the system environment",
+        "Führe ferromagnetische Materialien in die Systemumgebung ein",
+        "Переход к измерительному феполю на внешней среде"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Introduce ferromagnetic materials into the system environment / Вводить ферромагнитные материалы в среду системы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_444)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_45",
+      "kind": "method",
+      "name": "Эволюция распознавания и измерения",
+      "aliases": [
+        "Evolution of Recognize and Measure",
+        "Evolution von Erkennen und Messen",
+        "Направление развития измерительных систем"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Evolution of Recognize and Measure / Эволюция распознавания и измерения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_45)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_451",
+      "kind": "method",
+      "name": "Создание би и поли систем",
+      "aliases": [
+        "Create Bi and Poly Systems",
+        "Erzeuge Bi- und Poly-Systeme",
+        "Переход к измерительным бисистемам и полисистемам"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Create Bi and Poly Systems / Создание би и поли систем",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_451)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_452",
+      "kind": "method",
+      "name": "Распознавать и измерять (математическую) производную вместо исходной функции",
+      "aliases": [
+        "Recognize and measure the (mathematical) derivative instead of the original function",
+        "Erkenne und messe die (mathematische) Ableitung anstatt der Originalfunktion",
+        "Переход к измерению производных"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Recognize and measure the (mathematical) derivative instead of the original function / Распознавать и измерять (математическую) производную вместо исходной функции",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_452)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_5",
+      "kind": "method",
+      "name": "Помощь",
+      "aliases": [
+        "Help",
+        "Hilfen",
+        "Стандарты на применение стандартов"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Help / Помощь",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_5)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_51",
+      "kind": "method",
+      "name": "Представляем ткани",
+      "aliases": [
+        "Introducing fabrics",
+        "Einführen von Stoffen",
+        "Особенности введения веществ"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Introducing fabrics / Представляем ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_51)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_512",
+      "kind": "method",
+      "name": "Части тканей, используйте фрагменты",
+      "aliases": [
+        "Parts of fabrics, use fragments",
+        "Zerteile Stoffe, nutze Fragmente",
+        "Разделение изделия на взаимодействующие части"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Parts of fabrics, use fragments / Части тканей, используйте фрагменты",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_512)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_513",
+      "kind": "method",
+      "name": "Используйте самоликвидацию веществ",
+      "aliases": [
+        "Use self-elimination of substances",
+        "Nutze die Selbstelimination von Stoffen",
+        "Самоустранение отработанных веществ"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use self-elimination of substances / Используйте самоликвидацию веществ",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Der temporär eingeführte Stoff zerfällt nach erfolgreicher Aktion oder wird chemisch zersetzt.",
+        "Пример: The temporarily introduced substance will fail after a successful action or will be chemically decomposed.",
+        "Пример: Временно введенное вещество выйдет из строя после успешного действия или будет химически разложено."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_513)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_514",
+      "kind": "method",
+      "name": "Используйте вещества в избытке",
+      "aliases": [
+        "Use substances in excess",
+        "Nutze Stoffe im Überschuss",
+        "Использование надувных конструкций и пены"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use substances in excess / Используйте вещества в избытке",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: By using foams, it is possible to meet both demands for low mass and high volume of material (volume) (voids in excess).",
+        "Пример: Durch Nutzung von Schaumstoffen lässt sich beiden Forderungen nach wenig Masse und viel Volumen Rechnung tragen (Hohlräume im Überschuss).",
+        "Пример: Используя пенопласт, можно удовлетворить как потребности в малой массе и большом объеме материала (объем) (пустоты в избытке)."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_514)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_52",
+      "kind": "method",
+      "name": "Введение полей",
+      "aliases": [
+        "Introduction of Fields",
+        "Einführung von Feldern"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Introduction of Fields / Введение полей",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_52)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_521",
+      "kind": "method",
+      "name": "Использовать все существующие поля в смысле ресурсов.",
+      "aliases": [
+        "Utilize all existing fields in the sense of resources",
+        "Nutze im Sinne von Ressourcen alle vorhandenen Felder",
+        "Использование поля по совместительству"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Utilize all existing fields in the sense of resources / Использовать все существующие поля в смысле ресурсов.",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_521)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_522",
+      "kind": "method",
+      "name": "Использовать поля из системного окружения",
+      "aliases": [
+        "Use Fields from System Environment",
+        "Nutze Felder aus der Systemumgebung",
+        "Использование поля внешней среды"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use Fields from System Environment / Использовать поля из системного окружения",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_522)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_523",
+      "kind": "method",
+      "name": "Использовать вещества, генерирующие поле",
+      "aliases": [
+        "Use field-generating substances",
+        "Nutze felderzeugende Stoffe",
+        "Использование веществ-источников полей"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use field-generating substances / Использовать вещества, генерирующие поле",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Magnetic materials.",
+        "Пример: Magnetische Stoffe.",
+        "Пример: Магнитные материалы"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_523)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_53",
+      "kind": "method",
+      "name": "Фазовые переходы",
+      "aliases": [
+        "Phase transitions",
+        "Phasenübergänge",
+        "Использование фазовых переходов"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Phase transitions / Фазовые переходы",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_53)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_531",
+      "kind": "method",
+      "name": "Изменение состояния вещества или фазы веществ",
+      "aliases": [
+        "Change the state of matter or the phase of a part of the system or supersystem",
+        "Verändere den Aggregatzustand oder die Phase von Teilen des Systems oder Obersystems",
+        "Замена фазового состояния вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Change the state of matter or the phase of a part of the system or supersystem / Изменение состояния вещества или фазы веществ",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_531)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_532",
+      "kind": "method",
+      "name": "Использовать два состояния вещества или фазы вещества",
+      "aliases": [
+        "Use different states of matter or phases of a substance depending on the working conditions",
+        "Nutze verschiedene Aggregatzustände oder Phasen eines Stoffes in Abhängigkeit von den Arbeitsbedingungen",
+        "\"Двойственное\" фазовое состояние вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use different states of matter or phases of a substance depending on the working conditions / Использовать два состояния вещества или фазы вещества",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Wasser und Eis zusammen fixieren die Temperatur auf genau 0° Celsius.",
+        "Пример: Water and ice together fix the temperature at exactly 0° Celsius.",
+        "Пример: Вода и лед вместе устанавливают температуру ровно 0° по Цельсию."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_532)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_533",
+      "kind": "method",
+      "name": "Используйте физические эффекты, сопровождающие фазовый переход, такие как испарительный холод",
+      "aliases": [
+        "Use the physical effects accompanying a phase transition, such as evaporative coldness.",
+        "Nutze die einen Phasenübergang begleitenden physikalischen Effekte z.B.: Verdunstungskälte.",
+        "Использование явлений, сопутствующих фазовому переходу"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use the physical effects accompanying a phase transition, such as evaporative coldness. / Используйте физические эффекты, сопровождающие фазовый переход, такие как испарительный холод",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_533)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_534",
+      "kind": "method",
+      "name": "Использовать эффекты, возникающие в результате одновременного присутствия двух фаз",
+      "aliases": [
+        "Use effects that result from the simultaneous presence of two phases",
+        "Nutze Effekte, die aus dem gleichzeitigen Vorliegen zweier Phasen resultieren",
+        "Переход к двухфазному состоянию вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use effects that result from the simultaneous presence of two phases / Использовать эффекты, возникающие в результате одновременного присутствия двух фаз",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_534)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_535",
+      "kind": "method",
+      "name": "Улучшение взаимодействия между двумя фазами",
+      "aliases": [
+        "Improving the interaction between two phases",
+        "Verbessere die Interaktion zwischen zwei Phasen",
+        "Использование взаимодействия между частями (фазами) системы"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Improving the interaction between two phases / Улучшение взаимодействия между двумя фазами",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_535)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_54",
+      "kind": "method",
+      "name": "Использование базы данных эффектов",
+      "aliases": [
+        "Using the Effects Database",
+        "Einsatz der Effekte-Datenbank",
+        "Особенности применения физэффектов"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Using the Effects Database / Использование базы данных эффектов",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_54)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_541",
+      "kind": "method",
+      "name": "Использовать самонаправленные обратимые физические преобразования",
+      "aliases": [
+        "Use self-directed reversible physical transformations",
+        "Nutze eigengesteuerte reversible physikalische Transformationen",
+        "Использование обратимых физических превращений"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use self-directed reversible physical transformations / Использовать самонаправленные обратимые физические преобразования",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Phase transitions, dissociation and association, ionization and recombination.",
+        "Пример: Phasenübergänge, Dissoziation und Assoziation, Ionisation und Rekombination.",
+        "Пример: Фазовые переходы, диссоциация и ассоциация, ионизация и рекомбинация."
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_541)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_542",
+      "kind": "method",
+      "name": "Использовать эффекты хранения и усиления",
+      "aliases": [
+        "Use storage and reinforcement effects",
+        "Nutze Speicher- und Verstärkungseffekte",
+        "Усиление поля на выходе"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Use storage and reinforcement effects / Использовать эффекты хранения и усиления",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [
+        "Пример: Catalysts, enzymes.",
+        "Пример: Katalysatoren, Enzyme.",
+        "Пример: Катализаторы, ферменты"
+      ],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_542)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_55",
+      "kind": "method",
+      "name": "Частицы ткани",
+      "aliases": [
+        "Cloth particles",
+        "Stoffpartikel",
+        "Экспериментальные стандарты"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Cloth particles / Частицы ткани",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_55)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_551",
+      "kind": "method",
+      "name": "Производите материальные частицы (например, ионы), разлагая более высокоорганизованное вещество (например, молекулы).",
+      "aliases": [
+        "Produce material particles (eg ions) by decomposing a more highly organized substance (eg molecules).",
+        "Erzeuge Stoffpartikel (z. B. Ionen) durch Zerlegung eines höher organisierten Stoffes (z. B. Moleküle).",
+        "Получение частиц вещества разложением"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Produce material particles (eg ions) by decomposing a more highly organized substance (eg molecules). / Производите материальные частицы (например, ионы), разлагая более высокоорганизованное вещество (например, молекулы).",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_551)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_552",
+      "kind": "method",
+      "name": "Создайте материальные частицы (например, атомы) путем объединения низкоорганизованных веществ (например, элементарных частиц)",
+      "aliases": [
+        "Create material particles (eg atoms) by combining lower organized substances (eg elementary particles)",
+        "Erzeuge Stoffpartikel (z. B. Atome) durch Kombination niedriger organisierter Stoffe (z. B. Elementarteilchen)",
+        "Получение частиц вещества объединением"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "Create material particles (eg atoms) by combining lower organized substances (eg elementary particles) / Создайте материальные частицы (например, атомы) путем объединения низкоорганизованных веществ (например, элементарных частиц)",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_552)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    },
+    {
+      "id": "WUMM-S_553",
+      "kind": "method",
+      "name": "При разрезании или комбинировании частиц ткани используйте аналогичный уровень подразделения («делайте маленькие шаги»)",
+      "aliases": [
+        "When cutting or combining fabric particles, use a similar level of subdivision «do small steps»",
+        "Setze beim Zerlegen oder Kombinieren von Stoffpartikeln einen vom Unterteilungsgrad her ähnlichen Stoff ein (\"kleine Schritte tun\")",
+        "Простейшие способы получения частиц вещества"
+      ],
+      "domain": "triz_standard_solutions",
+      "summary": "When cutting or combining fabric particles, use a similar level of subdivision «do small steps» / При разрезании или комбинировании частиц ткани используйте аналогичный уровень подразделения («делайте маленькие шаги»)",
+      "functions": [],
+      "conditions": [],
+      "contraindications": [],
+      "steps": [],
+      "check": [],
+      "notes": [],
+      "reference_only": true,
+      "sources": [
+        {
+          "title": "WUMM / Open Discovery Project RDFData — StandardSolutions.ttl (S_553)",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Ontologies/StandardSolutions.ttl",
+          "license": "Apache-2.0 repository license; RDF header has malformed CC0 URL"
+        }
+      ],
+      "status": "source_checked",
+      "links": []
+    }
+  ]
+}

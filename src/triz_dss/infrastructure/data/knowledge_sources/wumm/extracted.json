@@ -1,0 +1,4365 @@
+{
+  "principles": [
+    {
+      "id": "tc:Segmentation",
+      "number": 1,
+      "labels": {
+        "en": "Segmentation",
+        "de": "Segmentierung",
+        "ru": "Приём дробления"
+      },
+      "alt_labels": {
+        "en": "Decomposition",
+        "de": "Zerlegung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "01",
+        "hasAltshuller84Id": "01",
+        "Matrix2003Id": "01"
+      },
+      "glossary_notes": {
+        "en": "The divisions applied can be real or artificial, psychological, or physical."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Segmentation_1",
+          "description": {
+            "en": "Divide the object into independent, equal parts.",
+            "de": "Zerlege das Objekt in unabhängige, gleiche Teile.",
+            "ru": "Объект должен быть разделен на независимые равные части."
+          }
+        },
+        {
+          "id": "tc:Segmentation_2",
+          "description": {
+            "de": "Führe das Objekt zerlegbar aus.",
+            "en": "Make the object easy to disassemble.",
+            "ru": "Объект должен быть разложен."
+          }
+        },
+        {
+          "id": "tc:Segmentation_3",
+          "description": {
+            "de": "Erhöhe den Grad der Zerlegung des Objektes.",
+            "en": "Increase the degree of fragmentation or segmentation.",
+            "ru": "Степень разложения объекта должна быть увеличена."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Separation",
+      "number": 2,
+      "labels": {
+        "de": "Prinzip der Abtrennung",
+        "en": "Separation",
+        "ru": "Приём вынесения"
+      },
+      "alt_labels": {
+        "en": "Extraction",
+        "de": "Gesonderte Behandlung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "02",
+        "hasAltshuller84Id": "02",
+        "Matrix2003Id": "02"
+      },
+      "glossary_notes": {
+        "en": "Similarly, extraction of the disturbing part or property from an object is seen in the development of an X-ray shield that has cut-outs in the shape of the lungs to better protect the parts of the body that do not need to be exposed."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Separation_1",
+          "description": {
+            "en": "Remove the disturbing part or property from the object.",
+            "de": "Trenne vom Objekt das störende Teil, die störende Eigenschaft, ab.",
+            "ru": "Из объекта отделить мешающую часть с вредным свойством."
+          }
+        },
+        {
+          "id": "tc:Separation_2",
+          "description": {
+            "en": "Divide the object into different parts.",
+            "de": "Zerlege das Objekt in unterschiedliche Teile.",
+            "ru": "Предлагается разделить объект на разные части."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:LocalQuality",
+      "number": 3,
+      "labels": {
+        "en": "Local Quality",
+        "de": "Örtliche Qualität",
+        "ru": "Приём местного качества"
+      },
+      "alt_labels": {
+        "de": "Schaffen optimaler Bedingungen"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "03",
+        "hasAltshuller84Id": "03",
+        "Matrix2003Id": "03"
+      },
+      "glossary_notes": {
+        "en": "Systems engineering is working to achieve local quality of systems through localization techniques. One such system that has automated this principle is self-positioning solar panels that can track the movement of the sun and reposition to optimize their energy producing ability."
+      },
+      "recommendations": [
+        {
+          "id": "tc:LocalQuality_1",
+          "description": {
+            "en": "Every part of the object should be under conditions that are most conducive to its work.",
+            "de": "Für jedes Teil des Objektes sind solche Bedingungen zu sichern, die seiner Arbeit am zuträglichsten sind.",
+            "ru": "Каждая часть объекта должна находиться в условиях, наиболее благоприятных для его работы."
+          }
+        },
+        {
+          "id": "tc:LocalQuality_2",
+          "description": {
+            "de": "Gehe von der homogenen Struktur des Objektes oder des umgebenden Mediums zu einer inhomogenen Struktur über.",
+            "en": "Transform the homogeneous structure of the object or the surrounding medium into an inhomogeneous structure.",
+            "ru": "Однородная структура объекта или окружающей среды должна быть преобразована в неоднородную."
+          }
+        },
+        {
+          "id": "tc:LocalQuality_3",
+          "description": {
+            "de": "Lasse jedes Teil eines Objekts eine andere und nützliche Funktion erfüllen.",
+            "en": "Make each part of an object fulfill a different and useful function.",
+            "ru": "Сделай так, чтобы каждая часть предмета выполняла свою полезную функцию."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Asymmetry",
+      "number": 4,
+      "labels": {
+        "en": "Asymmetry",
+        "de": "Asymmetrie",
+        "ru": "Приём асимметрии"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller73Id": "04",
+        "hasAltshuller84Id": "04",
+        "Matrix2003Id": "04"
+      },
+      "glossary_notes": {
+        "en": "Since engineers seem to have an unconscious bias towards symmetrical design [4], changing symmetry will often result in new innovation."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Asymmetry_1",
+          "description": {
+            "de": "Gehe von einer symmetrischen Form des Objektes zu einer asymmetrischen über.",
+            "en": "Move from a symmetrical shape of the object to an asymmetric one.",
+            "ru": "От симметричной формы объекта необходимо перейти к асимметричной."
+          }
+        },
+        {
+          "id": "tc:Asymmetry_2",
+          "description": {
+            "de": "Erhöhe den Grad der Asymmetrie, wenn das Objekt bereits asymmetrisch ist.",
+            "en": "Increase the degree of asymmetry if the object is already asymmetric.",
+            "ru": "Степень асимметрии должна быть увеличена, если объект уже асимметричен."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Coupling",
+      "number": 5,
+      "labels": {
+        "de": "Kopplung",
+        "en": "Coupling",
+        "ru": "Приём объединения"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller73Id": "05",
+        "hasAltshuller84Id": "05",
+        "Matrix2003Id": "05"
+      },
+      "glossary_notes": {},
+      "recommendations": [
+        {
+          "id": "tc:Coupling_1",
+          "description": {
+            "en": "Couple similar or coordinating systems or operations.",
+            "de": "Kopple gleichartige oder zu koordinierende Systeme oder Operationen.",
+            "ru": "Подобные или координирующие системы или операции должны быть объединены."
+          }
+        },
+        {
+          "id": "tc:Coupling_2",
+          "description": {
+            "en": "Make operations contiguous or parallel; bring them together in time.",
+            "de": "Vorgänge zusammenhängend oder parallel machen; sie zeitlich zusammenführen.",
+            "ru": "Сделать операции смежными или параллельными; свести их во времени."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Universality",
+      "number": 6,
+      "labels": {
+        "en": "Universality",
+        "de": "Universalität",
+        "ru": "Приём универсальности"
+      },
+      "alt_labels": {
+        "de": "Mehrzwecknutzung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "06",
+        "hasAltshuller84Id": "06",
+        "Matrix2003Id": "06"
+      },
+      "glossary_notes": {
+        "en": "Universality addresses making a system more uniform and more comprehensive in its function."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Universality_1",
+          "description": {
+            "de": "Das Objekt erfüllt mehrere unterschiedliche Funktionen, wodurch weitere gesonderte Objekte überflüssig werden.",
+            "en": "The object fulfills several different functions, which makes additional separate objects superfluous.",
+            "ru": "Объект выполняет несколько различных функций, что делает ненужными дополнительные объекты."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Nesting",
+      "number": 7,
+      "labels": {
+        "en": "Nested Doll",
+        "de": "Matrjoschka-Prinzip",
+        "ru": "Приём вложенности («матрёшки»)"
+      },
+      "alt_labels": {
+        "en": "Nesting (matryoshka)",
+        "de": "Integration"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "07",
+        "hasAltshuller84Id": "07",
+        "Matrix2003Id": "07"
+      },
+      "glossary_notes": {
+        "en": "Wrappers are another common artifact of computer data processing systems."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Nesting_1",
+          "description": {
+            "de": "Bringe ein Objekt im Inneren eines anderen unter, das sich wiederum im Inneren eines dritten befindet.",
+            "en": "Place an object inside another, which in turn is inside a third.",
+            "ru": "Объект размещается внутри другого, который, в свою очередь, находится внутри третьего."
+          }
+        },
+        {
+          "id": "tc:Nesting_2",
+          "description": {
+            "en": "An object passes through or fills the cavity of another object.",
+            "de": "Ein Objekt durchläuft oder füllt den Hohlraum eines anderen Objektes.",
+            "ru": "Объект проходит через или заполняет полость другого объекта."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Countermass",
+      "number": 8,
+      "labels": {
+        "en": "Anti-Weight",
+        "de": "Gegengewicht",
+        "ru": "Приём противовеса"
+      },
+      "alt_labels": {
+        "en": "Countermass"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "08",
+        "hasAltshuller84Id": "08",
+        "Matrix2003Id": "08"
+      },
+      "glossary_notes": {
+        "en": "This can be achieved through a more uniform distribution, or it can be achieved by use of a contrary action or force to alleviate an effect."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Countermass_1",
+          "description": {
+            "en": "Compensate the weight of the object by coupling it with another object that has bearing capacity.",
+            "de": "Kompensiere das Gewicht des Objektes durch die Kopplung mit einem anderen Objekt, das Tragkraft besitzt.",
+            "ru": "Вес объекта должен быть компенсирован путем соединения его с другим объектом, который обладает несущей способностью."
+          }
+        },
+        {
+          "id": "tc:Countermass_2",
+          "description": {
+            "en": "Compensate the weight of the object by interaction with a medium.",
+            "de": "Kompensiere das Gewicht des Objektes durch Wechselwirkung mit einem Medium.",
+            "ru": "Вес объекта должен быть компенсирован взаимодействием со средой."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:EarlyCounteraction",
+      "number": 9,
+      "labels": {
+        "en": "Preliminary Prior-Action",
+        "de": "Vorherige Gegenwirkung",
+        "ru": "Приём предварительного противодействия"
+      },
+      "alt_labels": {
+        "en": "Preliminary Counteraction",
+        "de": "Prinzip der Vorspannung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "09",
+        "hasAltshuller84Id": "09",
+        "Matrix2003Id": "09"
+      },
+      "glossary_notes": {
+        "en": "releases to prevent blocking in resource access, as well as input handlers that eliminate error [40]."
+      },
+      "recommendations": [
+        {
+          "id": "tc:EarlyCounteraction_1",
+          "description": {
+            "en": "If a certain effect is to be achieved according to the conditions of the task, first generate the counteraction.",
+            "de": "Wenn gemäß den Bedingungen der Aufgabe eine bestimmte Wirkung erzielt werden soll, erzeuge vorher die Gegenwirkung.",
+            "ru": "Чтобы в соответствии с условиями задачи достигать определенный эффект, сначала должно быть создано противодействие."
+          }
+        },
+        {
+          "id": "tc:EarlyCounteraction_2",
+          "description": {
+            "en": "Create beforehand stresses in an object that will oppose known undesirable working stresses later on",
+            "de": "Vorab Spannungen in einem Objekt erzeugen, die bekannten späteren unerwünschten Arbeitsbelastungen entgegenwirken.",
+            "ru": "Заранее создать в объекте напряжения, которые в дальнейшем будут противостоять известным нежелательным рабочим напряжениям."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PreferredAction",
+      "number": 10,
+      "labels": {
+        "en": "Preliminary Action",
+        "de": "Vorherige Wirkung",
+        "ru": "Приём предварительного действия"
+      },
+      "alt_labels": {
+        "de": "Vorfertigung",
+        "ru": "Заранее выполненное действие"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "10",
+        "hasAltshuller84Id": "10",
+        "Matrix2003Id": "10"
+      },
+      "glossary_notes": {},
+      "recommendations": [
+        {
+          "id": "tc:PreferredAction_1",
+          "description": {
+            "de": "Bereite die Objekte vorab so vor, dass sie ohne Zeitverlust vom geeignetsten Ort aus wirken können.",
+            "en": "Prepare the objects in advance in such a way that they can work without delay at the most suitable place.",
+            "ru": "Объекты сначала должны быть настроены таким образом, чтобы они могли работать без задержки из наиболее подходящего места."
+          }
+        },
+        {
+          "id": "tc:PreferredAction_2",
+          "description": {
+            "en": "Achieve the required effect beforehand (completely or partially).",
+            "de": "Erziele die erforderliche Wirkung vorab (vollständig oder auch teilweise).",
+            "ru": "Требуемый эффект должен быть достигнут заранее (полностью или частично)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PreliminaryAction",
+      "number": 11,
+      "labels": {
+        "en": "Beforehand Cushioning",
+        "de": "Prävention",
+        "ru": "Приём заранее подложенной подушки"
+      },
+      "alt_labels": {
+        "de": "Vorbeugen",
+        "en": "Preliminary Action"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "11",
+        "hasAltshuller84Id": "11",
+        "Matrix2003Id": "11"
+      },
+      "glossary_notes": {
+        "en": "This principle should not be confused with preliminary counteraction that requires an opposing action."
+      },
+      "recommendations": [
+        {
+          "id": "tc:PreliminaryAction_1",
+          "description": {
+            "en": "Compensate the relatively low reliability of the object by means previously provided.",
+            "de": "Kompensiere die relativ geringe Zuverlässigkeit des Objektes durch vorher bereitgestellte Hilfsmittel.",
+            "ru": "Относительно низкая надежность объекта компенсируется ранее предоставленными средствами."
+          }
+        },
+        {
+          "id": "tc:PreliminaryAction_2",
+          "description": {
+            "en": "A device is foreseen for performing rescue and other emergency actions.",
+            "de": "Sieh eine Einrichtung zur Durchführung von Rettungs- und anderen Notfallmaßnahmen vor.",
+            "ru": "Заранее предусматривается устройство для выполнения спасательных и других аваририйных действий."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Equipotentiality",
+      "number": 12,
+      "labels": {
+        "en": "Equipotentiality",
+        "de": "Äquipotenzialität",
+        "ru": "Приём эквипотенциальности"
+      },
+      "alt_labels": {
+        "de": "Äquipotentieller Transport"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "12",
+        "hasAltshuller84Id": "12",
+        "Matrix2003Id": "12"
+      },
+      "glossary_notes": {
+        "en": "Within a computer, memory swapping helps create uniformity in the access of information.",
+        "": "There are three concepts that make up this principle and they can be used in combination or separately: \n* create associations with the system to support equal potential.\n* create uniform potential to achieve a system benefit.\n* establish contiguous relationships and associations."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Equipotentiality_1",
+          "description": {
+            "en": "Change the working conditions in such a way that the object can work with a constant energy potential, and has not to be raised or lowered.",
+            "de": "Verändere die Arbeitsbedingungen so, dass das Objekt mit konstantem Energiepotenzial arbeiten kann, z.B. nicht angehoben oder herabgelassen werden muss.",
+            "ru": "Рабочие условия должны быть изменены таким образом, чтобы объект мог работать с постоянным энергетическим потенциалом, его не нужно поднимать или опускать."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:InverseAction",
+      "number": 13,
+      "labels": {
+        "en": "The Other Way Around",
+        "de": "Funktionsumkehr",
+        "ru": "Приём Наоборот"
+      },
+      "alt_labels": {
+        "de": "Inversion",
+        "en": "Inverse Action"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "13",
+        "hasAltshuller84Id": "13",
+        "Matrix2003Id": "13"
+      },
+      "glossary_notes": {
+        "en": "This principle is focused on thinking of the opposite. In place of a direct action, the opposite action is implemented."
+      },
+      "recommendations": [
+        {
+          "id": "tc:InverseAction_1",
+          "description": {
+            "de": "Erziele statt der Wirkung, die durch die Bedingungen der Aufgabe vorgeschrieben wird, die umgekehrte Wirkung.",
+            "en": "Instead of the effect prescribed by the conditions of the task, achieve the reverse effect.",
+            "ru": "Вместо эффекта, предписанного условиями задачи, достигается обратный эффект."
+          }
+        },
+        {
+          "id": "tc:InverseAction_2",
+          "description": {
+            "en": "Put the object upside down or reverse it.",
+            "de": "Stelle das Objekt auf den Kopf bzw. kehre es um.",
+            "ru": "Перевернуть объект вверх ногами или другим способом наоборот."
+          }
+        },
+        {
+          "id": "tc:InverseAction_3",
+          "description": {
+            "de": "Gestalte den beweglichen Teil des Objektes oder des umgebenden Mediums unbeweglich, und den unbeweglichen beweglich.",
+            "en": "Make the moving part of the object or the surrounding medium immobile, and the immovable movable.",
+            "ru": "Сделай движущуюся часть объекта или окружающую среду неподвижной, а неподвижную - подвижной."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:SphericalShape",
+      "number": 14,
+      "labels": {
+        "en": "Spheroidality",
+        "de": "Prinzip der sphärischen Form",
+        "ru": "Приём сфероидальности"
+      },
+      "alt_labels": {
+        "en": "Ball Similarity"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "14",
+        "hasAltshuller84Id": "14",
+        "Matrix2003Id": "14"
+      },
+      "glossary_notes": {
+        "en": "arrangements (e.g., hierarchical) to more circular ones (e.g., graphs)."
+      },
+      "recommendations": [
+        {
+          "id": "tc:SphericalShape_1",
+          "description": {
+            "en": "From straight contours go to curved ones, from flat surfaces go to spherical ones.",
+            "de": "Gehe von geradlinigen Konturen zu gekrümmten, von ebenen Flächen zu sphärischen über.",
+            "ru": "От прямых контуров переходить к изогнутым, от плоских поверхностей к сферическим."
+          }
+        },
+        {
+          "id": "tc:SphericalShape_2",
+          "description": {
+            "de": "Gehe von einer geradlinigen Bewegung zur Rotation über.",
+            "en": "Move from the rectilinear motion to rotation.",
+            "ru": "От прямолинейного движения переходить к вращению."
+          }
+        },
+        {
+          "id": "tc:SphericalShape_3",
+          "description": {
+            "en": "Use rollers, balls, spirals.",
+            "de": "Verwende Rollen, Kugeln, Spiralen.",
+            "ru": "Используются ролики, шарики, спирали."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Dynamization",
+      "number": 15,
+      "labels": {
+        "en": "Dynamization",
+        "de": "Dynamisierung",
+        "ru": "Приём динамичности"
+      },
+      "alt_labels": {
+        "en": "Dynamics",
+        "de": "Prinzip der ständigen Anpassung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "15",
+        "hasAltshuller84Id": "15",
+        "Matrix2003Id": "15"
+      },
+      "glossary_notes": {
+        "en": "This principle focuses on change and adaptability. A system, state, or property is made ephemeral, temporary, moveable, adaptive, flexible, or changeable."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Dynamization_1",
+          "description": {
+            "de": "Falls das Objekt insgesamt unbeweglich ist, gestalte es beweglich (verstellbar).",
+            "en": "If the object as a whole is immobile, make it movable (adjustable).",
+            "ru": "Если объект в целом неподвижен, он должен стать подвижным (регулируемым)."
+          }
+        },
+        {
+          "id": "tc:Dynamization_2",
+          "description": {
+            "en": "Break down the object into parts that can be displaced or shifted.",
+            "de": "Zerlege das Objekt in Teile, die sich zueinander verstellen oder verschieben lassen.",
+            "ru": "Объект разбить на части, которые могут быть смещены или сдвинуты."
+          }
+        },
+        {
+          "id": "tc:Dynamization_3",
+          "description": {
+            "en": "Change the characteristics of the object (or the surrounding medium) to be optimal in each work step (adaptation).",
+            "de": "Verändere die Kennwerte des Objektes (oder des umgebenden Mediums) so, dass sie in jeder Arbeitsetappe optimal sind (Anpassung).",
+            "ru": "Характеристики объекта (или окружающей среды) должны меняться, чтобы быть оптимальными на каждом этапе работы (адаптация)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PartialOrExcessiveEffect",
+      "number": 16,
+      "labels": {
+        "en": "Slightly more, slightly less",
+        "de": "Prinzip der partiellen oder überschüssigen Wirkung",
+        "ru": "Приём частичного или избыточного действия"
+      },
+      "alt_labels": {
+        "en": "Partial or excessive effect",
+        "de": "Prinzip der nicht vollständigen Lösung"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "16",
+        "hasAltshuller84Id": "16",
+        "Matrix2003Id": "16"
+      },
+      "glossary_notes": {},
+      "recommendations": [
+        {
+          "id": "tc:PartialOrExcessiveEffect_1",
+          "description": {
+            "en": "If 100% of the required effect is difficult to achieve, then achieve a little less or a little bit more.",
+            "de": "Wenn 100% des erforderlichen Effekts schwer zu erzielen sind, erziele „ein bisschen weniger“ oder „ein bisschen mehr“.",
+            "ru": "Если 100% требуемого эффекта трудно достичь, то достичь немного меньше или немного больше."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:TransitionToAnotherDimension",
+      "number": 17,
+      "labels": {
+        "en": "Another Dimension",
+        "de": "Übergang in eine andere Dimension",
+        "ru": "Приём перехода в другое измерение"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller84Id": "17",
+        "Matrix2003Id": "17"
+      },
+      "glossary_notes": {
+        "en": "This change in dimension allows their undetected maturation."
+      },
+      "recommendations": [
+        {
+          "id": "tc:TransitionToAnotherDimension_1",
+          "description": {
+            "en": "Instead of arrangement in only a layer arrange objects in multiple layers. ",
+            "de": "Ordne die Objekte statt in nur einer Ebene in mehreren Ebenen angeordnet.",
+            "ru": "Вместо размещения только в один слой размещать объекты в нескольких слоях."
+          }
+        },
+        {
+          "id": "tc:TransitionToAnotherDimension_2",
+          "description": {
+            "de": "Stelle das Objekt geneigt auf.",
+            "en": "The object is inclined to be placed.",
+            "ru": "Объект размещать склонным образом."
+          }
+        },
+        {
+          "id": "tc:TransitionToAnotherDimension_3",
+          "description": {
+            "en": "Exploit the back of the given object.",
+            "de": "Nutze die Rückseite des gegebenen Objektes aus.",
+            "ru": "Использовать обратную сторону данного объекта."
+          }
+        },
+        {
+          "id": "tc:TransitionToAnotherDimension_4",
+          "description": {
+            "en": "Difficulties from object's motion on a line are eliminated when the object moves in two dimensions. Difficulties associated with the movement of objects on a plane are eliminated by the transition to three-dimensional space.",
+            "de": "Bei Schwierigkeiten der Bewegung eines Objektes längs einer Linie gehe zu zwei Dimensionen über, d.h. bewege es in einer Ebene. Analog werden Schwierigkeiten einer zweidimensionalen Bewegung von Objekten durch Übergang zum dreidimensionalen Raum beseitigt.",
+            "ru": "Трудности, возникающие в результате привязки движения объекта к линии, устраняются, когда объект перемещается в двух измерениях, то есть в плоскости. Трудности, связанные с перемещением объектов на плоскости устраняются при переходе в трехмерное пространство."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:MechanicalVibrations",
+      "number": 18,
+      "labels": {
+        "en": "Exploitation of mechanical vibrations",
+        "de": "Ausnutzung mechanischer Schwingungen",
+        "ru": "Приём использования механических колебаний"
+      },
+      "alt_labels": {
+        "en": "Resonance"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "18",
+        "Matrix2003Id": "18"
+      },
+      "glossary_notes": {
+        "en": "This principle is concerned with the use of vibration or oscillation to involve a regular, periodic variation in value about a mean."
+      },
+      "recommendations": [
+        {
+          "id": "tc:MechanicalVibrations_1",
+          "description": {
+            "en": "Use piezovibrators instead of mechanical ones.",
+            "de": "Verwende Piezovibratoren statt mechanischer Vibratoren.",
+            "ru": "Вместо механических вибраторов должны использоваться пьезовибраторы."
+          }
+        },
+        {
+          "id": "tc:MechanicalVibrations_2",
+          "description": {
+            "de": "Nutze Ultraschallschwingungen in Verbindung mit elektromagnetischen Feldern.",
+            "en": "Use ultrasonic vibrations in conjunction with electromagnetic fields.",
+            "ru": "Используйте ультразвуковые колебания в сочетании с электромагнитными полями."
+          }
+        },
+        {
+          "id": "tc:MechanicalVibrations_3",
+          "description": {
+            "de": "Versetze das Objekt in Schwingungen.",
+            "en": "Vibrate the object.",
+            "ru": "Объект должен вибрировать."
+          }
+        },
+        {
+          "id": "tc:MechanicalVibrations_4",
+          "description": {
+            "en": "Exploit the resonant frequency.",
+            "de": "Nutze Resonanzfrequenzen aus.",
+            "ru": "Собственная частота должна эксплуатироваться."
+          }
+        },
+        {
+          "id": "tc:MechanicalVibrations_5",
+          "description": {
+            "de": "Falls eine solche Bewegung bereits vorliegt, erhöhe ihre Frequenz bis hin zur Ultaschallfrequenz.",
+            "en": "If such a movement already exists, increase its frequency, up to the ultrasonic frequency.",
+            "ru": "Если такое движение уже существует, его частота должна быть увеличена до ультразвуковой."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PeriodicAction",
+      "number": 19,
+      "labels": {
+        "en": "Periodic action",
+        "de": "Periodische Wirkung",
+        "ru": "Приём периодического действия"
+      },
+      "alt_labels": {
+        "de": "Impuls-Arbeitsweise"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "19",
+        "hasAltshuller84Id": "19",
+        "Matrix2003Id": "19"
+      },
+      "glossary_notes": {
+        "en": "Variation can be introduced by changing the frequency or amplitude of the periodic action."
+      },
+      "recommendations": [
+        {
+          "id": "tc:PeriodicAction_1",
+          "description": {
+            "en": "Exploit the pauses between the pulses for another effect.",
+            "de": "Nutze die Pausen zwischen den Impulsen für eine andere Wirkung aus.",
+            "ru": "Паузы между импульсами должны использоваться для другого эффекта."
+          }
+        },
+        {
+          "id": "tc:PeriodicAction_2",
+          "description": {
+            "en": "From the continuous action go over to a periodic one (impulse action).",
+            "de": "Gehe von einer kontinuierlichen Wirkung zu einer periodischen (Impulswirkung) über.",
+            "ru": "Перейти от непрерывного действия к периодическому (импульсное действие)."
+          }
+        },
+        {
+          "id": "tc:PeriodicAction_3",
+          "description": {
+            "en": "If the effect is already periodic, change the periodicity.",
+            "de": "Wenn die Wirkung bereits periodisch erfolgt, ändere die Periodizität.",
+            "ru": "Если эффект уже периодический, периодичность должна быть изменена."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:ContinuityOfUsefulAction",
+      "number": 20,
+      "labels": {
+        "en": "Continuity of Useful Action",
+        "de": "Kontinuität der nützlichen Wirkung",
+        "ru": "Приём непрерывности полезного действия"
+      },
+      "alt_labels": {
+        "en": "Uninterrupted Useful Action"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "20",
+        "hasAltshuller84Id": "20",
+        "Matrix2003Id": "20"
+      },
+      "glossary_notes": {
+        "en": "On the other hand, the continuous action might not be of the system, but of the user of the system which would be the case with software."
+      },
+      "recommendations": [
+        {
+          "id": "tc:ContinuityOfUsefulAction_1",
+          "description": {
+            "de": "Die Funktion soll kontinuierlich erfolgen (alle Teile des Objektes sollen ständig mit gleichmäßiger Belastung arbeiten).",
+            "en": "The function should be continuous (all parts of the object should constantly work with equal load).",
+            "ru": "Функция должна быть непрерывной (все части объекта должны постоянно работать с одинаковой нагрузкой)."
+          }
+        },
+        {
+          "id": "tc:ContinuityOfUsefulAction_2",
+          "description": {
+            "en": "Prevent idle times and interruptions.",
+            "de": "Vermeide Leerläufe und Unterbrechungen.",
+            "ru": "Холостой ход и прерывания следует избегать."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:RushingThrough",
+      "number": 21,
+      "labels": {
+        "en": "Hurrying",
+        "de": "Durcheilen",
+        "ru": "Приём проскока"
+      },
+      "alt_labels": {
+        "en": "Rushing Through"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "21",
+        "hasAltshuller84Id": "21",
+        "Matrix2003Id": "21"
+      },
+      "glossary_notes": {
+        "en": "This principle is useful when overcoming something that goes wrong at one given speed."
+      },
+      "recommendations": [
+        {
+          "id": "tc:RushingThrough_1",
+          "description": {
+            "de": "Der Prozess oder einzelne seiner Etappen, z.B. schädliche oder gefährliche, werden mit hoher Geschwindigkeit durchlaufen.",
+            "en": "The process or any of its stages, such as harmful or dangerous, are done at high speed.",
+            "ru": "Процесс или любые его стадии, как вредные или опасные, должны проходить на большой скорости."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:TransformationOfHarmfulIntoUseful",
+      "number": 22,
+      "labels": {
+        "en": "Transformation of Harmful into Useful",
+        "de": "Umwandlung von Schädlichem in Nützliches",
+        "ru": "Приём превращения вредного в полезное"
+      },
+      "alt_labels": {
+        "en": "Turn Lemons into Lemonade"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "22",
+        "hasAltshuller84Id": "22",
+        "Matrix2003Id": "22"
+      },
+      "glossary_notes": {
+        "en": "The system must be examined for wasted materials, energy, information, functions, space, time, etc. to find the harmful factors. Once identified, they can be dealt with."
+      },
+      "recommendations": [
+        {
+          "id": "tc:TransformationOfHarmfulIntoUseful_1",
+          "description": {
+            "en": "Increase a harmful factor to such an extent that it ceases to be harmful.",
+            "de": "Verstärke einen schädlichen Faktor bis zu einem solchen Grade, dass er aufhört, schädlich zu sein.",
+            "ru": "Вредный фактор должен быть увеличен до такой степени, пока он перестает быть вредным."
+          }
+        },
+        {
+          "id": "tc:TransformationOfHarmfulIntoUseful_2",
+          "description": {
+            "de": "Beseitige einen schädlichen Faktor durch Überlagerung mit anderen schädlichen Faktoren.",
+            "en": "Eliminate a harmful factor by superimposing it on other harmful factors.",
+            "ru": "Вредный фактор следует устранить путем наложения его на другие вредные факторы."
+          }
+        },
+        {
+          "id": "tc:TransformationOfHarmfulIntoUseful_3",
+          "description": {
+            "de": "Nutze schädliche Faktoren – insbesondere die schädliche Einwirkung des Mediums – für die Erzielung eines positiven Effektes.",
+            "en": "Use harmful Factors - especially the harmful effects of the medium - for the achievement of a positive effect.",
+            "ru": "Вредные факторы - особенно вредные воздействия среды - должны использоваться для достижения положительного эффекта."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Feedback",
+      "number": 23,
+      "labels": {
+        "en": "Feedback",
+        "de": "Rückkopplung",
+        "ru": "Приём обратной связи"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller84Id": "23",
+        "Matrix2003Id": "23"
+      },
+      "glossary_notes": {
+        "en": "This output can be a useful or a harmful output."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Feedback_1",
+          "description": {
+            "de": "Führe eine Rückkopplung ein.",
+            "en": "Insert feedback.",
+            "ru": "Вставить обратную связь."
+          }
+        },
+        {
+          "id": "tc:Feedback_2",
+          "description": {
+            "de": "Falls eine Rückkopplung vorhanden ist, verändere diese.",
+            "en": "If there is feedback, change it.",
+            "ru": "Если есть обратная связь, измените её."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Mediator",
+      "number": 24,
+      "labels": {
+        "de": "Vermittler",
+        "en": "Mediator",
+        "ru": "Принцип посредника"
+      },
+      "alt_labels": {
+        "en": "Intermediary"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "24",
+        "Matrix2003Id": "24"
+      },
+      "glossary_notes": {
+        "en": "Mediators exist at interfaces, and they can manifest themselves in many ways."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Mediator_1",
+          "description": {
+            "de": "Binde das Objekt zeitweise an ein anderes leicht zu entfernendes Objekt.",
+            "en": "Connect the object temporarily to another easily removable object.",
+            "ru": "Объект должен быть связан с другим легко удаляемым объектом."
+          }
+        },
+        {
+          "id": "tc:Mediator_2",
+          "description": {
+            "de": "Nutze ein Zwischenobjekt, das die Wirkung überträgt, weitergibt oder auf sich nimmt.",
+            "en": "Use an intermediate object that transmits or absorbs the effect.",
+            "ru": "Используйте промежуточный объект, который передает или поглощает эффект."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:SelfService",
+      "number": 25,
+      "labels": {
+        "en": "Self-Service",
+        "de": "Selbstbedienung",
+        "ru": "Приём самообслуживания"
+      },
+      "alt_labels": {
+        "de": "Von-Selbst-Arbeitsweise"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "25",
+        "hasAltshuller84Id": "25",
+        "Matrix2003Id": "25"
+      },
+      "glossary_notes": {
+        "en": "This principle refers to the ability of an object or system to process related functions in conjunction with its primary function."
+      },
+      "recommendations": [
+        {
+          "id": "tc:SelfService_1",
+          "description": {
+            "de": "Nutze Abprodukte, z. B. Energie und Stoff.",
+            "en": "Use waste products, e.g. energy and material.",
+            "ru": "Использовать отходы, например, энергия и вещество."
+          }
+        },
+        {
+          "id": "tc:SelfService_2",
+          "description": {
+            "de": "Das Objekt bedient sich selbst oder führt Hilfs- und Reparaturmaßnahmen selbst aus.",
+            "en": "The object should be self-serving and carry out auxiliary and repair work itself.",
+            "ru": "Объект должен быть самообслуживаемым и сам выполнять вспомогательные и ремонтные работы."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Copying",
+      "number": 26,
+      "labels": {
+        "de": "Kopieren",
+        "en": "Copying",
+        "ru": "Пxринцип копирования"
+      },
+      "alt_labels": {
+        "de": "Arbeit mit Modellen"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "26",
+        "hasAltshuller84Id": "26",
+        "Matrix2003Id": "26"
+      },
+      "glossary_notes": {
+        "en": "Utilizing a copy can allow adjustments in scale and material."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Copying_1",
+          "description": {
+            "en": "Use simplified and cheap copies instead of an inaccessible, complicated, costly, difficult to handle or breakable object.",
+            "de": "Verwende vereinfachte und billige Kopien anstelle eines unzugänglichen, komplizierten, kostspieligen, schlecht handhabbaren oder zerbrechlichen Objektes.",
+            "ru": "Вместо недоступного, сложного, дорогостоящего, сложного в обращении или хрупкого объекта следует использовать упрощенные и дешевые копии."
+          }
+        },
+        {
+          "id": "tc:Copying_2",
+          "description": {
+            "de": "Ersetze das Objekt oder das System von Objekten durch optische Kopien (Abbildungen).",
+            "en": "Replace the object or system of objects by optical copies (illustrations).",
+            "ru": "Объект или система объектов должны быть заменены оптическими копиями (иллюстрациями)."
+          }
+        },
+        {
+          "id": "tc:Copying_3",
+          "description": {
+            "de": "Wenn optische Kopien verwendet werden, wechseln Sie zu Infrarot oder Ultraviolett (verwenden Sie eine geeignete, ungewöhnliche Beleuchtungs- und Betrachtungssituation).",
+            "en": "If optical copies are used, move to infrared or ultraviolet (Use an appropriate out of the ordinary illumination and viewing situation).",
+            "ru": "Если используются оптические копии, перейдите к инфракрасным или ультрафиолетовым (Используйте соответствующее нестандартное освещение и ситуацию просмотра)."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:InexpensiveShortLifeObject",
+      "number": 27,
+      "labels": {
+        "en": "Inexpensive short-living object instead of expensive longevity",
+        "de": "Billige Kurzlebigkeit statt teurer Langlebigkeit",
+        "ru": "Приём дешёвой недолговечности вместо дорогой долговечности"
+      },
+      "alt_labels": {
+        "en": "Cheap Disposable"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "27",
+        "hasAltshuller84Id": "27",
+        "Matrix2003Id": "27"
+      },
+      "glossary_notes": {
+        "en": "System and software engineering uses this principle in the development of prototypes that can help improve the actual system being created."
+      },
+      "recommendations": [
+        {
+          "id": "tc:InexpensiveShortLifeObject_1",
+          "description": {
+            "de": "Ersetze ein teures Objekt durch ein Sortiment billiger Objekte, wobei auf einige Qualitätseigenschaften, z. B. Langlebigkeit, verzichtet wird.",
+            "en": "Replace the expensive object by a range of cheap objects, with some quality features, such as longevity or service quality, being dispensed.",
+            "ru": "Дорогой объект должен быть заменен рядом дешевых объектов, с некоторыми уступками к качественным характеристикам, таким как долговечность."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:ReplacementOfMechanicalSchemes",
+      "number": 28,
+      "labels": {
+        "en": "Replacement of Mechanical Schemes",
+        "de": "Austausch mechanischer Wirkschemata",
+        "ru": "Приём замены механической схемы"
+      },
+      "alt_labels": {
+        "en": "Mechanics Substitution"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "28",
+        "Matrix2003Id": "28"
+      },
+      "glossary_notes": {
+        "en": "This principle deals with the substitution of interactions, devices, mechanisms, and systems with physical fields or other forms, actions, and states."
+      },
+      "recommendations": [
+        {
+          "id": "tc:ReplacementOfMechanicalSchemes_1",
+          "description": {
+            "en": "Use fields in conjunction with field-activated (e.g. ferromagnetic) particles",
+            "de": "Nutze die Felder in Kombination mit Ferromagnetteilchen.",
+            "ru": "Использовать поля в сочетании с ферромагнитными частицами."
+          }
+        },
+        {
+          "id": "tc:ReplacementOfMechanicalSchemes_2",
+          "description": {
+            "en": "Exploit electric, magnetic or electromagnetic fields for an interaction with the object.",
+            "de": "Nutze elektrische, magnetische bzw. elektromagnetische Felder für eine Wechselwirkung mit dem Objekt.",
+            "ru": "Использовать электрические, магнитные или электромагнитные поля для взаимодействия с объектом."
+          }
+        },
+        {
+          "id": "tc:ReplacementOfMechanicalSchemes_3",
+          "description": {
+            "en": "Change from immovable fields to moving ones, from constant fields to changing ones, from structureless to structured fields.",
+            "de": "Gehe von unbeweglichen Feldern zu bewegten über, von konstanten zu veränderlichen, von strukturlosen zu strukturierten Feldern.",
+            "ru": "Переходить от неподвижных полей к движущимся, от постоянных к меняющимся, от бесструктурных к структурированным полям."
+          }
+        },
+        {
+          "id": "tc:ReplacementOfMechanicalSchemes_4",
+          "description": {
+            "en": "Replace a mechanical means with a sensory (optical, acoustic, taste or smell) means.",
+            "de": "Ersetze ein mechanisches Mittel durch ein sensorisches (optisches, akustisches, geschmackliches oder geruchliches) Mittel.",
+            "ru": "Заменить механическое средство сенсорным (оптическим, акустическим, вкусовым или обонятельным) средством."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PneumaticOrHydraulicConstructions",
+      "number": 29,
+      "labels": {
+        "en": "Pneumatic or Hydraulic Constructions",
+        "de": "Anwendung pneumatischer oder hydraulischer Konstruktionen",
+        "ru": "Приём применения пневмо- и гидросооружений"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller73Id": "29",
+        "hasAltshuller84Id": "29",
+        "Matrix2003Id": "29"
+      },
+      "glossary_notes": {
+        "en": "This principle replaces a solid part of an object with gas or liquid (air or water commonly)."
+      },
+      "recommendations": [
+        {
+          "id": "tc:PneumaticOrHydraulicConstructions_1",
+          "description": {
+            "de": "Ersetze Feststoffteile des Objektes durch gasförmige oder flüssige, wie aufgeblasene oder mit Flüssigkeit gefüllte Teile, Luftkissen, hydrostatische oder hydroreaktive Teile.",
+            "en": "Replace heavy parts of the object by gaseous or liquid parts, such as inflated or liquid-filled parts, air cushions, hydrostatic or hydroreactive parts.",
+            "ru": "Вместо тяжелых частей объекта введите газообразные или жидкие части, такие как надутые или заполненные жидкостью части, воздушные подушки, гидростатические или гидрореактивные части."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:FlexibleCoversOrThinFilms",
+      "number": 30,
+      "labels": {
+        "en": "Flexible Shells or Thin Films",
+        "de": "Anwendung biegsamer Hüllen oder dünner Folien",
+        "ru": "Приём использования гибких оболочек или тонких плёнок"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller73Id": "30",
+        "hasAltshuller84Id": "30",
+        "Matrix2003Id": "30"
+      },
+      "glossary_notes": {
+        "en": "Wrappers (for functions or data) can also be considered as thin films or flexible membranes."
+      },
+      "recommendations": [
+        {
+          "id": "tc:FlexibleCoversOrThinFilms_1",
+          "description": {
+            "en": "Use flexible shells or thin films instead of the usual constructions.",
+            "de": "Verwende biegsame Hüllen und dünne Folien statt der üblichen Konstruktionen.",
+            "ru": "Вместо обычных конструкций должны использоваться гибкие оболочки и тонкие плёнки."
+          }
+        },
+        {
+          "id": "tc:FlexibleCoversOrThinFilms_2",
+          "description": {
+            "en": "Isolate the object from the surrounding medium by means of flexible shells and thin foil.",
+            "de": "Isoliere das Objekt mit Hilfe biegsamer Hüllen und dünner Folie vom umgebenden Medium.",
+            "ru": "Объект должен быть изолирован от окружающей среды с помощью гибких оболочек и тонкой плёнки."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PorousMaterials",
+      "number": 31,
+      "labels": {
+        "en": "Porous Materials",
+        "de": "Verwendung poröser Werkstoffe",
+        "ru": "Приём использования пористых материалов"
+      },
+      "alt_labels": {
+        "en": "Using Holes"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "31",
+        "Matrix2003Id": "31"
+      },
+      "glossary_notes": {
+        "en": "This principle can be utilized to increase air flow or achieve filtering."
+      },
+      "recommendations": [
+        {
+          "id": "tc:PorousMaterials_1",
+          "description": {
+            "de": "Führe das Objekt porös aus, oder benutze zusätzlich poröse Elemente (Einsatzstücke, Überzüge usw.).",
+            "en": "The object should be porous, or additional porous elements (inserts, coatings, etc.) should be used.",
+            "ru": "Объект должен быть пористым, или следует использовать дополнительные пористые элементы (вставки, покрытия и т. д.)."
+          }
+        },
+        {
+          "id": "tc:PorousMaterials_2",
+          "description": {
+            "en": "If the object is already porous, fill the pores with a suitable substance.",
+            "de": "Wenn das Objekt bereits porös ausgeführt ist, fülle die Poren mit einem geeigneten Stoff.",
+            "ru": "Если объект уже пористый, заполните поры подходящим веществом."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:ChangeColorAndTransparency",
+      "number": 32,
+      "labels": {
+        "en": "Color and Transparency Changes",
+        "de": "Veränderung von Farbe und Transparenz",
+        "ru": "Приём изменения окраски и прозрачности"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller73Id": "32",
+        "hasAltshuller84Id": "32",
+        "Matrix2003Id": "32"
+      },
+      "glossary_notes": {
+        "en": "State change or status can easily be represented by alteration of color, translucency, and or size."
+      },
+      "recommendations": [
+        {
+          "id": "tc:ChangeColorAndTransparency_1",
+          "description": {
+            "en": "For observing poorly visible objects or processes, use coloring additives.",
+            "de": "Nutze färbende Zuschläge zur Beobachtung schlecht sichtbarer Objekte oder Prozesse.",
+            "ru": "Для наблюдения плохо видимых предметов или процессов используйте красящие добавки."
+          }
+        },
+        {
+          "id": "tc:ChangeColorAndTransparency_2",
+          "description": {
+            "en": "Change the degree of transparency of the object or the surrounding medium.",
+            "de": "Verändere den Grad der Durchsichtigkeit des Objektes oder des umgebenden Mediums.",
+            "ru": "Степень прозрачности объекта или окружающей среды должна быть изменена."
+          }
+        },
+        {
+          "id": "tc:ChangeColorAndTransparency_3",
+          "description": {
+            "en": "Change the color of the object or the surrounding medium.",
+            "de": "Verändere die Farbe des Objektes oder des umgebenden Mediums.",
+            "ru": "Цвет объекта или окружающей среды должны быть изменены."
+          }
+        },
+        {
+          "id": "tc:ChangeColorAndTransparency_4",
+          "description": {
+            "en": "If such conditions are already applied, use flourescent material.",
+            "de": "Wenn solche Bedingungen bereits angewandt werden, setze Leuchtstoffe ein.",
+            "ru": "Если такие условия уже применяются, используйте люминофоры."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Homogeneity",
+      "number": 33,
+      "labels": {
+        "en": "Homogeneity",
+        "de": "Homogenität",
+        "ru": "Приём однородности"
+      },
+      "alt_labels": {
+        "de": "Gleichartigkeit"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "33",
+        "hasAltshuller84Id": "33",
+        "Matrix2003Id": "33"
+      },
+      "glossary_notes": {
+        "en": "These interactions can be through action, features, functions or objects."
+      },
+      "recommendations": [
+        {
+          "id": "tc:Homogeneity_1",
+          "description": {
+            "de": "Fertige Objekte, die mit dem gegebenen Objekt zusammenwirken, aus demselben Werkstoff oder einem Werkstoff mit annähernd gleichen Eigenschaften.",
+            "en": "Make objects that interact with the given object of the same material or a material with approximately the same characteristics.",
+            "ru": "Объекты, взаимодействующие с данным объектом, должны быть изготовлены из того же материала или материала с примерно такими же характеристиками."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:EliminationAndRegenerationOfParts",
+      "number": 34,
+      "labels": {
+        "en": "Elimination and Regeneration of Parts",
+        "de": "Beseitigung und Regenerierung von Teilen",
+        "ru": "Приём отброса и регенерации частей"
+      },
+      "alt_labels": {
+        "de": "Ballast abwerfen",
+        "en": "Discarding and Recovering Parts"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "34",
+        "hasAltshuller84Id": "34",
+        "Matrix2003Id": "34"
+      },
+      "glossary_notes": {
+        "en": "Rejecting is removing, discarding, dissolving, or evaporating, a part of an object or system that is no longer needed."
+      },
+      "recommendations": [
+        {
+          "id": "tc:EliminationAndRegenerationOfParts_1",
+          "description": {
+            "en": "Part of an object that has served its purpose or has become unusable is eliminated (dissolved, vaporized, or the like) or converted immediately during the operation.",
+            "de": "Teile eines Objektes, die ihren Zweck erfüllt haben oder unbrauchbar geworden ist, werden beseitigt (aufgelöst, verdampft o. ä.) oder unmittelbar im Arbeitsgang umgewandelt.",
+            "ru": "Часть объекта, которая выполнила свою задачу или стала непригодной для использования, устраняется (растворяется, испаряется и т. п.) или преобразуется непосредственно во время операции."
+          }
+        },
+        {
+          "id": "tc:EliminationAndRegenerationOfParts_2",
+          "description": {
+            "en": "Restore used parts of an object immediately during the operation.",
+            "de": "Stelle verbrauchte Teile eines Objektes unmittelbar im Arbeitsgang wieder her.",
+            "ru": "Отработанные части объекта восстанавливаются непосредственно во время операции."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:ChangePhysicalOrChemicalParameters",
+      "number": 35,
+      "labels": {
+        "en": "Changing physical or chemical parameters of an object",
+        "de": "Veränderung der physikalischen oder chemischen Parameter eines Objekts",
+        "ru": "Приём изменения физико-химических параметров объекта"
+      },
+      "alt_labels": {
+        "de": "Aggregatzustände und deren Übergänge beherrschen",
+        "en": "Parameter Changes"
+      },
+      "numbers": {
+        "hasAltshuller73Id": "35",
+        "hasAltshuller84Id": "35",
+        "Matrix2003Id": "35"
+      },
+      "glossary_notes": {},
+      "recommendations": [
+        {
+          "id": "tc:ChangePhysicalOrChemicalParameters_1",
+          "description": {
+            "en": "Change an object's physical state (e.g. to a gas, liquid, or solid)",
+            "de": "Veränderung des physikalischen Zustands eines Objekts (z. B. in ein Gas, eine Flüssigkeit oder einen Feststoff)",
+            "ru": "Изменение физического состояния объекта (например, превращение в газ, жидкость или твердое тело)"
+          }
+        },
+        {
+          "id": "tc:ChangePhysicalOrChemicalParameters_2",
+          "description": {
+            "en": "Changing the parameters of an object concerns not only substances, but also fields",
+            "de": "Das Ändern der Parameter eines Objekts betrifft nicht nur Substanzen, sondern auch Felder",
+            "ru": "Изменение параметров объекта касается не только вещест, но и полей"
+          }
+        },
+        {
+          "id": "tc:ChangePhysicalOrChemicalParameters_3",
+          "description": {
+            "en": "Change the concentration or consistency",
+            "de": "Änderung der Konzentration oder der Konsistenz",
+            "ru": "Изменить концентрацию или консистенцию"
+          }
+        },
+        {
+          "id": "tc:ChangePhysicalOrChemicalParameters_4",
+          "description": {
+            "en": "Change the degree of flexibility",
+            "de": "Ändern des Flexibilitätsgrads",
+            "ru": "Изменить степень гибкости"
+          }
+        },
+        {
+          "id": "tc:ChangePhysicalOrChemicalParameters_5",
+          "description": {
+            "en": "Change the temperature",
+            "de": "Ändern der Temperatur",
+            "ru": "Изменить температуру"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:PhaseTransition",
+      "number": 36,
+      "labels": {
+        "en": "Phase Transitions",
+        "de": "Anwendung von Phasenübergängen",
+        "ru": "Приём применения фазовых переходов"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller84Id": "36",
+        "Matrix2003Id": "36"
+      },
+      "glossary_notes": {
+        "en": "Phase transitions are accommodated by alteration of other properties of the material, alterations which include volume changes and altered heat capacity which can be captured for benefit to the system."
+      },
+      "recommendations": [
+        {
+          "id": "tc:PhaseTransition_1",
+          "description": {
+            "en": "Exploit phenomena occurring during phase transitions, e.g. change in volume, evolution or absorption of heat, etc.",
+            "de": "Nutze bei Phasenübergängen auftretenden Erscheinungen, z. B. Volumenänderung, Wärmeentwicklung oder -absorption usw.",
+            "ru": "Использовать явления, возникающие во время фазовых переходов, например, изменение объема, выделение или поглощение тепла и т. д."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:ThermalExpansion",
+      "number": 37,
+      "labels": {
+        "en": "Thermal Expansion",
+        "de": "Anwendung von Wärmeausdehnung",
+        "ru": "Приём применения термического расширения"
+      },
+      "alt_labels": {
+        "en": "Relative Change"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "37",
+        "Matrix2003Id": "37"
+      },
+      "glossary_notes": {
+        "en": "This principle uses the conversion of heat energy into mechanical energy."
+      },
+      "recommendations": [
+        {
+          "id": "tc:ThermalExpansion_1",
+          "description": {
+            "en": "Exploit the thermal expansion or compression of materials.",
+            "de": "Nutze die Wärmedehnung oder -verdichtung von Werkstoffen aus.",
+            "ru": "Следует использовать термическое расширение или сжатие материалов."
+          }
+        },
+        {
+          "id": "tc:ThermalExpansion_2",
+          "description": {
+            "de": "Nutze mehrere Werkstoffe mit unterschiedlicher Wärmedehnungszahl.",
+            "en": "Use several materials with different thermal expansion coefficients.",
+            "ru": "Использовать несколько материалов с различными коэффициентами теплового расширения."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:StrongOxidants",
+      "number": 38,
+      "labels": {
+        "en": "Application of strong oxidants",
+        "de": "Anwendung starker Oxidationsmittel",
+        "ru": "Приём применения сильных окислителей"
+      },
+      "alt_labels": {
+        "en": "Enriched Atmosphere"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "38",
+        "Matrix2003Id": "38"
+      },
+      "glossary_notes": {
+        "en": "Visualization is another catalyst for understanding."
+      },
+      "recommendations": [
+        {
+          "id": "tc:StrongOxidants_1",
+          "description": {
+            "de": "Ersetze normale atmosphärische Luft durch aktivierte.",
+            "en": "Replace normal atmospheric air by activated.",
+            "ru": "Заменить нормальный атмосферный воздух активированным."
+          }
+        },
+        {
+          "id": "tc:StrongOxidants_2",
+          "description": {
+            "de": "Ersetze die aktivierte Luft durch Sauerstoff.",
+            "en": "Replace the activated air by oxygen.",
+            "ru": "Заменить активированный воздух кислородом."
+          }
+        },
+        {
+          "id": "tc:StrongOxidants_3",
+          "description": {
+            "en": "Expose air or oxygen to ionizing radiation.",
+            "de": "Setze Luft oder Sauerstoff der Einwirkung ionisierender Strahlung aus.",
+            "ru": "Воздух или кислород должны подвергаться воздействию ионизирующего излучения."
+          }
+        },
+        {
+          "id": "tc:StrongOxidants_4",
+          "description": {
+            "en": "Use ozonated oxygen.",
+            "de": "Verwende ozonierten Sauerstoff.",
+            "ru": "Используйте озонированный кислород."
+          }
+        },
+        {
+          "id": "tc:StrongOxidants_5",
+          "description": {
+            "de": "Ersetze ozonierten oder ionisierten Sauerstoff durch Ozon.",
+            "en": "Replace ozonated or ionized oxygen with ozone.",
+            "ru": "Заменить озонированный или ионизированный кислород озоном."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:InertMedium",
+      "number": 39,
+      "labels": {
+        "en": "Inert medium",
+        "de": "Verwendung eines inerten Mediums",
+        "ru": "Приём применения инертной среды"
+      },
+      "alt_labels": {
+        "en": "Calmed Atmosphere"
+      },
+      "numbers": {
+        "hasAltshuller84Id": "39",
+        "Matrix2003Id": "39"
+      },
+      "glossary_notes": {
+        "en": "This is often achieved through shielding."
+      },
+      "recommendations": [
+        {
+          "id": "tc:InertMedium_1",
+          "description": {
+            "de": "Ersetze das übliche Medium durch ein reaktionsträgeres.",
+            "en": "Replace the usual medium by a less responsive one.",
+            "ru": "Обычную среду заменить на более инертную."
+          }
+        },
+        {
+          "id": "tc:InertMedium_2",
+          "description": {
+            "en": "Carry out the process in a vacuum.",
+            "de": "Führe den Prozess im Vakuum durch.",
+            "ru": "Процесс должен проводиться в вакууме."
+          }
+        },
+        {
+          "id": "tc:InertMedium_3",
+          "description": {
+            "de": "Hinzufügen neutraler Teile oder inerter Zusatzstoffe zu einem Objekt.",
+            "en": "Add neutral parts, or inert additives to an object.",
+            "ru": "Добавлять нейтральные части или инертные добавки к объекту."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:CompositeMaterials",
+      "number": 40,
+      "labels": {
+        "en": "Composite Materials",
+        "de": "Verwendung von Verbundstoffen",
+        "ru": "Приём применения составных материалов"
+      },
+      "alt_labels": {},
+      "numbers": {
+        "hasAltshuller84Id": "40",
+        "Matrix2003Id": "40"
+      },
+      "glossary_notes": {
+        "en": "This principle is the opposite of homogeneity."
+      },
+      "recommendations": [
+        {
+          "id": "tc:CompositeMaterials_1",
+          "description": {
+            "en": "Convert simple substances into composite ones.",
+            "de": "Gehe von einfachen Stoffen zu zusammengesetzten Stoffen über.",
+            "ru": "Однородные вещества должны быть заменены составными."
+          }
+        }
+      ]
+    },
+    {
+      "id": "tc:Consolidation",
+      "number": null,
+      "labels": {
+        "en": "Consolidation"
+      },
+      "alt_labels": {},
+      "numbers": {},
+      "glossary_notes": {
+        "en": "While consolidation implies colocation, it can also be done by making time homogeneous or making operations contiguous."
+      },
+      "recommendations": []
+    },
+    {
+      "id": "tc:NoPrinciple",
+      "number": null,
+      "labels": {
+        "de": "Keine Empfehlung in der Matrix.",
+        "en": "No recommendation within the matrix.",
+        "ru": "Нет рекомендаций в матрице."
+      },
+      "alt_labels": {},
+      "numbers": {},
+      "glossary_notes": {},
+      "recommendations": []
+    },
+    {
+      "id": "tc:TransformationOfProperties",
+      "number": null,
+      "labels": {
+        "en": "Transformation of Properties"
+      },
+      "alt_labels": {},
+      "numbers": {},
+      "glossary_notes": {
+        "en": "Transforming or changing a property can accommodate useful benefits."
+      },
+      "recommendations": []
+    }
+  ],
+  "standards": [
+    {
+      "id": "S_0",
+      "labels": {
+        "de": "Das Wurzelkonzept",
+        "en": "The Root Concept",
+        "ru": "Концепция корня"
+      },
+      "altshuller_labels": {},
+      "examples": [],
+      "narrower": [],
+      "broader": []
+    },
+    {
+      "id": "S_1",
+      "labels": {
+        "de": "Aufbau und Zerlegung vollständiger SF-Modelle",
+        "en": "Construction and deconstruction of complete su-field models",
+        "ru": "Построение и разрушение вепольных систем"
+      },
+      "altshuller_labels": {
+        "ru": "Построение и разрушение вепольных систем"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_0"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_11",
+      "labels": {
+        "de": "Aufbau von SF-Modellen",
+        "en": "Building su-field models",
+        "ru": "Синтез веполей"
+      },
+      "altshuller_labels": {
+        "ru": "Синтез веполей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_1"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_111",
+      "labels": {
+        "en": "Complete an incomplete su-field model",
+        "de": "Vervollständige ein unvollständiges Stoff-Feld-Modell",
+        "ru": "Заполнить модель поля неполного вещества"
+      },
+      "altshuller_labels": {
+        "ru": "Синтез веполя"
+      },
+      "examples": [
+        [
+          "en",
+          "To separate air or water (S1) from solid particles (S2), centrifuge (F, centrifugal force)."
+        ],
+        [
+          "de",
+          "Um Luft oder Wasser (S1) von festen Partikeln (S2) abzutrennen, wird zentrifugiert (F, Zentrifugalkraft)."
+        ],
+        [
+          "ru",
+          "Для отделения воздуха или воды (S1) от твердых частиц (S2), центрифуга (F, центробежная сила)."
+        ]
+      ],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_112",
+      "labels": {
+        "en": "If additives can be added internally, complete",
+        "de": "Wenn sich Additive intern zufügen lassen, vervollständige",
+        "ru": "Если добавки можно добавлять изнутри, заполните"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к внутреннему комплексному веполю"
+      },
+      "examples": [
+        [
+          "de",
+          "Kleine Flüssigkeitstropfen lassen sich leicht durch Zugabe eines Fluoreszenzfarbstoffes detektieren."
+        ],
+        [
+          "en",
+          "Small drops of liquid are easily detected by adding a fluorescent dye."
+        ],
+        [
+          "ru",
+          "Маленькие капли жидкости легко обнаруживаются при добавлении флуоресцентного красителя."
+        ]
+      ],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_113",
+      "labels": {
+        "en": "If additives can be added externally, complete it with",
+        "de": "Wenn sich Additive extern zufügen lassen, vervollständige damit",
+        "ru": "Если добавки можно добавлять извне, дополните их словом"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к внешнему комплексному веполю"
+      },
+      "examples": [
+        [
+          "en",
+          "Gas leak detection by soap spray from the outside onto a pipe."
+        ],
+        [
+          "de",
+          "Gasleck-Detektion durch Seifenspray von außen auf ein Rohr."
+        ],
+        [
+          "ru",
+          "Обнаружение утечки газа с помощью мыльного спрея снаружи на трубу."
+        ]
+      ],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_114",
+      "labels": {
+        "de": "Nutze Ressourcen zur Vervollständigung",
+        "en": "Use resources to complete",
+        "ru": "Использовать ресурсы для завершения"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к веполю на внешней среде"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_115",
+      "labels": {
+        "en": "Create more resources by changing the system environment",
+        "de": "Erzeuge weitere Ressourcen durch Veränderung der Systemumgebung",
+        "ru": "Создавать больше ресурсов путем изменения системной среды"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к веполю на внешней среде с добавками"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_116",
+      "labels": {
+        "de": "Nutze überschüssige Aktionen zur Vervollständigung und eliminiere den Überschuß",
+        "en": "Use Excessive Action to Complete and Eliminate Excess",
+        "ru": "Использовать чрезмерное действие для завершения и устранения избыточного"
+      },
+      "altshuller_labels": {
+        "ru": "Минимальный режим действия на вещество"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_117",
+      "labels": {
+        "en": "If the excess action is harmful, try to redirect it to another component in the system",
+        "de": "Ist die überschüssige Aktion schädlich, dann versuche sie auf eine andere Komponente im System zu lenken",
+        "ru": "Если избыточное действие вредно, попробуйте перенаправить его на другой компонент в системе"
+      },
+      "altshuller_labels": {
+        "ru": "Максимальный режим действия на вещество"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_118",
+      "labels": {
+        "de": "Führe zur Komplettierung lokal schützende Substanzen ein",
+        "en": "Implement local protective substances for completion",
+        "ru": "Внедрить местные защитные вещества для завершения"
+      },
+      "altshuller_labels": {
+        "ru": "Избирательно-максимальный режим"
+      },
+      "examples": [
+        [
+          "de",
+          "Glasampullen werden beim Zuschmelzen in einem Wasserbad von unten her gekühlt, um Überhitzung des thermisch empfindlichen Inhalts zu vermeiden."
+        ],
+        [
+          "en",
+          "Glass ampoules are cooled from below when melted in a water bath to avoid overheating the thermally sensitive contents."
+        ],
+        [
+          "ru",
+          "Стеклянные ампулы охлаждают снизу при расплавлении на водяной бане, чтобы избежать перегрева термочувствительного содержимого."
+        ]
+      ],
+      "narrower": [
+        ":S_11"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_12",
+      "labels": {
+        "en": "Dissecting Fabric Field Models",
+        "de": "Zerlegung von Stoff-Feld-Modellen",
+        "ru": "Рассеяние полевых моделей ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Разрушение веполей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_1"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_121",
+      "labels": {
+        "en": "Eliminate Adverse Interactions by Introducing a Third Substance S3",
+        "de": "Eliminiere schädliche Interaktionen durch Einführung eines dritten Stoffes S3",
+        "ru": "Устранить нежелательные взаимодействия путем введения третьего вещества S3"
+      },
+      "altshuller_labels": {
+        "ru": "Устранение вредной связи введением постороннего вещества"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_12"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_122",
+      "labels": {
+        "en": "Eliminate harmful interactions by introducing a third substance S3, where S3 can be a modification of the two substances S1 and / or S2 present",
+        "de": "Eliminiere schädliche Interaktionen durch Einführung eines dritten Stoffes S3, wobei S3 eine Modifikation der beiden vorhandenen Stoffe S1 und/oder S2 sein kann",
+        "ru": "Устранить вредные взаимодействия путем введения третьего вещества S3, где S3 может быть модификацией двух присутствующих веществ S1 и / или S2"
+      },
+      "altshuller_labels": {
+        "ru": "Устранение вредной связи видоизменением имеющихся веществ"
+      },
+      "examples": [
+        [
+          "de",
+          "Die oberflächliche Zerstörung von Rümpfen bei Schnellbooten durch Kavitation des Wassers kann durch Kühlung des Rumpfes und Ausbildung einer Eisschicht vermieden werden."
+        ],
+        [
+          "en",
+          "The superficial destruction of hulls in speedboats by cavitation of the water can be avoided by cooling the hull and forming a layer of ice."
+        ],
+        [
+          "ru",
+          "Поверхностного разрушения корпусов скоростных катеров путем кавитации воды можно избежать, охлаждая корпус и формируя слой льда."
+        ]
+      ],
+      "narrower": [
+        ":S_12"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_123",
+      "labels": {
+        "de": "Lenke die schädliche Wirkung auf einen weniger wichtigen Stoff S3 z.B.: Wände von Behältern (S1), in denen Wasser (S2) gefriert, werden mit elastischen Materialien (S3) ausgekleidet, um die thermische Ausdehnung abzufangen und ein Beschädigen der Behälterwand auszuschließen.",
+        "en": "Reduce the harmful effect on a less important substance S3 eg: Walls of containers (S1) where water (S2) freezes lined with elastic materials (S3) to absorb the thermal expansion and to prevent damaging the container wall. ",
+        "ru": "Уменьшить вредное воздействие на менее важное вещество S3, например: стены контейнеров (S1), где вода (S2) замерзает облицованы эластичными материалами (S3) для поглощения теплового расширения и предотвращения повреждения стенки контейнера. "
+      },
+      "altshuller_labels": {
+        "ru": "Оттягивание вредного действия поля"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_12"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_124",
+      "labels": {
+        "de": "Führe ein neues Feld zur Kompensation schädlicher Effekte ein",
+        "en": "Introduce a new field to compensate for harmful effects",
+        "ru": "Введите новое поле для компенсации вредных воздействий"
+      },
+      "altshuller_labels": {
+        "ru": "Противодействие вредным связям с помощью поля"
+      },
+      "examples": [
+        [
+          "en",
+          "For pollination of flowers an air current is used, which unfortunately also causes the flowers to close, eliminating this negative effect by electrostatically charging the flowers which keeps them open. "
+        ],
+        [
+          "de",
+          "Zur Bestäubung von Blumen wird eine Luftströmung eingesetzt, die leider auch zum Schließen der Blüten führt. Diesen negativen Effekt eliminiert man durch elektrostatische Aufladung der Blüten, wodurch sie offen bleiben."
+        ],
+        [
+          "ru",
+          "Для опыления цветов используется воздушный поток, который, к сожалению, также вызывает закрытие цветов, устраняя этот негативный эффект за счет электростатической зарядки цветов который держит их открытыми. "
+        ]
+      ],
+      "narrower": [
+        ":S_12"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_125",
+      "labels": {
+        "de": "Nutze die Möglichkeit, Magnetfelder ein- und ausschalten zu können",
+        "en": "Take the opportunity to turn magnetic fields on and off",
+        "ru": "Воспользуйтесь возможностью включать и выключать магнитные поля"
+      },
+      "altshuller_labels": {
+        "ru": "\"Отключение\" магнитных связей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_12"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_2",
+      "labels": {
+        "en": "Enhancing Fabric Field Models",
+        "de": "Verbesserung von Stoff-Feld-Modellen",
+        "ru": "Улучшение полевых моделей тканей"
+      },
+      "altshuller_labels": {
+        "ru": "Развитие вепольных систем"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_0"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_21",
+      "labels": {
+        "en": "Transitioning to More Complex Fabric Field Models",
+        "de": "Übergang zu komplexeren Stoff-Feld-Modellen",
+        "ru": "Переход к более сложным моделям полевых структур"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к сложным веполям"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_2"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_211",
+      "labels": {
+        "en": "Link Multiple Fabric Field Models",
+        "de": "Verkette mehrere Stoff-Feld-Modelle",
+        "ru": "Связать несколько полевых моделей матрицы"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к цепному веполю"
+      },
+      "examples": [
+        [
+          "en",
+          "Hilti principle, drive beats on heavy intermediate chisel, this on the actual chisel, this on the rock to be smashed (= impulse transmission and Reinforcement over several stages). "
+        ],
+        [
+          "de",
+          "Hilti-Prinzip, Antrieb schlägt auf schweren Zwischenmeißel, dieser auf den eigentlichen Meißel, dieser auf den zu zerschlagenden Fels (= Impuls-Übertragung und -Verstärkung über mehrere Stufen)."
+        ],
+        [
+          "ru",
+          "Принцип Hilti, приводные удары по тяжелому промежуточному долоту, это на фактическом долоте, это на скале, которая будет разбита (= импульсная передача и Армирование в несколько этапов). "
+        ]
+      ],
+      "narrower": [
+        ":S_21"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_212",
+      "labels": {
+        "en": "Double a Cloth-Field Model",
+        "de": "Verdopple ein Stoff-Feld-Modell",
+        "ru": "Двойная модель поля ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к двойному веполю"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_21"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_22",
+      "labels": {
+        "en": "Further Development of a Substance Field Model",
+        "de": "Weiterentwicklung eines Stoff-Feld-Modells",
+        "ru": "Дальнейшая разработка модели поля вещества"
+      },
+      "altshuller_labels": {
+        "ru": "Форсирование веполей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_2"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_221",
+      "labels": {
+        "en": "Put in better taxable fields",
+        "de": "Setze besser steuerbare Felder ein",
+        "ru": "Поместите в более облагаемые налогом поля"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к более управляемым полям"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_222",
+      "labels": {
+        "en": "Fragment S2",
+        "de": "Fragmentiere S2",
+        "ru": "Фрагмент S2"
+      },
+      "altshuller_labels": {
+        "ru": "Дробление инструмента"
+      },
+      "examples": [
+        [
+          "en",
+          "Knife - Knife with serration - Mirkowellenschliff - targeted roughened blade."
+        ],
+        [
+          "de",
+          "Messer - Messer mit Zahnung - Mirkowellenschliff - gezielt angerauhte Klinge."
+        ],
+        [
+          "ru",
+          "Нож - нож с зазубринами - Mirkowellenschliff - направленный шероховатый клинок."
+        ]
+      ],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_223",
+      "labels": {
+        "de": "Setze Kapillaren und poröse Stoffe ein",
+        "en": "Use Capillaries and Porous Substances",
+        "ru": "Использование капилляров и пористых веществ"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к капиллярно-пористому веществу"
+      },
+      "examples": [
+        [
+          "de",
+          "Mehrere kleine Düsen dosieren Klebstoff präziser als eine große Öffnung."
+        ],
+        [
+          "en",
+          "Several small nozzles dose glue more precisely than a large opening."
+        ],
+        [
+          "ru",
+          "Несколько маленьких насадок дозируют клей более точно, чем большое отверстие"
+        ]
+      ],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_224",
+      "labels": {
+        "de": "Erhöhe den Grad der Dynamik",
+        "en": "Increase the degree of dynamism",
+        "ru": "Увеличить степень динамизма"
+      },
+      "altshuller_labels": {
+        "ru": "Динамизация веполя"
+      },
+      "examples": [
+        [
+          "en",
+          "Dividing a door leaf into several flexibly connected segments, roller shutter, shutters."
+        ],
+        [
+          "de",
+          "Unterteilen eines Türblattes in mehrere flexibel verbundene Segmente, Rolltor, Rolladen."
+        ],
+        [
+          "ru",
+          "Разделение полотна ворот на несколько гибко соединенных сегментов, рольставни, жалюзи."
+        ]
+      ],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_225",
+      "labels": {
+        "en": "Structured Fields",
+        "de": "Strukturierte Felder",
+        "ru": "Структурированные поля"
+      },
+      "altshuller_labels": {
+        "ru": "Структуризация поля"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_226",
+      "labels": {
+        "en": "Structured fabrics",
+        "de": "Strukturierte Stoffe",
+        "ru": "Структурированные ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Структуризация вещества"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_22"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_23",
+      "labels": {
+        "en": "Rhythm Coordination",
+        "de": "Rhythmus-Koordination",
+        "ru": "Координация ритма"
+      },
+      "altshuller_labels": {
+        "ru": "Форсирование согласования ритмики"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_2"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_231",
+      "labels": {
+        "de": "Bringe den Rhythmus (die Frequenz) des einwirkenden Feldes in Übereinstimmung (oder gezielte Nicht-Übereinstimmung mit einem der beiden Stoffe)",
+        "en": "Match the rhythm (frequency) of the applied field (or deliberate non-conformity with either of the two substances)",
+        "ru": "Сопоставить ритм (частоту) прикладного поля (или преднамеренное несоответствие с любым из двух веществ)"
+      },
+      "altshuller_labels": {
+        "ru": "Согласование ритмики поля и изделия (или инструмента)"
+      },
+      "examples": [
+        [
+          "de",
+          "Bei der Massage versucht man, den Rhythmus der äußeren Einwirkung mit dem Puls des Patienten in Übereinstimmung zu bringen.z. B.: Gezielte Asymmetrie in Getrieben verhindert laute Geräusche bzw. starke Eigenresonanz."
+        ],
+        [
+          "en",
+          "During the massage, you try to match the rhythm of the external impact with the pulse of the patient, such as: targeted asymmetry in gears prevents loud noises or strong self-resonance. "
+        ],
+        [
+          "ru",
+          "Во время массажа вы пытаетесь согласовать ритм внешнего воздействия с пульсом пациента, например: целевая асимметрия в передачах предотвращает громкие шумы или сильный резонанс. "
+        ]
+      ],
+      "narrower": [
+        ":S_23"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_232",
+      "labels": {
+        "de": "Synchronisiere den Rhythmus, die Frequenz von Feldern",
+        "en": "Synchronize the rhythm, the frequency of fields",
+        "ru": "Синхронизировать ритм, частоту полей"
+      },
+      "altshuller_labels": {
+        "ru": "Согласование ритмики используемых полей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_23"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_233",
+      "labels": {
+        "en": "Bring independent actions into rhythmic connection",
+        "de": "Bringe unabhängige Aktionen in rhythmischen Zusammenhang",
+        "ru": "Ввести независимые действия в ритмическую связь"
+      },
+      "altshuller_labels": {
+        "ru": "Согласование несовместимых или ранее независимых действий"
+      },
+      "examples": [
+        [
+          "de",
+          "Nutze die Pausen im Ablauf einer nützlichen Funktion, um eine andere Funktion auszuführen, beispielsweise eine Mess- oder Regelaktion."
+        ],
+        [
+          "en",
+          "Use the pauses in a useful function to perform another function, such as a measurement or rule action."
+        ],
+        [
+          "ru",
+          "Используйте паузы в полезной функции для выполнения другой функции, такой как измерение или действие правила."
+        ]
+      ],
+      "narrower": [
+        ":S_23"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_24",
+      "labels": {
+        "en": "Complex Enhanced Fabric Field Models",
+        "de": "Komplex verbesserte Stoff-Feld-Modelle",
+        "ru": "Сложные усовершенствованные полевые модели матрицы"
+      },
+      "altshuller_labels": {
+        "ru": "Феполи (Комплексно-форсированные веполи)"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_2"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_241",
+      "labels": {
+        "de": "Nutze ferromagnetische Stoffe und Magnetfelder",
+        "en": "Use ferromagnetic materials and magnetic fields",
+        "ru": "Использовать ферромагнитные материалы и магнитные поля"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к \"протофеполю\""
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_2410",
+      "labels": {
+        "de": "Stimme die Rhythmen ab",
+        "en": "Void the rhythms",
+        "ru": "Пустые ритмы"
+      },
+      "altshuller_labels": {
+        "ru": "Согласование ритмики в феполе"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_2411",
+      "labels": {
+        "de": "Nutze elektrische Felder",
+        "en": "Use Electric Fields",
+        "ru": "Использовать электрические поля"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к эполю - веполю с взаимодействующими токами"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_2412",
+      "labels": {
+        "de": "Nutze Elektrorheologie",
+        "en": "Use Electrorheology",
+        "ru": "Использовать электрореологию"
+      },
+      "altshuller_labels": {
+        "ru": "Использование электрореологической жидкости"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_242",
+      "labels": {
+        "de": "Nutze ferromagnetische Partikel, Granulate, Pulver",
+        "en": "Use ferromagnetic particles, granules, powders",
+        "ru": "Используйте ферромагнитные частицы, гранулы, порошки"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к феполю"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_243",
+      "labels": {
+        "de": "Nutze ferromagnetische Flüssigkeiten",
+        "en": "Use ferromagnetic fluids",
+        "ru": "Использовать ферромагнитные жидкости"
+      },
+      "altshuller_labels": {
+        "ru": "Использование магнитной жидкости"
+      },
+      "examples": [
+        [
+          "en",
+          "Ferromagnetic particles suspended in water, kerosene, etc."
+        ],
+        [
+          "de",
+          "Ferromagnetische Partikel, die in Wasser, Kerosion etc. suspendiert sind."
+        ],
+        [
+          "ru",
+          "Ферромагнитные частицы, взвешенные в воде, керосине и т. д."
+        ]
+      ],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_244",
+      "labels": {
+        "de": "Nutze Kapillar-Strukturen in Zusammensetzung mit Ferromagnetismus",
+        "en": "Use Capillary Structures in Composition with Ferromagnetism",
+        "ru": "Использование капиллярных структур в сочетании с ферромагнетизмом"
+      },
+      "altshuller_labels": {
+        "ru": "Использование капиллярно-пористой структуры феполя"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_245",
+      "labels": {
+        "de": "Nutze komplexe ferromagnetische SFM, beispielsweise externe Magnetfelder, ferromagnetische Additive etc.",
+        "en": "Use complex ferromagnetic SFMs, such as external magnetic fields, ferromagnetic additives, etc.",
+        "ru": "Используйте сложные ферромагнитные SFM, такие как внешние магнитные поля, ферромагнитные добавки и т. д."
+      },
+      "altshuller_labels": {
+        "ru": "Переход к комплексному феполю"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_246",
+      "labels": {
+        "de": "Führe Ferromagnetismus in das Systemumfeld ein und nutze daraus resultierende Effekte.",
+        "en": "Introduce ferromagnetism into the system environment and exploit the resulting effects.",
+        "ru": "Внедрить ферромагнетизм в системную среду и использовать полученные эффекты"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к феполю на внешней среде"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_247",
+      "labels": {
+        "en": "Improve the controllability of ferromagnetic systems by using the effects database",
+        "de": "Verbessere die Kontrollierbarkeit ferromagnetischer Systeme durch Nutzen der Effekte-Datenbank",
+        "ru": "Улучшить управляемость ферромагнитных систем с помощью базы данных эффектов"
+      },
+      "altshuller_labels": {
+        "ru": "Использование физэффектов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_248",
+      "labels": {
+        "de": "Erhöhe den Grad an Dynamik in einem komplexen Stoff-Feld-Modell",
+        "en": "Increase the level of dynamics in a complex fabric-field model",
+        "ru": "Повышение уровня динамики в сложной модели поля ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Динамизация феполя"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_249",
+      "labels": {
+        "en": "Structure and Subdivide Fields and Substances into Complex Fabric Field Models",
+        "de": "Strukturiere und unterteile Felder und Stoffe in komplexe Stoff-Feld-Modelle",
+        "ru": "Структурировать и подразделять поля и вещества на сложные полевые модели тканей"
+      },
+      "altshuller_labels": {
+        "ru": "Структуризация феполя"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_24"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_3",
+      "labels": {
+        "en": "Transition to Super and Subsystem (Macro and Microlevel)",
+        "de": "Übergang ins Super- und Subsystem (Makro- und Mikrolevel)",
+        "ru": "Переход на супер и подсистему (макро- и микроуровень)"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к надсистеме и на микроуровень"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_0"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_31",
+      "labels": {
+        "en": "Transition to Bi- and Poly-Systems",
+        "de": "Übergang zu Bi- und Poly-Systemen",
+        "ru": "Переход на би- и поли-системы"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к бисистемам и полисистемам"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_3"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_311",
+      "labels": {
+        "en": "Combine Systems with Bi- and Poly Systems in the Supersystem",
+        "de": "Kombiniere Systeme zu Bi- und Poly-Systemen im Obersystem",
+        "ru": "Объединение систем с двух- и поли-системами"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к бисистемам и полисистемам"
+      },
+      "examples": [
+        [
+          "en",
+          "To process the edges of thin glass plates, several plates are stacked together to form a stable stack."
+        ],
+        [
+          "de",
+          "Um die Kanten dünner Glasplatten zu bearbeiten, werden mehrere Platten übereinander zu einem stabilen Stapel zusammengefügt."
+        ],
+        [
+          "ru",
+          "Для обработки краев тонких стеклянных пластин несколько пластин складываются вместе, образуя устойчивую стопку."
+        ]
+      ],
+      "narrower": [
+        ":S_31"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_312",
+      "labels": {
+        "en": "Create or intensify the links between the individual elements in bi and poly systems",
+        "de": "Schaffe oder intensiviere die Verbindungen zwischen den Einzelelementen in Bi- und Poly-Systemen",
+        "ru": "Создание или усиление связей между отдельными элементами в двух- и поли-системах"
+      },
+      "altshuller_labels": {
+        "ru": "Развитие связей в бисистемах и полисистемах"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_312"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_313",
+      "labels": {
+        "en": "Improve the Efficiency of Bi- and Poly Systems by Increasing the Distinction of Individual Components",
+        "de": "Verbessere die Effizienz von Bi- und Poly-Systemen durch Vergrößerung des Unterschiedes einzelner Komponenten",
+        "ru": "Повышение эффективности би- и поли-систем путем увеличения различий отдельных компонентов"
+      },
+      "altshuller_labels": {
+        "ru": "Увеличение различия между элементами бисистем и полисистем"
+      },
+      "examples": [
+        [
+          "en",
+          "Similar components (individual pencils of different colors) are enhanced into different components (a set of drawing instruments) and eventually become combinations of conflicting functions (pencil with eraser). "
+        ],
+        [
+          "de",
+          "Ähnliche Komponenten (einzelne Bleistifte verschiedener Farben) werden verbessert zu verschiedenen Komponenten (ein Satz an Zeicheninstrumenten) und werden schließlich zu Kombinationen gegensätzlicher Funktionen (Bleistift mit Radierer)."
+        ],
+        [
+          "ru",
+          "Подобные компоненты (отдельные карандаши разных цветов) превращаются в разные компоненты (набор инструментов для рисования) и в конечном итоге становятся комбинациями конфликтующих функций (карандаш с ластиком). "
+        ]
+      ],
+      "narrower": [
+        ":S_31"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_314",
+      "labels": {
+        "en": "Simplifying Bi and Poly Systems by Eliminating Superfluous, Redundant or Similar Components",
+        "de": "Vereinfache Bi- und Poly-Systeme durch Elimination überflüssiger, redundanter oder ähnlicher Komponenten",
+        "ru": "Упрощение двух- и полисистем за счет устранения избыточных, избыточных или аналогичных компонентов"
+      },
+      "altshuller_labels": {
+        "ru": "Свертывание бисистем и полисистем"
+      },
+      "examples": [
+        [
+          "en",
+          "Many devices today only have one LED, which indicates green ON, and red off means OFF, in the past two lights were needed for this information."
+        ],
+        [
+          "de",
+          "Viele Geräte besitzen heutzutage nur noch ein LED, das grünleuchtend EIN anzeigt und rotleuchtend AUS bedeutet, früher waren zwei Lämpchen für diese Information notwendig."
+        ],
+        [
+          "ru",
+          "На многих устройствах в настоящее время имеется только один светодиод, который указывает на зеленый свет, а красный на выключенный означает выключение, в прошлых двух источниках для этой информации требовалось"
+        ]
+      ],
+      "narrower": [
+        ":S_31"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_315",
+      "labels": {
+        "en": "Improve the Efficiency of Bi- and Poly Systems by Distributing Disruptive or Harmful Effects on Different Components",
+        "de": "Verbessere die Effizienz von Bi- und Poly-Systemen durch Verteilen sich behindernder oder schädlicher Effekte auf verschiedene Komponenten",
+        "ru": "Повышение эффективности двух- и поли-систем путем распределения разрушительного или вредного воздействия на различные компоненты"
+      },
+      "altshuller_labels": {
+        "ru": "Несовместимые свойства системы и ее частей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_31"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_32",
+      "labels": {
+        "en": "Transition to Microsystems",
+        "de": "Übergang zu Mikro-Systemen",
+        "ru": "Переход на микросистемы"
+      },
+      "altshuller_labels": {
+        "ru": "Переход на микроуровень"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_3"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_321",
+      "labels": {
+        "de": "Übergang zum Mikrolevel",
+        "en": "Miniaturize components or whole systems",
+        "ru": "Миниатюризация компонентов или целых систем"
+      },
+      "altshuller_labels": {
+        "ru": "Переход на микроуровень"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_32"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_4",
+      "labels": {
+        "de": "Erkennen und Messen",
+        "en": "Recognize and Measure",
+        "ru": "Распознать и измерить"
+      },
+      "altshuller_labels": {
+        "ru": "Стандарты на обнаружение и измерение систем"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_0"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_41",
+      "labels": {
+        "en": "Indirect Methods",
+        "de": "Indirekte Methoden",
+        "ru": "Косвенные методы"
+      },
+      "altshuller_labels": {
+        "ru": "Обходные пути"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_4"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_411",
+      "labels": {
+        "en": "Learn Detect and Measure",
+        "de": "Lerne Erkennen und Messen",
+        "ru": "Учиться обнаруживать и измерять"
+      },
+      "altshuller_labels": {
+        "ru": "Вместо обнаружения и измерения - изменение системы"
+      },
+      "examples": [
+        [
+          "en",
+          "To protect an electric motor from overheating, a temperature sensor must measure the temperature and initiate actions, and make the poles of the engine from an alloy Curie point just at the temperature where the overheating begins, then the engine stops by itself. "
+        ],
+        [
+          "de",
+          "Um einen Elektromotor vor Überhitzung zu schützen, muss ein Temperatursensor die Temperatur messen und Aktionen initiieren. Fertigt man die Pole des Motors aus einer Legierung mit Curie-Punkt genau bei der Temperatur, wo die Überhitzung beginnt, dann stoppt sich der Motor von selbst."
+        ],
+        [
+          "ru",
+          "Чтобы защитить электродвигатель от перегрева, датчик температуры должен измерять температуру и инициировать действия, а также изготавливать опоры двигателя из сплава. Кюри указывает только на температуру, где начинается перегрев, а затем двигатель останавливается сам по себе. "
+        ]
+      ],
+      "narrower": [
+        ":S_41"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_412",
+      "labels": {
+        "de": "Führe Erkennen und Messen an einer Kopie aus",
+        "en": "Perform Cognition and Measurement on a Copy",
+        "ru": "Выполнять распознавание и измерение на копии"
+      },
+      "altshuller_labels": {
+        "ru": "Использование копий"
+      },
+      "examples": [
+        [
+          "en",
+          "Measuring snakes lengthwise is dangerous, but better with a true-to-scale photo of the snake."
+        ],
+        [
+          "de",
+          "Schlangen der Länge nach zu vermessen ist gefährlich. Besser geht das mit einem maßstabsgerechten Foto der Schlange."
+        ],
+        [
+          "ru",
+          "Измерять змей по длине опасно, но лучше с реалистичной фотографией змеи."
+        ]
+      ],
+      "narrower": [
+        ":S_41"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_413",
+      "labels": {
+        "de": "Ersetze Messen durch zwei aufeinanderfolgende Erkennungsvorgänge",
+        "en": "Replace measurement with two consecutive detection processes",
+        "ru": "Заменить измерение двумя последовательными процессами обнаружения"
+      },
+      "altshuller_labels": {
+        "ru": "Последовательное обнаружение изменений"
+      },
+      "examples": [
+        [
+          "en",
+          "To measure temperature, you can use thermochromic substances that have a different color depending on the temperature, but are only interested in exceeding a temperature limit, then only two distinct color states are the more efficient way. "
+        ],
+        [
+          "de",
+          "Um Temperatur zu messen, kann man thermochrome Substanzen einsetzen, die je nach Temperatur eine andere Farbe haben. Interessiert jedoch nur das Überschreiten einer Temperaturgrenze, dann sind zwei sicher unterscheidbare Farbzustände der effizientere Weg."
+        ],
+        [
+          "ru",
+          "Для измерения температуры можно использовать термохромные вещества, которые имеют разные цвета в зависимости от температуры, но заинтересованы только в превышении температурного предела, тогда только два различных цветовых состояния являются более эффективным способом. "
+        ]
+      ],
+      "narrower": [
+        ":S_41"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_42",
+      "labels": {
+        "de": "Aufbau von Mess-Stoff-Feld-Modellen",
+        "en": "Building Measured Substance Field Models",
+        "ru": "Создание полевых моделей измеряемых веществ"
+      },
+      "altshuller_labels": {
+        "ru": "Синтез измерительных систем"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_4"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_421",
+      "labels": {
+        "en": "Detect or measure by means of an additional field",
+        "de": "Detektiere oder messe mittels eines zusätzlichen Feldes",
+        "ru": "Обнаружение или измерение с помощью дополнительного поля"
+      },
+      "altshuller_labels": {
+        "ru": "Синтез измерительного веполя"
+      },
+      "examples": [
+        [
+          "en",
+          "To detect the boiling of water, an electrical current is passed through it, and as it begins to boil, vapor formation increases electrical resistance significantly."
+        ],
+        [
+          "de",
+          "Um das Kochen von Wasser zu detektieren, wird ein elektrischer Strom hindurchgeleitet. Bei beginnendem Sieden steigt durch die Dampfblasenbildung der elektrische Widerstand deutlich an."
+        ],
+        [
+          "ru",
+          "Чтобы обнаружить кипение воды, через нее пропускают электрический ток, и, когда он начинает кипеть, образование пара значительно увеличивает электрическое сопротивление"
+        ]
+      ],
+      "narrower": [
+        ":S_42"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_422",
+      "labels": {
+        "en": "Add easily detectable or measurable additives or substances",
+        "de": "Füge einfach zu detektierende oder zu messende Additive oder Stoffe hinzu",
+        "ru": "Добавить легко обнаружимые или измеримые добавки или вещества"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к комплексному измерительному веполю"
+      },
+      "examples": [
+        [
+          "en",
+          "To detect a leak in the refrigeration circuit of a refrigerator, a luminescent dye is added to the refrigerant."
+        ],
+        [
+          "de",
+          "Um ein Leck im Kühlkreislauf eines Kühlschrankes zu entdecken, wird dem Kühlmittel ein Lumineszenz-Farbstoff zugemischt."
+        ],
+        [
+          "ru",
+          "Чтобы обнаружить утечку в контуре охлаждения холодильника, в хладагент добавляется люминесцентный краситель."
+        ]
+      ],
+      "narrower": [
+        ":S_42"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_423",
+      "labels": {
+        "de": "Füge einfach zu detektierende oder zu messende Felder in die Systemumgebung hinzu",
+        "en": "Simply add fields to be detected or measured to the system environment",
+        "ru": "Просто добавьте поля, которые будут обнаружены или измерены в системной среде"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерительному веполю на внешней среде"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_42"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_424",
+      "labels": {
+        "en": "Add easily detectable or measurable additives or substances into the system environment",
+        "de": "Füge einfach zu detektierende oder zu messende Additive oder Stoffe in die Systemumgebung hinzu",
+        "ru": "Добавить легко обнаруживаемые или измеримые добавки или вещества в системную среду"
+      },
+      "altshuller_labels": {
+        "ru": "Получение добавок во внешней среде"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_42"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_43",
+      "labels": {
+        "en": "Improving Measurement Systems",
+        "de": "Verbesserung von Mess-Systemen",
+        "ru": "Совершенствование измерительных систем"
+      },
+      "altshuller_labels": {
+        "ru": "Форсирование измерительных веполей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_4"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_431",
+      "labels": {
+        "de": "Nutze die Effekte-Datenbank zur Verbesserung von Mess-Systemen",
+        "en": "Use the Effects Database to Improve Measurement Systems",
+        "ru": "Использовать базу данных эффектов для улучшения измерительных систем"
+      },
+      "altshuller_labels": {
+        "ru": "Использование физэффектов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_43"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_432",
+      "labels": {
+        "de": "Um die Masse eines Festkörpers in einem geschlossen Behälter zu ermitteln, werden mechanische Schwingungen angeregt, deren Frequenz von der Masse abhängt.",
+        "en": "Use resonance phenomena to measure. ",
+        "ru": "Используйте резонансные явления для измерения. "
+      },
+      "altshuller_labels": {
+        "ru": "Использование резонанса контролируемого объекта"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_43"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_433",
+      "labels": {
+        "de": "Nutze Resonanzphänomene verknüpfter Objekte zur (indirekten) Messung",
+        "en": "Use resonant phenomena of linked objects for (indirect) measurement",
+        "ru": "Использование резонансных явлений связанных объектов для (косвенного) измерения"
+      },
+      "altshuller_labels": {
+        "ru": "Использование резонанса присоединенного объекта"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_43"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_44",
+      "labels": {
+        "en": "Transition to Ferromagnetic Measurement Systems",
+        "de": "Übergang zu ferromagnetischen Mess-Systemen",
+        "ru": "Переход к ферромагнитным измерительным системам"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к фепольным измерительным системам"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_4"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_441",
+      "labels": {
+        "de": "Setze ferromagnetische Stoffe und Magnetfelder ein",
+        "en": "Use ferromagnetic materials and magnetic fields",
+        "ru": "Использовать ферромагнитные материалы и магнитные поля"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерительному \"протофеполю\""
+      },
+      "examples": [],
+      "narrower": [
+        ":S_44"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_442",
+      "labels": {
+        "de": "Ersetze Stoffe durch ferromagnetische Stoffe und detektiere oder messe via Magnetfeld",
+        "en": "Substitute substances through ferromagnetic materials and detect or measure via magnetic field",
+        "ru": "Заменить вещества с помощью ферромагнитных материалов и обнаружить или измерить с помощью магнитного поля"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерительному феполю"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_44"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_443",
+      "labels": {
+        "en": "Create Complex, Linked Fibrous-Field Models with Ferromagnetic Components",
+        "de": "Erzeuge komplexe, verknüpfte Stoff-Feld-Modelle mit ferromagnetischen Bestandteilen",
+        "ru": "Создание сложных моделей связанных волокнистых полей с ферромагнитными компонентами"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к комплексному измерительному феполю"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_44"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_444",
+      "labels": {
+        "de": "Führe ferromagnetische Materialien in die Systemumgebung ein",
+        "en": "Introduce ferromagnetic materials into the system environment",
+        "ru": "Вводить ферромагнитные материалы в среду системы"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерительному феполю на внешней среде"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_44"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_445",
+      "labels": {
+        "de": "Nutze die Effekte-Datenbank (Curie-Punkt, Hopkins- und Barkhausen-Effekt), magnetoelastische Effekte, etc.",
+        "en": "Use the effects database (Curie point, Hopkins and Barkhausen effect), magnetoelastic effects, etc.",
+        "ru": "Используйте базу данных эффектов (точка Кюри, эффект Хопкинса и Баркгаузена), магнитоупругие эффекты и т. д."
+      },
+      "altshuller_labels": {
+        "ru": "Использование физэффектов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_44"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_45",
+      "labels": {
+        "en": "Evolution of Recognize and Measure",
+        "de": "Evolution von Erkennen und Messen",
+        "ru": "Эволюция распознавания и измерения"
+      },
+      "altshuller_labels": {
+        "ru": "Направление развития измерительных систем"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_4"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_451",
+      "labels": {
+        "en": "Create Bi and Poly Systems",
+        "de": "Erzeuge Bi- und Poly-Systeme",
+        "ru": "Создание би и поли систем"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерительным бисистемам и полисистемам"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_45"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_452",
+      "labels": {
+        "de": "Erkenne und messe die (mathematische) Ableitung anstatt der Originalfunktion",
+        "en": "Recognize and measure the (mathematical) derivative instead of the original function",
+        "ru": "Распознавать и измерять (математическую) производную вместо исходной функции"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к измерению производных"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_45"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_5",
+      "labels": {
+        "en": "Help",
+        "de": "Hilfen",
+        "ru": "Помощь"
+      },
+      "altshuller_labels": {
+        "ru": "Стандарты на применение стандартов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_0"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_51",
+      "labels": {
+        "de": "Einführen von Stoffen",
+        "en": "Introducing fabrics",
+        "ru": "Представляем ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Особенности введения веществ"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_5"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_511",
+      "labels": {
+        "en": "Indirect Methods",
+        "de": "Indirekte Methoden",
+        "ru": "Косвенные методы"
+      },
+      "altshuller_labels": {
+        "ru": "Обходные пути"
+      },
+      "examples": [
+        [
+          "de",
+          "Führe Leerräume oder Hohlräume als Stoff ein, benutze hochaktive Additive in kleinen Mengen oder nur lokal, erzeuge den benötigten Stoff erst bei Bedarf (\"in situ\", beispielsweise durch Elektrolyse, Katalyse, ....)."
+        ],
+        [
+          "en",
+          "Introduce voids or voids as a substance, use highly active additives in small amounts or only locally, do not produce the required substance until needed (in situ, for example by electrolysis, catalysis, ....). "
+        ],
+        [
+          "ru",
+          "Вводить пустоты или пустоты в качестве вещества, использовать высокоактивные добавки в небольших количествах или только локально, не производить необходимое вещество до тех пор, пока оно не потребуется (на месте, например, электролизом, катализом, ....). "
+        ]
+      ],
+      "narrower": [
+        ":S_51"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_512",
+      "labels": {
+        "en": "Parts of fabrics, use fragments",
+        "de": "Zerteile Stoffe, nutze Fragmente",
+        "ru": "Части тканей, используйте фрагменты"
+      },
+      "altshuller_labels": {
+        "ru": "Разделение изделия на взаимодействующие части"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_51"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_513",
+      "labels": {
+        "de": "Nutze die Selbstelimination von Stoffen",
+        "en": "Use self-elimination of substances",
+        "ru": "Используйте самоликвидацию веществ"
+      },
+      "altshuller_labels": {
+        "ru": "Самоустранение отработанных веществ"
+      },
+      "examples": [
+        [
+          "de",
+          "Der temporär eingeführte Stoff zerfällt nach erfolgreicher Aktion oder wird chemisch zersetzt."
+        ],
+        [
+          "en",
+          "The temporarily introduced substance will fail after a successful action or will be chemically decomposed."
+        ],
+        [
+          "ru",
+          "Временно введенное вещество выйдет из строя после успешного действия или будет химически разложено."
+        ]
+      ],
+      "narrower": [
+        ":S_51"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_514",
+      "labels": {
+        "de": "Nutze Stoffe im Überschuss",
+        "en": "Use substances in excess",
+        "ru": "Используйте вещества в избытке"
+      },
+      "altshuller_labels": {
+        "ru": "Использование надувных конструкций и пены"
+      },
+      "examples": [
+        [
+          "en",
+          "By using foams, it is possible to meet both demands for low mass and high volume of material (volume) (voids in excess)."
+        ],
+        [
+          "de",
+          "Durch Nutzung von Schaumstoffen lässt sich beiden Forderungen nach wenig Masse und viel Volumen Rechnung tragen (Hohlräume im Überschuss)."
+        ],
+        [
+          "ru",
+          "Используя пенопласт, можно удовлетворить как потребности в малой массе и большом объеме материала (объем) (пустоты в избытке)."
+        ]
+      ],
+      "narrower": [
+        ":S_51"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_52",
+      "labels": {
+        "de": "Einführung von Feldern",
+        "en": "Introduction of Fields",
+        "ru": "Введение полей"
+      },
+      "altshuller_labels": {
+        "ru": "Введение полей"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_5"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_521",
+      "labels": {
+        "de": "Nutze im Sinne von Ressourcen alle vorhandenen Felder",
+        "en": "Utilize all existing fields in the sense of resources",
+        "ru": "Использовать все существующие поля в смысле ресурсов."
+      },
+      "altshuller_labels": {
+        "ru": "Использование поля по совместительству"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_52"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_522",
+      "labels": {
+        "de": "Nutze Felder aus der Systemumgebung",
+        "en": "Use Fields from System Environment",
+        "ru": "Использовать поля из системного окружения"
+      },
+      "altshuller_labels": {
+        "ru": "Использование поля внешней среды"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_52"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_523",
+      "labels": {
+        "de": "Nutze felderzeugende Stoffe",
+        "en": "Use field-generating substances",
+        "ru": "Использовать вещества, генерирующие поле"
+      },
+      "altshuller_labels": {
+        "ru": "Использование веществ-источников полей"
+      },
+      "examples": [
+        [
+          "en",
+          "Magnetic materials."
+        ],
+        [
+          "de",
+          "Magnetische Stoffe."
+        ],
+        [
+          "ru",
+          "Магнитные материалы"
+        ]
+      ],
+      "narrower": [
+        ":S_52"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_53",
+      "labels": {
+        "en": "Phase transitions",
+        "de": "Phasenübergänge",
+        "ru": "Фазовые переходы"
+      },
+      "altshuller_labels": {
+        "ru": "Использование фазовых переходов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_5"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_531",
+      "labels": {
+        "en": "Change the state of matter or the phase of a part of the system or supersystem",
+        "de": "Verändere den Aggregatzustand oder die Phase von Teilen des Systems oder Obersystems",
+        "ru": "Изменение состояния вещества или фазы веществ"
+      },
+      "altshuller_labels": {
+        "ru": "Замена фазового состояния вещества"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_53"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_532",
+      "labels": {
+        "de": "Nutze verschiedene Aggregatzustände oder Phasen eines Stoffes in Abhängigkeit von den Arbeitsbedingungen",
+        "en": "Use different states of matter or phases of a substance depending on the working conditions",
+        "ru": "Использовать два состояния вещества или фазы вещества"
+      },
+      "altshuller_labels": {
+        "ru": "\"Двойственное\" фазовое состояние вещества"
+      },
+      "examples": [
+        [
+          "de",
+          "Wasser und Eis zusammen fixieren die Temperatur auf genau 0° Celsius."
+        ],
+        [
+          "en",
+          "Water and ice together fix the temperature at exactly 0° Celsius."
+        ],
+        [
+          "ru",
+          "Вода и лед вместе устанавливают температуру ровно 0° по Цельсию."
+        ]
+      ],
+      "narrower": [
+        ":S_53"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_533",
+      "labels": {
+        "de": "Nutze die einen Phasenübergang begleitenden physikalischen Effekte z.B.: Verdunstungskälte.",
+        "en": "Use the physical effects accompanying a phase transition, such as evaporative coldness.",
+        "ru": "Используйте физические эффекты, сопровождающие фазовый переход, такие как испарительный холод"
+      },
+      "altshuller_labels": {
+        "ru": "Использование явлений, сопутствующих фазовому переходу"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_53"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_534",
+      "labels": {
+        "de": "Nutze Effekte, die aus dem gleichzeitigen Vorliegen zweier Phasen resultieren",
+        "en": "Use effects that result from the simultaneous presence of two phases",
+        "ru": "Использовать эффекты, возникающие в результате одновременного присутствия двух фаз"
+      },
+      "altshuller_labels": {
+        "ru": "Переход к двухфазному состоянию вещества"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_53"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_535",
+      "labels": {
+        "en": "Improving the interaction between two phases",
+        "de": "Verbessere die Interaktion zwischen zwei Phasen",
+        "ru": "Улучшение взаимодействия между двумя фазами"
+      },
+      "altshuller_labels": {
+        "ru": "Использование взаимодействия между частями (фазами) системы"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_53"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_54",
+      "labels": {
+        "de": "Einsatz der Effekte-Datenbank",
+        "en": "Using the Effects Database",
+        "ru": "Использование базы данных эффектов"
+      },
+      "altshuller_labels": {
+        "ru": "Особенности применения физэффектов"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_5"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_541",
+      "labels": {
+        "de": "Nutze eigengesteuerte reversible physikalische Transformationen",
+        "en": "Use self-directed reversible physical transformations",
+        "ru": "Использовать самонаправленные обратимые физические преобразования"
+      },
+      "altshuller_labels": {
+        "ru": "Использование обратимых физических превращений"
+      },
+      "examples": [
+        [
+          "en",
+          "Phase transitions, dissociation and association, ionization and recombination."
+        ],
+        [
+          "de",
+          "Phasenübergänge, Dissoziation und Assoziation, Ionisation und Rekombination."
+        ],
+        [
+          "ru",
+          "Фазовые переходы, диссоциация и ассоциация, ионизация и рекомбинация."
+        ]
+      ],
+      "narrower": [
+        ":S_54"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_542",
+      "labels": {
+        "de": "Nutze Speicher- und Verstärkungseffekte",
+        "en": "Use storage and reinforcement effects",
+        "ru": "Использовать эффекты хранения и усиления"
+      },
+      "altshuller_labels": {
+        "ru": "Усиление поля на выходе"
+      },
+      "examples": [
+        [
+          "en",
+          "Catalysts, enzymes."
+        ],
+        [
+          "de",
+          "Katalysatoren, Enzyme."
+        ],
+        [
+          "ru",
+          "Катализаторы, ферменты"
+        ]
+      ],
+      "narrower": [
+        ":S_54"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_55",
+      "labels": {
+        "en": "Cloth particles",
+        "de": "Stoffpartikel",
+        "ru": "Частицы ткани"
+      },
+      "altshuller_labels": {
+        "ru": "Экспериментальные стандарты"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_5"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_551",
+      "labels": {
+        "de": "Erzeuge Stoffpartikel (z. B. Ionen) durch Zerlegung eines höher organisierten Stoffes (z. B. Moleküle).",
+        "en": "Produce material particles (eg ions) by decomposing a more highly organized substance (eg molecules).",
+        "ru": "Производите материальные частицы (например, ионы), разлагая более высокоорганизованное вещество (например, молекулы)."
+      },
+      "altshuller_labels": {
+        "ru": "Получение частиц вещества разложением"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_55"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_552",
+      "labels": {
+        "en": "Create material particles (eg atoms) by combining lower organized substances (eg elementary particles)",
+        "de": "Erzeuge Stoffpartikel (z. B. Atome) durch Kombination niedriger organisierter Stoffe (z. B. Elementarteilchen)",
+        "ru": "Создайте материальные частицы (например, атомы) путем объединения низкоорганизованных веществ (например, элементарных частиц)"
+      },
+      "altshuller_labels": {
+        "ru": "Получение частиц вещества объединением"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_55"
+      ],
+      "broader": []
+    },
+    {
+      "id": "S_553",
+      "labels": {
+        "de": "Setze beim Zerlegen oder Kombinieren von Stoffpartikeln einen vom Unterteilungsgrad her ähnlichen Stoff ein (\"kleine Schritte tun\")",
+        "en": "When cutting or combining fabric particles, use a similar level of subdivision «do small steps»",
+        "ru": "При разрезании или комбинировании частиц ткани используйте аналогичный уровень подразделения («делайте маленькие шаги»)"
+      },
+      "altshuller_labels": {
+        "ru": "Простейшие способы получения частиц вещества"
+      },
+      "examples": [],
+      "narrower": [
+        ":S_55"
+      ],
+      "broader": []
+    }
+  ],
+  "parameters": [
+    {
+      "id": "tc:Adaptability",
+      "labels": {
+        "en": "Adaptability, Universality",
+        "de": "Adaptionsfähigkeit, Universalität",
+        "ru": "Адаптация, универсальность"
+      },
+      "definitions": {
+        "en": "The extent to which a system or object is appropriate for all situations or positively responds to external changes."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "35",
+        "hasAltshuller84Id": "35",
+        "hasMatrix2003Id": "32"
+      }
+    },
+    {
+      "id": "tc:AestheticsOrAppearance",
+      "labels": {
+        "en": "Aesthetics or Appearance"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "39"
+      }
+    },
+    {
+      "id": "tc:AmountOfSubstance",
+      "labels": {
+        "en": "Amount of substance",
+        "de": "Materialmenge",
+        "ru": "Количество вещества"
+      },
+      "definitions": {
+        "en": "The number or amount of a system’s materials, substances, parts, or subsystems which are altered (permanently or temporarily) or consumed (fully or partially) during normal functioning."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "26",
+        "hasAltshuller84Id": "26",
+        "hasMatrix2003Id": "10"
+      }
+    },
+    {
+      "id": "tc:AreaOfTheMovingObject",
+      "labels": {
+        "en": "Area of the moving object",
+        "de": "Fläche des bewegten Objekts",
+        "ru": "Площадь подвижного объекта"
+      },
+      "definitions": {
+        "en": "The outermost or uppermost layer of the object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "05",
+        "hasAltshuller84Id": "05",
+        "hasMatrix2003Id": "05"
+      }
+    },
+    {
+      "id": "tc:AreaOfTheStationaryObject",
+      "labels": {
+        "en": "Area of the stationary object",
+        "de": "Fläche des unbewegten Objekts",
+        "ru": "Площадь неподвижного объекта"
+      },
+      "definitions": {
+        "en": "The outermost or uppermost layer of the object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "06",
+        "hasAltshuller84Id": "06",
+        "hasMatrix2003Id": "06"
+      }
+    },
+    {
+      "id": "tc:CompatitbilityOrConnectability",
+      "labels": {
+        "en": "Compatitbility Or Connectability"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "33"
+      }
+    },
+    {
+      "id": "tc:ComplexityOfControl",
+      "labels": {
+        "en": "Complexity Of Control"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "46"
+      }
+    },
+    {
+      "id": "tc:DeviceComplexity",
+      "labels": {
+        "en": "Device complexity",
+        "de": "Kompliziertheit des Geräts",
+        "ru": "Сложность устройства"
+      },
+      "definitions": {
+        "en": "The number and diversity of elements and element interrelationships comprising a system. Human interaction increases complexity."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "36",
+        "hasAltshuller84Id": "36",
+        "hasMatrix2003Id": "45"
+      }
+    },
+    {
+      "id": "tc:DifficultyOfDetecting",
+      "labels": {
+        "en": "Difficulty of detecting",
+        "de": "Kompliziertheit der Kontrolle und Messbarkeit",
+        "ru": "Сложность контроля и измерения"
+      },
+      "definitions": {
+        "en": "Demonstrated by measuring or monitoring systems that are complex, costly, require much time and labor to set up and use, or that have complex relationships between components or components that interfere with each other. Can also be indicated by the increasing cost of measuring to a satisfactory error."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "37",
+        "hasAltshuller84Id": "37",
+        "hasMatrix2003Id": "47"
+      }
+    },
+    {
+      "id": "tc:DurabilityOfTheMovingObject",
+      "labels": {
+        "en": "Durability of the moving object",
+        "de": "Haltbarkeit des bewegten Objekts",
+        "ru": "Время действия подвижного объекта"
+      },
+      "definitions": {
+        "en": "The time that the object or system can correctly perform its action. Also referred to as service life or durability."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "15",
+        "hasAltshuller84Id": "15",
+        "hasMatrix2003Id": "12"
+      }
+    },
+    {
+      "id": "tc:DurabilityOfTheStationaryObject",
+      "labels": {
+        "en": "Durability of the stationary object",
+        "de": "Haltbarkeit des unbewegten Objekts",
+        "ru": "Время действия неподвижного объекта"
+      },
+      "definitions": {
+        "en": "The time that the object or system can correctly perform its action. Also referred to as service life or durability."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "16",
+        "hasAltshuller84Id": "16",
+        "hasMatrix2003Id": "13"
+      }
+    },
+    {
+      "id": "tc:EaseOfManufacturing",
+      "labels": {
+        "en": "Ease of manufacturing",
+        "de": "Fertigungsfreundlichkeit",
+        "ru": "Удобство изготовления"
+      },
+      "definitions": {
+        "en": "The degree of facility or effortlessness in manufacturing or fabricating the object or system."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "32",
+        "hasAltshuller84Id": "32",
+        "hasMatrix2003Id": "41"
+      }
+    },
+    {
+      "id": "tc:EaseOfOperation",
+      "labels": {
+        "de": "Benutzerfreundlichkeit",
+        "en": "Ease of operation",
+        "ru": "Удобство эксплуатации"
+      },
+      "definitions": {
+        "en": "Simple, easy to understand and perform or utilize; accessible."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "33",
+        "hasAltshuller84Id": "33",
+        "hasMatrix2003Id": "34"
+      }
+    },
+    {
+      "id": "tc:EaseOfRepair",
+      "labels": {
+        "en": "Ease of repair",
+        "de": "Reparaturfreundlichkeit",
+        "ru": "Удобство ремонта"
+      },
+      "definitions": {
+        "en": "The degree of facility or effortlessness in the mending or fixing of the system. Encompasses convenience as well as time to repair faults, failures, or defects."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "34",
+        "hasAltshuller84Id": "34",
+        "hasMatrix2003Id": "36"
+      }
+    },
+    {
+      "id": "tc:EnergyUseOfTheMovingObject",
+      "labels": {
+        "de": "Energieverbrauch des bewegten Objekts",
+        "en": "Energy consumption of the moving object",
+        "ru": "Затрата энергии подвижного объекта"
+      },
+      "definitions": {
+        "en": "Consumption of energy resource(s) in order to perform the action or function of the object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "19",
+        "hasAltshuller84Id": "19",
+        "hasMatrix2003Id": "16"
+      }
+    },
+    {
+      "id": "tc:EnergyUseOfTheStationaryObject",
+      "labels": {
+        "de": "Energieverbrauch des unbewegten Objekts",
+        "en": "Energy consumption of the stationary object",
+        "ru": "Затрата энергии неподвижного объекта"
+      },
+      "definitions": {
+        "en": "Consumption of energy resource(s) in order to perform the action or function of the object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "20",
+        "hasAltshuller84Id": "20",
+        "hasMatrix2003Id": "17"
+      }
+    },
+    {
+      "id": "tc:ExternalHarmfulFactors",
+      "labels": {
+        "en": "External harmful factors",
+        "de": "Externe schädliche Faktoren",
+        "ru": "Вредные факторы, действующие на объект извне"
+      },
+      "definitions": {
+        "en": "Susceptibility of a system to externally generated (harmful) effects. A harmful effect is one that reduces the efficiency or quality of the functioning of the object or system.",
+        "de": "Von außen auf das Objekt wirkende schädliche Faktoren"
+      },
+      "numbers": {
+        "hasAltshuller71Id": "30",
+        "hasAltshuller84Id": "30",
+        "hasMatrix2003Id": "40"
+      }
+    },
+    {
+      "id": "tc:Force",
+      "labels": {
+        "en": "Force (Intensity)",
+        "de": "Kraft",
+        "ru": "Сила"
+      },
+      "definitions": {
+        "en": "Force measures the interaction between systems and is measured as the strength or energy of physical action or movement. It is any interaction that changes an object’s condition or environment."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "10",
+        "hasAltshuller84Id": "10",
+        "hasMatrix2003Id": "15"
+      }
+    },
+    {
+      "id": "tc:FunctionEfficiency",
+      "labels": {
+        "en": "Function Efficiency"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "24"
+      }
+    },
+    {
+      "id": "tc:HarmfulEmissions",
+      "labels": {
+        "en": "Harmful Emissions"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "30"
+      }
+    },
+    {
+      "id": "tc:IlluminationIntensity",
+      "labels": {
+        "de": "Beleuchtungsintensität",
+        "en": "Illumination intensity",
+        "ru": "Освещённость"
+      },
+      "definitions": {
+        "en": "Illumination characteristics of the system such as brightness, intensity, and color."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "18",
+        "hasAltshuller84Id": "18",
+        "hasMatrix2003Id": "23"
+      }
+    },
+    {
+      "id": "tc:InternalHarmfulFactors",
+      "labels": {
+        "en": "Internal harmful factors",
+        "de": "Interne schädliche Faktoren",
+        "ru": "Вредные факторы самого объекта"
+      },
+      "definitions": {
+        "en": "Harmful effects are generated by the object or system, as part of its operation.",
+        "de": "Vom Objekt selbst erzeugte schädliche Faktoren"
+      },
+      "numbers": {
+        "hasAltshuller71Id": "31",
+        "hasAltshuller84Id": "31",
+        "hasMatrix2003Id": "31"
+      }
+    },
+    {
+      "id": "tc:LengthOfTheMovingObject",
+      "labels": {
+        "en": "Length of the moving object",
+        "de": "Länge des bewegten Objekts",
+        "ru": "Длина подвижного объекта"
+      },
+      "definitions": {
+        "en": "Any one linear dimension of the object, not necessarily the longest."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "03",
+        "hasAltshuller84Id": "03",
+        "hasMatrix2003Id": "03"
+      }
+    },
+    {
+      "id": "tc:LengthOfTheStationaryObject",
+      "labels": {
+        "en": "Length of the stationary object",
+        "de": "Länge des unbewegten Objekts",
+        "ru": "Длина неподвижного объекта"
+      },
+      "definitions": {
+        "en": "Any one linear dimension of the object, not necessarily the longest."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "04",
+        "hasAltshuller84Id": "04",
+        "hasMatrix2003Id": "04"
+      }
+    },
+    {
+      "id": "tc:LevelOfAutomation",
+      "labels": {
+        "de": "Automatisierungsgrad",
+        "en": "Level of automation",
+        "ru": "Степень автоматизации"
+      },
+      "definitions": {
+        "en": "The extent to which a system or object performs its functions without human assistance. At the highest level of operation, the system or object can determine what is needed, adapt to that need, and monitor its function."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "38",
+        "hasAltshuller84Id": "38",
+        "hasMatrix2003Id": "43"
+      }
+    },
+    {
+      "id": "tc:LossOfEnergy",
+      "labels": {
+        "de": "Energieverluste",
+        "en": "Loss of Energy",
+        "ru": "Потери энергии"
+      },
+      "definitions": {
+        "en": "The waste of energy resource(s) through the function or movement of the object or system."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "22",
+        "hasAltshuller84Id": "22",
+        "hasMatrix2003Id": "27"
+      }
+    },
+    {
+      "id": "tc:LossOfInformation",
+      "labels": {
+        "de": "Informationsverluste",
+        "en": "Loss of information",
+        "ru": "Потери информации"
+      },
+      "definitions": {
+        "en": "Partial or complete, permanent or temporary, loss of data or access to data in or by a system. Frequently includes sensory data such as aroma, texture, etc."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "24",
+        "hasAltshuller84Id": "24",
+        "hasMatrix2003Id": "28"
+      }
+    },
+    {
+      "id": "tc:LossOfSubstance",
+      "labels": {
+        "en": "Loss of substance",
+        "de": "Materialverluste",
+        "ru": "Потери вещества"
+      },
+      "definitions": {
+        "en": "Waste of a system’s materials, substances, parts, or subsystems during normal functioning."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "23",
+        "hasAltshuller84Id": "23",
+        "hasMatrix2003Id": "25"
+      }
+    },
+    {
+      "id": "tc:LossOfTime",
+      "labels": {
+        "en": "Loss of time",
+        "de": "Zeitverlust",
+        "ru": "Потери времени"
+      },
+      "definitions": {
+        "en": "Time taken to perform the activity or function of the system or object. Improving the loss of time means reducing the time taken for the activity."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "25",
+        "hasAltshuller84Id": "25",
+        "hasMatrix2003Id": "26"
+      }
+    },
+    {
+      "id": "tc:ManufacturingPrecision",
+      "labels": {
+        "de": "Fertigungsgenauigkeit",
+        "en": "Manufacturing precision",
+        "ru": "Точность изготовления"
+      },
+      "definitions": {
+        "en": "The extent to which the actual characteristics of the system or object match the specified or required characteristics."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "29",
+        "hasAltshuller84Id": "29",
+        "hasMatrix2003Id": "42"
+      }
+    },
+    {
+      "id": "tc:MeasurementAccuracy",
+      "labels": {
+        "en": "Measurements accuracy",
+        "de": "Messgenauigkeit",
+        "ru": "Точность измерения"
+      },
+      "definitions": {
+        "en": "The degree to which the result of a measurement of a property of a system conforms to the correct value or a standard."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "28",
+        "hasAltshuller84Id": "28",
+        "hasMatrix2003Id": "48"
+      }
+    },
+    {
+      "id": "tc:Noise",
+      "labels": {
+        "en": "Noise"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "29"
+      }
+    },
+    {
+      "id": "tc:Power",
+      "labels": {
+        "de": "Leistung, Kapazität",
+        "en": "Power",
+        "ru": "Мощность"
+      },
+      "definitions": {
+        "en": "Energy that is produced by mechanical, electrical, or other means. This characteristic refers to production not consumption."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "21",
+        "hasAltshuller84Id": "21",
+        "hasMatrix2003Id": "18"
+      }
+    },
+    {
+      "id": "tc:Productivity",
+      "labels": {
+        "en": "Productivity",
+        "de": "Produktivität",
+        "ru": "Производительность"
+      },
+      "definitions": {
+        "en": "The output of a system per unit time or per unit of input. The effectiveness of productive effort."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "39",
+        "hasAltshuller84Id": "39",
+        "hasMatrix2003Id": "44"
+      }
+    },
+    {
+      "id": "tc:QuantityofInformation",
+      "labels": {
+        "en": "Quantity Of Information"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "11"
+      }
+    },
+    {
+      "id": "tc:Reliability",
+      "labels": {
+        "en": "Reliability",
+        "de": "Zuverlässigkeit",
+        "ru": "Надёжность"
+      },
+      "definitions": {
+        "en": "A system’s ability to perform its intended functions in consistent, predictable ways."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "27",
+        "hasAltshuller84Id": "27",
+        "hasMatrix2003Id": "35"
+      }
+    },
+    {
+      "id": "tc:Security",
+      "labels": {
+        "en": "Security"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "37"
+      }
+    },
+    {
+      "id": "tc:Shape",
+      "labels": {
+        "de": "Form",
+        "en": "Shape",
+        "ru": "Форма"
+      },
+      "definitions": {
+        "en": "The external contours, form, or appearance of a system."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "12",
+        "hasAltshuller84Id": "12",
+        "hasMatrix2003Id": "09"
+      }
+    },
+    {
+      "id": "tc:Speed",
+      "labels": {
+        "de": "Geschwindigkeit",
+        "en": "Speed",
+        "ru": "Скорость"
+      },
+      "definitions": {
+        "en": "The rate of a process or action, or the rate of movement of an object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "09",
+        "hasAltshuller84Id": "09",
+        "hasMatrix2003Id": "14"
+      }
+    },
+    {
+      "id": "tc:StabilityOfTheObjectsStructure",
+      "labels": {
+        "en": "Stability of the object’s structure",
+        "de": "Stabilität der Struktur des Objekts",
+        "ru": "Устойчивость состава объекта"
+      },
+      "definitions": {
+        "en": "The standalone nature and immobility of the system or object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "13",
+        "hasAltshuller84Id": "13",
+        "hasMatrix2003Id": "21"
+      }
+    },
+    {
+      "id": "tc:Strength",
+      "labels": {
+        "de": "Festigkeit",
+        "en": "Strength",
+        "ru": "Прочность"
+      },
+      "definitions": {
+        "en": "The extent to which the object can resist changing in response to force. Resistance to breaking."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "14",
+        "hasAltshuller84Id": "14",
+        "hasMatrix2003Id": "20"
+      }
+    },
+    {
+      "id": "tc:StressOrPressure",
+      "labels": {
+        "de": "Spannung, Druck",
+        "en": "Stress, Pressure",
+        "ru": "Напряжение, давление"
+      },
+      "definitions": {
+        "en": "Technically, force per unit area but can also be a balance between, and interplay of, opposing objects or systems."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "11",
+        "hasAltshuller84Id": "11",
+        "hasMatrix2003Id": "19"
+      }
+    },
+    {
+      "id": "tc:Temperature",
+      "labels": {
+        "de": "Temperatur",
+        "en": "Temperature",
+        "ru": "Температура"
+      },
+      "definitions": {
+        "en": "The thermal condition of the object or system. Includes other thermal parameters, such as heat capacity, that affect the rate of change of temperature."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "17",
+        "hasAltshuller84Id": "17",
+        "hasMatrix2003Id": "22"
+      }
+    },
+    {
+      "id": "tc:VolumeOfTheMovingObject",
+      "labels": {
+        "en": "Volume of the moving object",
+        "de": "Volumen des bewegten Objekts",
+        "ru": "Объем подвижного объекта"
+      },
+      "definitions": {
+        "en": "The cubic measure of space occupied by the object."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "07",
+        "hasAltshuller84Id": "07",
+        "hasMatrix2003Id": "07"
+      }
+    },
+    {
+      "id": "tc:VolumeOfTheStationaryObject",
+      "labels": {
+        "en": "Volume of the stationary object",
+        "de": "Volumen des unbewegten Objekts",
+        "ru": "Объем неподвижного объекта"
+      },
+      "definitions": {
+        "en": "The cubic measure of space occupied by the object.",
+        "de": "Volumen des unbewegten Objekts"
+      },
+      "numbers": {
+        "hasAltshuller71Id": "08",
+        "hasAltshuller84Id": "08",
+        "hasMatrix2003Id": "08"
+      }
+    },
+    {
+      "id": "tc:Vulnerability",
+      "labels": {
+        "en": "Vulnerability"
+      },
+      "definitions": {},
+      "numbers": {
+        "hasMatrix2003Id": "38"
+      }
+    },
+    {
+      "id": "tc:WeightOfTheMovingObject",
+      "labels": {
+        "de": "Gewicht des bewegten Objekts",
+        "en": "Weight of the moving object",
+        "ru": "Вес подвижного объекта"
+      },
+      "definitions": {
+        "en": "The weight of the object, in a gravitational field. The force that the body exerts on its support or suspension."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "01",
+        "hasAltshuller84Id": "01",
+        "hasMatrix2003Id": "01"
+      }
+    },
+    {
+      "id": "tc:WeightOfTheStationaryObject",
+      "labels": {
+        "de": "Gewicht des unbewegten Objekts",
+        "en": "Weight of the stationary object",
+        "ru": "Вес неподвижного объекта"
+      },
+      "definitions": {
+        "en": "The weight of the object, in a gravitational field. The force that the body exerts on the surface on which it rests."
+      },
+      "numbers": {
+        "hasAltshuller71Id": "02",
+        "hasAltshuller84Id": "02",
+        "hasMatrix2003Id": "02"
+      }
+    }
+  ],
+  "wumm_omitted_duplicates": [
+    {
+      "source_id": "S_311",
+      "name": "Объединение систем с двух- и поли-системами"
+    },
+    {
+      "source_id": "S_321",
+      "name": "Миниатюризация компонентов или целых систем"
+    },
+    {
+      "source_id": "S_431",
+      "name": "Использовать базу данных эффектов для улучшения измерительных систем"
+    },
+    {
+      "source_id": "S_441",
+      "name": "Использовать ферромагнитные материалы и магнитные поля"
+    },
+    {
+      "source_id": "S_445",
+      "name": "Используйте базу данных эффектов (точка Кюри, эффект Хопкинса и Баркгаузена), магнитоупругие эффекты и т. д."
+    },
+    {
+      "source_id": "S_511",
+      "name": "Косвенные методы"
+    }
+  ]
+}

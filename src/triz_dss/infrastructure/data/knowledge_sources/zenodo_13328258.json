@@ -1,0 +1,2548 @@
+{
+  "schema": "triz-dss.source.zenodo.v1",
+  "record_url": "https://zenodo.org/records/13328258",
+  "doi": "10.5281/zenodo.13328258",
+  "title": "Examining Patented Artefact Knowledge Graphs to understand Linguistic and Structural Basis",
+  "creator": [
+    {
+      "name": "Siddharth, L.",
+      "affiliation": "Singapore University of Technology and Design",
+      "orcid": "0000-0001-9622-7434"
+    }
+  ],
+  "publication_date": "2024-08-16",
+  "license": {
+    "id": "cc-by-4.0"
+  },
+  "description_html": "<h1>Introduction</h1>\n<p>This resource is uploaded in support of our research that involves examining knowledge graphs of patented artefacts to understand the linguistic and structural basis of engineering design knowledge. The research is detailed in the following paper.</p>\n<p><a href=\"https://arxiv.org/abs/2312.06355\">https://arxiv.org/abs/2312.06355</a></p>\n<p>The resource is segregated into multiple Pandas dataframes in pickled format &ndash; &ldquo;.pkl&rdquo;. To access any dataframe, please use the following Python code.</p>\n<pre><code>import pandas as pd\n\ndata = pd.read_pickle(\"PATH TO FILE.pkl\")\nprint(data.head())</code></pre>\n<p>The individual datasets are described as follows.</p>",
+  "related_identifiers": [
+    {
+      "identifier": "arXiv:2307.06985",
+      "relation": "requires",
+      "resource_type": "publication-preprint",
+      "scheme": "arxiv"
+    }
+  ],
+  "collected_at": "2026-12-23T23:59:00+03:00",
+  "notice": "Only metadata, ZIP manifest and small derived summaries were collected; the 609,957,002-byte archive with patent knowledge-graph pickles was not downloaded or imported (not a TRIZ knowledge base; mass patent arrays require selection).",
+  "file": {
+    "key": "engineering-design-knowledge.zip",
+    "size": 609957002,
+    "md5": "9c53764978ebd607df260cb3777f72a8",
+    "url": "https://zenodo.org/api/records/13328258/files/engineering-design-knowledge.zip/content"
+  },
+  "zip_entries": [
+    {
+      "name": "engineering-design-knowledge/",
+      "compressed_size": 0,
+      "uncompressed_size": 0,
+      "method": 0,
+      "crc32": 0,
+      "offset": 0
+    },
+    {
+      "name": "engineering-design-knowledge/1-patent-data/",
+      "compressed_size": 0,
+      "uncompressed_size": 0,
+      "method": 0,
+      "crc32": 0,
+      "offset": 59
+    },
+    {
+      "name": "engineering-design-knowledge/1-patent-data/1-patent-list.pkl",
+      "compressed_size": 8124126,
+      "uncompressed_size": 27355829,
+      "method": 8,
+      "crc32": 1619890351,
+      "offset": 132
+    },
+    {
+      "name": "engineering-design-knowledge/1-patent-data/2-patent-sentences.pkl",
+      "compressed_size": 268985063,
+      "uncompressed_size": 1380216606,
+      "method": 8,
+      "crc32": 2902946375,
+      "offset": 8124348
+    },
+    {
+      "name": "engineering-design-knowledge/1-patent-data/3-patent-knowledge-graphs.pkl",
+      "compressed_size": 254267851,
+      "uncompressed_size": 1674995971,
+      "method": 8,
+      "crc32": 18302884,
+      "offset": 277109506
+    },
+    {
+      "name": "engineering-design-knowledge/2-linguistic-basis/",
+      "compressed_size": 0,
+      "uncompressed_size": 0,
+      "method": 0,
+      "crc32": 0,
+      "offset": 531377459
+    },
+    {
+      "name": "engineering-design-knowledge/2-linguistic-basis/1-entity-syntaxes.pkl",
+      "compressed_size": 65805863,
+      "uncompressed_size": 251603841,
+      "method": 8,
+      "crc32": 1826850916,
+      "offset": 531377537
+    },
+    {
+      "name": "engineering-design-knowledge/2-linguistic-basis/2-relation-syntaxes.pkl",
+      "compressed_size": 9206567,
+      "uncompressed_size": 38303769,
+      "method": 8,
+      "crc32": 1233393052,
+      "offset": 597183499
+    },
+    {
+      "name": "engineering-design-knowledge/2-linguistic-basis/3-hierarchy-syntaxes.pkl",
+      "compressed_size": 2294,
+      "uncompressed_size": 6863,
+      "method": 8,
+      "crc32": 1310177404,
+      "offset": 606390167
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/",
+      "compressed_size": 0,
+      "uncompressed_size": 0,
+      "method": 0,
+      "crc32": 0,
+      "offset": 606392563
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/1-patent-motifs.pkl",
+      "compressed_size": 385070,
+      "uncompressed_size": 1289750,
+      "method": 8,
+      "crc32": 2181846855,
+      "offset": 606392641
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/",
+      "compressed_size": 0,
+      "uncompressed_size": 0,
+      "method": 0,
+      "crc32": 0,
+      "offset": 606777808
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 1.png",
+      "compressed_size": 20202,
+      "uncompressed_size": 22707,
+      "method": 8,
+      "crc32": 2011983960,
+      "offset": 606777902
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 10.png",
+      "compressed_size": 20014,
+      "uncompressed_size": 22874,
+      "method": 8,
+      "crc32": 3979023469,
+      "offset": 606798211
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 100.png",
+      "compressed_size": 24114,
+      "uncompressed_size": 26410,
+      "method": 8,
+      "crc32": 390973428,
+      "offset": 606818333
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 101.png",
+      "compressed_size": 21567,
+      "uncompressed_size": 23518,
+      "method": 8,
+      "crc32": 696063875,
+      "offset": 606842556
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 102.png",
+      "compressed_size": 24291,
+      "uncompressed_size": 26917,
+      "method": 8,
+      "crc32": 2019294936,
+      "offset": 606864232
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 103.png",
+      "compressed_size": 21589,
+      "uncompressed_size": 23546,
+      "method": 8,
+      "crc32": 43722917,
+      "offset": 606888632
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 104.png",
+      "compressed_size": 19009,
+      "uncompressed_size": 20803,
+      "method": 8,
+      "crc32": 298420418,
+      "offset": 606910330
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 105.png",
+      "compressed_size": 24387,
+      "uncompressed_size": 26795,
+      "method": 8,
+      "crc32": 96265309,
+      "offset": 606929448
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 106.png",
+      "compressed_size": 21403,
+      "uncompressed_size": 23384,
+      "method": 8,
+      "crc32": 2983807800,
+      "offset": 606953944
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 107.png",
+      "compressed_size": 24005,
+      "uncompressed_size": 26302,
+      "method": 8,
+      "crc32": 1785604718,
+      "offset": 606975456
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 108.png",
+      "compressed_size": 21542,
+      "uncompressed_size": 23515,
+      "method": 8,
+      "crc32": 1901500487,
+      "offset": 606999570
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 109.png",
+      "compressed_size": 24229,
+      "uncompressed_size": 26566,
+      "method": 8,
+      "crc32": 1946770719,
+      "offset": 607021221
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 11.png",
+      "compressed_size": 15158,
+      "uncompressed_size": 17965,
+      "method": 8,
+      "crc32": 1737182516,
+      "offset": 607045559
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 110.png",
+      "compressed_size": 21312,
+      "uncompressed_size": 23333,
+      "method": 8,
+      "crc32": 759742075,
+      "offset": 607060825
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 111.png",
+      "compressed_size": 21126,
+      "uncompressed_size": 23336,
+      "method": 8,
+      "crc32": 795001430,
+      "offset": 607082246
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 112.png",
+      "compressed_size": 21448,
+      "uncompressed_size": 23472,
+      "method": 8,
+      "crc32": 1114141554,
+      "offset": 607103481
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 113.png",
+      "compressed_size": 21461,
+      "uncompressed_size": 23507,
+      "method": 8,
+      "crc32": 3288146329,
+      "offset": 607125038
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 114.png",
+      "compressed_size": 24214,
+      "uncompressed_size": 26558,
+      "method": 8,
+      "crc32": 975887997,
+      "offset": 607146608
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 115.png",
+      "compressed_size": 24047,
+      "uncompressed_size": 26656,
+      "method": 8,
+      "crc32": 3057093847,
+      "offset": 607170931
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 116.png",
+      "compressed_size": 21290,
+      "uncompressed_size": 23313,
+      "method": 8,
+      "crc32": 2073664615,
+      "offset": 607195087
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 117.png",
+      "compressed_size": 20910,
+      "uncompressed_size": 22831,
+      "method": 8,
+      "crc32": 1553936509,
+      "offset": 607216486
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 118.png",
+      "compressed_size": 23814,
+      "uncompressed_size": 26342,
+      "method": 8,
+      "crc32": 1547989265,
+      "offset": 607237505
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 119.png",
+      "compressed_size": 18430,
+      "uncompressed_size": 20253,
+      "method": 8,
+      "crc32": 378637000,
+      "offset": 607261428
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 12.png",
+      "compressed_size": 18472,
+      "uncompressed_size": 21413,
+      "method": 8,
+      "crc32": 2660616229,
+      "offset": 607279967
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 120.png",
+      "compressed_size": 21314,
+      "uncompressed_size": 23354,
+      "method": 8,
+      "crc32": 2648324775,
+      "offset": 607298547
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 121.png",
+      "compressed_size": 18711,
+      "uncompressed_size": 20524,
+      "method": 8,
+      "crc32": 2650517855,
+      "offset": 607319970
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 122.png",
+      "compressed_size": 21318,
+      "uncompressed_size": 23360,
+      "method": 8,
+      "crc32": 1117116404,
+      "offset": 607338790
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 123.png",
+      "compressed_size": 21239,
+      "uncompressed_size": 23389,
+      "method": 8,
+      "crc32": 4183903037,
+      "offset": 607360217
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 124.png",
+      "compressed_size": 17699,
+      "uncompressed_size": 19799,
+      "method": 8,
+      "crc32": 1971747694,
+      "offset": 607381565
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 125.png",
+      "compressed_size": 21359,
+      "uncompressed_size": 23699,
+      "method": 8,
+      "crc32": 4102575405,
+      "offset": 607399373
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 126.png",
+      "compressed_size": 20754,
+      "uncompressed_size": 22745,
+      "method": 8,
+      "crc32": 2543589979,
+      "offset": 607420841
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 127.png",
+      "compressed_size": 20949,
+      "uncompressed_size": 23014,
+      "method": 8,
+      "crc32": 2681913197,
+      "offset": 607441704
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 128.png",
+      "compressed_size": 17878,
+      "uncompressed_size": 20181,
+      "method": 8,
+      "crc32": 2392461354,
+      "offset": 607462762
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 129.png",
+      "compressed_size": 20814,
+      "uncompressed_size": 22874,
+      "method": 8,
+      "crc32": 3944509309,
+      "offset": 607480749
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 13.png",
+      "compressed_size": 15216,
+      "uncompressed_size": 17872,
+      "method": 8,
+      "crc32": 3229122305,
+      "offset": 607501672
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 130.png",
+      "compressed_size": 20935,
+      "uncompressed_size": 23083,
+      "method": 8,
+      "crc32": 2725054239,
+      "offset": 607516996
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 131.png",
+      "compressed_size": 17485,
+      "uncompressed_size": 19591,
+      "method": 8,
+      "crc32": 2782065770,
+      "offset": 607538040
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 132.png",
+      "compressed_size": 21054,
+      "uncompressed_size": 23113,
+      "method": 8,
+      "crc32": 1735055797,
+      "offset": 607555634
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 133.png",
+      "compressed_size": 20916,
+      "uncompressed_size": 22988,
+      "method": 8,
+      "crc32": 895717808,
+      "offset": 607576797
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 134.png",
+      "compressed_size": 20608,
+      "uncompressed_size": 22677,
+      "method": 8,
+      "crc32": 1704173085,
+      "offset": 607597822
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 135.png",
+      "compressed_size": 18220,
+      "uncompressed_size": 20032,
+      "method": 8,
+      "crc32": 18618472,
+      "offset": 607618539
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 136.png",
+      "compressed_size": 17885,
+      "uncompressed_size": 19797,
+      "method": 8,
+      "crc32": 942134922,
+      "offset": 607636868
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 137.png",
+      "compressed_size": 21428,
+      "uncompressed_size": 23330,
+      "method": 8,
+      "crc32": 2680549764,
+      "offset": 607654862
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 138.png",
+      "compressed_size": 17927,
+      "uncompressed_size": 20007,
+      "method": 8,
+      "crc32": 843170752,
+      "offset": 607676399
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 139.png",
+      "compressed_size": 21031,
+      "uncompressed_size": 23106,
+      "method": 8,
+      "crc32": 3319128742,
+      "offset": 607694435
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 14.png",
+      "compressed_size": 24935,
+      "uncompressed_size": 27264,
+      "method": 8,
+      "crc32": 3531186349,
+      "offset": 607715575
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 140.png",
+      "compressed_size": 18340,
+      "uncompressed_size": 20128,
+      "method": 8,
+      "crc32": 3139579185,
+      "offset": 607740618
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 141.png",
+      "compressed_size": 20955,
+      "uncompressed_size": 23212,
+      "method": 8,
+      "crc32": 2614817112,
+      "offset": 607759067
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 142.png",
+      "compressed_size": 18501,
+      "uncompressed_size": 20436,
+      "method": 8,
+      "crc32": 1368231967,
+      "offset": 607780131
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 143.png",
+      "compressed_size": 17339,
+      "uncompressed_size": 19590,
+      "method": 8,
+      "crc32": 2827422296,
+      "offset": 607798741
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 144.png",
+      "compressed_size": 20823,
+      "uncompressed_size": 22910,
+      "method": 8,
+      "crc32": 1383026357,
+      "offset": 607816189
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 145.png",
+      "compressed_size": 18006,
+      "uncompressed_size": 19805,
+      "method": 8,
+      "crc32": 1582063742,
+      "offset": 607837121
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 146.png",
+      "compressed_size": 20532,
+      "uncompressed_size": 22665,
+      "method": 8,
+      "crc32": 3066761837,
+      "offset": 607855236
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 147.png",
+      "compressed_size": 17159,
+      "uncompressed_size": 19569,
+      "method": 8,
+      "crc32": 4249871725,
+      "offset": 607875877
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 15.png",
+      "compressed_size": 24912,
+      "uncompressed_size": 27026,
+      "method": 8,
+      "crc32": 752648064,
+      "offset": 607893145
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 16.png",
+      "compressed_size": 24871,
+      "uncompressed_size": 27104,
+      "method": 8,
+      "crc32": 2789728024,
+      "offset": 607918165
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 17.png",
+      "compressed_size": 24222,
+      "uncompressed_size": 26692,
+      "method": 8,
+      "crc32": 2539181041,
+      "offset": 607943144
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 18.png",
+      "compressed_size": 24754,
+      "uncompressed_size": 27000,
+      "method": 8,
+      "crc32": 491506873,
+      "offset": 607967474
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 19.png",
+      "compressed_size": 24717,
+      "uncompressed_size": 26904,
+      "method": 8,
+      "crc32": 4258062477,
+      "offset": 607992336
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 2.png",
+      "compressed_size": 20313,
+      "uncompressed_size": 22926,
+      "method": 8,
+      "crc32": 4262139713,
+      "offset": 608017161
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 20.png",
+      "compressed_size": 22077,
+      "uncompressed_size": 24092,
+      "method": 8,
+      "crc32": 2018677302,
+      "offset": 608037581
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 21.png",
+      "compressed_size": 24986,
+      "uncompressed_size": 27236,
+      "method": 8,
+      "crc32": 2919095048,
+      "offset": 608059766
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 22.png",
+      "compressed_size": 21840,
+      "uncompressed_size": 23879,
+      "method": 8,
+      "crc32": 567542823,
+      "offset": 608084860
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 23.png",
+      "compressed_size": 24805,
+      "uncompressed_size": 26935,
+      "method": 8,
+      "crc32": 3696097048,
+      "offset": 608106808
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 24.png",
+      "compressed_size": 24658,
+      "uncompressed_size": 26746,
+      "method": 8,
+      "crc32": 2945478670,
+      "offset": 608131721
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 25.png",
+      "compressed_size": 19237,
+      "uncompressed_size": 21030,
+      "method": 8,
+      "crc32": 3135615888,
+      "offset": 608156487
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 26.png",
+      "compressed_size": 24376,
+      "uncompressed_size": 26447,
+      "method": 8,
+      "crc32": 2481130125,
+      "offset": 608175832
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 27.png",
+      "compressed_size": 24174,
+      "uncompressed_size": 26391,
+      "method": 8,
+      "crc32": 3159515987,
+      "offset": 608200316
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 28.png",
+      "compressed_size": 21569,
+      "uncompressed_size": 23585,
+      "method": 8,
+      "crc32": 2845950458,
+      "offset": 608224598
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 29.png",
+      "compressed_size": 24344,
+      "uncompressed_size": 26624,
+      "method": 8,
+      "crc32": 3823140919,
+      "offset": 608246275
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 3.png",
+      "compressed_size": 20191,
+      "uncompressed_size": 22863,
+      "method": 8,
+      "crc32": 3455252633,
+      "offset": 608270727
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 30.png",
+      "compressed_size": 25153,
+      "uncompressed_size": 27423,
+      "method": 8,
+      "crc32": 412458263,
+      "offset": 608291025
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 31.png",
+      "compressed_size": 24950,
+      "uncompressed_size": 27197,
+      "method": 8,
+      "crc32": 814624712,
+      "offset": 608316286
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 32.png",
+      "compressed_size": 21920,
+      "uncompressed_size": 23986,
+      "method": 8,
+      "crc32": 1730469398,
+      "offset": 608341344
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 33.png",
+      "compressed_size": 24789,
+      "uncompressed_size": 27158,
+      "method": 8,
+      "crc32": 2044671875,
+      "offset": 608363372
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 34.png",
+      "compressed_size": 24819,
+      "uncompressed_size": 27135,
+      "method": 8,
+      "crc32": 856150453,
+      "offset": 608388269
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 35.png",
+      "compressed_size": 21701,
+      "uncompressed_size": 23800,
+      "method": 8,
+      "crc32": 410079236,
+      "offset": 608413196
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 36.png",
+      "compressed_size": 24504,
+      "uncompressed_size": 26924,
+      "method": 8,
+      "crc32": 18353521,
+      "offset": 608435005
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 37.png",
+      "compressed_size": 21945,
+      "uncompressed_size": 23820,
+      "method": 8,
+      "crc32": 3982833943,
+      "offset": 608459617
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 38.png",
+      "compressed_size": 19144,
+      "uncompressed_size": 20935,
+      "method": 8,
+      "crc32": 2853454335,
+      "offset": 608481670
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 39.png",
+      "compressed_size": 24609,
+      "uncompressed_size": 27051,
+      "method": 8,
+      "crc32": 3195547761,
+      "offset": 608500922
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 4.png",
+      "compressed_size": 15293,
+      "uncompressed_size": 17882,
+      "method": 8,
+      "crc32": 210092469,
+      "offset": 608525639
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 40.png",
+      "compressed_size": 21972,
+      "uncompressed_size": 23895,
+      "method": 8,
+      "crc32": 2794043363,
+      "offset": 608541039
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 41.png",
+      "compressed_size": 24681,
+      "uncompressed_size": 26980,
+      "method": 8,
+      "crc32": 3785279782,
+      "offset": 608563119
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 42.png",
+      "compressed_size": 24323,
+      "uncompressed_size": 26750,
+      "method": 8,
+      "crc32": 4204872783,
+      "offset": 608587908
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 43.png",
+      "compressed_size": 21756,
+      "uncompressed_size": 23706,
+      "method": 8,
+      "crc32": 3308446543,
+      "offset": 608612339
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 44.png",
+      "compressed_size": 19066,
+      "uncompressed_size": 20854,
+      "method": 8,
+      "crc32": 3748127665,
+      "offset": 608634203
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 45.png",
+      "compressed_size": 24366,
+      "uncompressed_size": 26620,
+      "method": 8,
+      "crc32": 1003979241,
+      "offset": 608653377
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 46.png",
+      "compressed_size": 21397,
+      "uncompressed_size": 23422,
+      "method": 8,
+      "crc32": 1070330029,
+      "offset": 608677851
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 47.png",
+      "compressed_size": 21047,
+      "uncompressed_size": 23198,
+      "method": 8,
+      "crc32": 3112407847,
+      "offset": 608699356
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 48.png",
+      "compressed_size": 21946,
+      "uncompressed_size": 23846,
+      "method": 8,
+      "crc32": 1589366088,
+      "offset": 608720511
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 49.png",
+      "compressed_size": 21433,
+      "uncompressed_size": 23423,
+      "method": 8,
+      "crc32": 3520013468,
+      "offset": 608742565
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 5.png",
+      "compressed_size": 20104,
+      "uncompressed_size": 22779,
+      "method": 8,
+      "crc32": 1513583815,
+      "offset": 608764106
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 50.png",
+      "compressed_size": 21463,
+      "uncompressed_size": 23345,
+      "method": 8,
+      "crc32": 3353507255,
+      "offset": 608784317
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 51.png",
+      "compressed_size": 21641,
+      "uncompressed_size": 23643,
+      "method": 8,
+      "crc32": 2104101306,
+      "offset": 608805888
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 52.png",
+      "compressed_size": 24577,
+      "uncompressed_size": 27042,
+      "method": 8,
+      "crc32": 2535357788,
+      "offset": 608827637
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 53.png",
+      "compressed_size": 21694,
+      "uncompressed_size": 23671,
+      "method": 8,
+      "crc32": 3744657985,
+      "offset": 608852322
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 54.png",
+      "compressed_size": 24455,
+      "uncompressed_size": 26551,
+      "method": 8,
+      "crc32": 2700895040,
+      "offset": 608874124
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 55.png",
+      "compressed_size": 24488,
+      "uncompressed_size": 26676,
+      "method": 8,
+      "crc32": 3630553267,
+      "offset": 608898687
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 56.png",
+      "compressed_size": 21868,
+      "uncompressed_size": 23973,
+      "method": 8,
+      "crc32": 1917459153,
+      "offset": 608923283
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 57.png",
+      "compressed_size": 21371,
+      "uncompressed_size": 23523,
+      "method": 8,
+      "crc32": 415319423,
+      "offset": 608945259
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 58.png",
+      "compressed_size": 24470,
+      "uncompressed_size": 26885,
+      "method": 8,
+      "crc32": 366921144,
+      "offset": 608966738
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 59.png",
+      "compressed_size": 21357,
+      "uncompressed_size": 23347,
+      "method": 8,
+      "crc32": 3954885699,
+      "offset": 608991316
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 6.png",
+      "compressed_size": 20236,
+      "uncompressed_size": 22975,
+      "method": 8,
+      "crc32": 1389041531,
+      "offset": 609012781
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 60.png",
+      "compressed_size": 21498,
+      "uncompressed_size": 23499,
+      "method": 8,
+      "crc32": 3046298296,
+      "offset": 609033124
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 61.png",
+      "compressed_size": 24546,
+      "uncompressed_size": 26883,
+      "method": 8,
+      "crc32": 2215994612,
+      "offset": 609054730
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 62.png",
+      "compressed_size": 21807,
+      "uncompressed_size": 23812,
+      "method": 8,
+      "crc32": 1170401574,
+      "offset": 609079384
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 63.png",
+      "compressed_size": 24170,
+      "uncompressed_size": 26460,
+      "method": 8,
+      "crc32": 1621181679,
+      "offset": 609101299
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 64.png",
+      "compressed_size": 24380,
+      "uncompressed_size": 26739,
+      "method": 8,
+      "crc32": 3741606515,
+      "offset": 609125577
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 65.png",
+      "compressed_size": 21557,
+      "uncompressed_size": 23592,
+      "method": 8,
+      "crc32": 726350885,
+      "offset": 609150065
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 66.png",
+      "compressed_size": 19070,
+      "uncompressed_size": 20888,
+      "method": 8,
+      "crc32": 2308371311,
+      "offset": 609171730
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 67.png",
+      "compressed_size": 15540,
+      "uncompressed_size": 17592,
+      "method": 8,
+      "crc32": 751004968,
+      "offset": 609190908
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 68.png",
+      "compressed_size": 21473,
+      "uncompressed_size": 23486,
+      "method": 8,
+      "crc32": 562999357,
+      "offset": 609206556
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 69.png",
+      "compressed_size": 21176,
+      "uncompressed_size": 23265,
+      "method": 8,
+      "crc32": 859621670,
+      "offset": 609228137
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 7.png",
+      "compressed_size": 18779,
+      "uncompressed_size": 21285,
+      "method": 8,
+      "crc32": 9353849,
+      "offset": 609249421
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 70.png",
+      "compressed_size": 21884,
+      "uncompressed_size": 23922,
+      "method": 8,
+      "crc32": 1154696685,
+      "offset": 609268307
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 71.png",
+      "compressed_size": 19088,
+      "uncompressed_size": 20913,
+      "method": 8,
+      "crc32": 1104291177,
+      "offset": 609290299
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 72.png",
+      "compressed_size": 21486,
+      "uncompressed_size": 23622,
+      "method": 8,
+      "crc32": 1170151024,
+      "offset": 609309495
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 73.png",
+      "compressed_size": 18595,
+      "uncompressed_size": 20332,
+      "method": 8,
+      "crc32": 4107170398,
+      "offset": 609331089
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 74.png",
+      "compressed_size": 21414,
+      "uncompressed_size": 23512,
+      "method": 8,
+      "crc32": 1116594357,
+      "offset": 609349792
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 75.png",
+      "compressed_size": 24159,
+      "uncompressed_size": 26597,
+      "method": 8,
+      "crc32": 3958955305,
+      "offset": 609371314
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 76.png",
+      "compressed_size": 18190,
+      "uncompressed_size": 20275,
+      "method": 8,
+      "crc32": 2930563133,
+      "offset": 609395581
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 77.png",
+      "compressed_size": 24010,
+      "uncompressed_size": 26475,
+      "method": 8,
+      "crc32": 905918527,
+      "offset": 609413879
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 78.png",
+      "compressed_size": 18240,
+      "uncompressed_size": 20177,
+      "method": 8,
+      "crc32": 4648932,
+      "offset": 609437997
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 79.png",
+      "compressed_size": 24215,
+      "uncompressed_size": 26674,
+      "method": 8,
+      "crc32": 1577560775,
+      "offset": 609456345
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 8.png",
+      "compressed_size": 20020,
+      "uncompressed_size": 22581,
+      "method": 8,
+      "crc32": 46897913,
+      "offset": 609480668
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 80.png",
+      "compressed_size": 21610,
+      "uncompressed_size": 23598,
+      "method": 8,
+      "crc32": 2168045211,
+      "offset": 609500795
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 81.png",
+      "compressed_size": 21456,
+      "uncompressed_size": 23369,
+      "method": 8,
+      "crc32": 261279429,
+      "offset": 609522513
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 82.png",
+      "compressed_size": 23638,
+      "uncompressed_size": 26049,
+      "method": 8,
+      "crc32": 510806926,
+      "offset": 609544077
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 83.png",
+      "compressed_size": 18318,
+      "uncompressed_size": 20022,
+      "method": 8,
+      "crc32": 561260183,
+      "offset": 609567823
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 84.png",
+      "compressed_size": 21608,
+      "uncompressed_size": 23712,
+      "method": 8,
+      "crc32": 2161468517,
+      "offset": 609586249
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 85.png",
+      "compressed_size": 23625,
+      "uncompressed_size": 25923,
+      "method": 8,
+      "crc32": 2626493042,
+      "offset": 609607965
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 86.png",
+      "compressed_size": 18143,
+      "uncompressed_size": 20085,
+      "method": 8,
+      "crc32": 1915671754,
+      "offset": 609631698
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 87.png",
+      "compressed_size": 21071,
+      "uncompressed_size": 23106,
+      "method": 8,
+      "crc32": 2980097828,
+      "offset": 609649949
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 88.png",
+      "compressed_size": 17748,
+      "uncompressed_size": 19804,
+      "method": 8,
+      "crc32": 1436217905,
+      "offset": 609671128
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 89.png",
+      "compressed_size": 18482,
+      "uncompressed_size": 20256,
+      "method": 8,
+      "crc32": 2532557663,
+      "offset": 609688984
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 9.png",
+      "compressed_size": 15002,
+      "uncompressed_size": 17595,
+      "method": 8,
+      "crc32": 3143564346,
+      "offset": 609707574
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 90.png",
+      "compressed_size": 18425,
+      "uncompressed_size": 20306,
+      "method": 8,
+      "crc32": 1572459413,
+      "offset": 609722683
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 91.png",
+      "compressed_size": 17954,
+      "uncompressed_size": 20133,
+      "method": 8,
+      "crc32": 1034456976,
+      "offset": 609741216
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 92.png",
+      "compressed_size": 20739,
+      "uncompressed_size": 22769,
+      "method": 8,
+      "crc32": 8102563,
+      "offset": 609759278
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 93.png",
+      "compressed_size": 18392,
+      "uncompressed_size": 20333,
+      "method": 8,
+      "crc32": 3246435377,
+      "offset": 609780125
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 94.png",
+      "compressed_size": 17577,
+      "uncompressed_size": 19581,
+      "method": 8,
+      "crc32": 3837458863,
+      "offset": 609798625
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 95.png",
+      "compressed_size": 24896,
+      "uncompressed_size": 27243,
+      "method": 8,
+      "crc32": 1676744495,
+      "offset": 609816310
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 96.png",
+      "compressed_size": 21845,
+      "uncompressed_size": 23839,
+      "method": 8,
+      "crc32": 520808554,
+      "offset": 609841314
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 97.png",
+      "compressed_size": 24714,
+      "uncompressed_size": 26948,
+      "method": 8,
+      "crc32": 3684955063,
+      "offset": 609863267
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 98.png",
+      "compressed_size": 21830,
+      "uncompressed_size": 23858,
+      "method": 8,
+      "crc32": 2056893156,
+      "offset": 609888089
+    },
+    {
+      "name": "engineering-design-knowledge/3-structural-basis/pattern-figures/Pattern 99.png",
+      "compressed_size": 21594,
+      "uncompressed_size": 23571,
+      "method": 8,
+      "crc32": 2916435461,
+      "offset": 609910027
+    }
+  ],
+  "selected_extracts": {
+    "hierarchy_syntaxes": [
+      {
+        "hierarchical_relation": "include",
+        "count": 738101,
+        "syntax": "includ*"
+      },
+      {
+        "hierarchical_relation": "includes",
+        "count": 387268,
+        "syntax": "includ*"
+      },
+      {
+        "hierarchical_relation": "including",
+        "count": 319327,
+        "syntax": "includ*"
+      },
+      {
+        "hierarchical_relation": "wherein",
+        "count": 317277,
+        "syntax": "wherein"
+      },
+      {
+        "hierarchical_relation": "comprises",
+        "count": 199385,
+        "syntax": "compris*"
+      },
+      {
+        "hierarchical_relation": "comprising",
+        "count": 197353,
+        "syntax": "compris*"
+      },
+      {
+        "hierarchical_relation": "comprise",
+        "count": 101219,
+        "syntax": "compris*"
+      },
+      {
+        "hierarchical_relation": "consisting of",
+        "count": 85800,
+        "syntax": "consist* of"
+      },
+      {
+        "hierarchical_relation": "containing",
+        "count": 52438,
+        "syntax": "contain*"
+      },
+      {
+        "hierarchical_relation": "contains",
+        "count": 32589,
+        "syntax": "contain*"
+      },
+      {
+        "hierarchical_relation": "contain",
+        "count": 29419,
+        "syntax": "contain*"
+      },
+      {
+        "hierarchical_relation": "included in",
+        "count": 19368,
+        "syntax": "includ* in"
+      },
+      {
+        "hierarchical_relation": "consists of",
+        "count": 9866,
+        "syntax": "consist* of"
+      },
+      {
+        "hierarchical_relation": "contained in",
+        "count": 9087,
+        "syntax": "contain* in"
+      },
+      {
+        "hierarchical_relation": "composed of",
+        "count": 6886,
+        "syntax": "compos* of"
+      },
+      {
+        "hierarchical_relation": "comprised of",
+        "count": 6522,
+        "syntax": "compris* of"
+      },
+      {
+        "hierarchical_relation": "is comprised of",
+        "count": 5159,
+        "syntax": "is compris* of"
+      },
+      {
+        "hierarchical_relation": "not include",
+        "count": 4578,
+        "syntax": "not includ*"
+      },
+      {
+        "hierarchical_relation": "involves",
+        "count": 4508,
+        "syntax": "involv*"
+      },
+      {
+        "hierarchical_relation": "constituting",
+        "count": 4276,
+        "syntax": "constitut*"
+      },
+      {
+        "hierarchical_relation": "constitute",
+        "count": 4238,
+        "syntax": "constitut*"
+      },
+      {
+        "hierarchical_relation": "is included in",
+        "count": 4050,
+        "syntax": "is includ* in"
+      },
+      {
+        "hierarchical_relation": "involve",
+        "count": 4019,
+        "syntax": "involv*"
+      },
+      {
+        "hierarchical_relation": "consist of",
+        "count": 4016,
+        "syntax": "consist* of"
+      },
+      {
+        "hierarchical_relation": "encompasses",
+        "count": 3790,
+        "syntax": "encompass*"
+      },
+      {
+        "hierarchical_relation": "constitutes",
+        "count": 3107,
+        "syntax": "constitut*"
+      },
+      {
+        "hierarchical_relation": "to include",
+        "count": 2999,
+        "syntax": "to includ*"
+      },
+      {
+        "hierarchical_relation": "are included in",
+        "count": 2974,
+        "syntax": "are includ* in"
+      },
+      {
+        "hierarchical_relation": "preferably includes",
+        "count": 2939,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "used include",
+        "count": 2702,
+        "syntax": "used includ*"
+      },
+      {
+        "hierarchical_relation": "included",
+        "count": 2552,
+        "syntax": "includ*"
+      },
+      {
+        "hierarchical_relation": "involved in",
+        "count": 2475,
+        "syntax": "involv* in"
+      },
+      {
+        "hierarchical_relation": "included within",
+        "count": 2328,
+        "syntax": "includ* within"
+      },
+      {
+        "hierarchical_relation": "encompass",
+        "count": 2268,
+        "syntax": "encompass*"
+      },
+      {
+        "hierarchical_relation": "contained within",
+        "count": 2202,
+        "syntax": "contain* within"
+      },
+      {
+        "hierarchical_relation": "preferably comprises",
+        "count": 2186,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "comprising administering",
+        "count": 2077,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "generally includes",
+        "count": 2037,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "include include",
+        "count": 1999,
+        "syntax": "includ* includ*"
+      },
+      {
+        "hierarchical_relation": "include to",
+        "count": 1787,
+        "syntax": "includ* to"
+      },
+      {
+        "hierarchical_relation": "typically includes",
+        "count": 1671,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "consisting essentially of",
+        "count": 1647,
+        "syntax": "consist* RB of"
+      },
+      {
+        "hierarchical_relation": "include as",
+        "count": 1609,
+        "syntax": "includ* as"
+      },
+      {
+        "hierarchical_relation": "includes receiving",
+        "count": 1574,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "comprising administering to",
+        "count": 1523,
+        "syntax": "compris* VBG to"
+      },
+      {
+        "hierarchical_relation": "includes determining",
+        "count": 1518,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "includes providing",
+        "count": 1472,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "not contain",
+        "count": 1470,
+        "syntax": "not contain*"
+      },
+      {
+        "hierarchical_relation": "constituted by",
+        "count": 1391,
+        "syntax": "constitut* by"
+      },
+      {
+        "hierarchical_relation": "include determining",
+        "count": 1360,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "generally comprises",
+        "count": 1349,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "is constituted by",
+        "count": 1336,
+        "syntax": "is constitut* by"
+      },
+      {
+        "hierarchical_relation": "consisting",
+        "count": 1327,
+        "syntax": "consist*"
+      },
+      {
+        "hierarchical_relation": "is contained in",
+        "count": 1279,
+        "syntax": "is contain* in"
+      },
+      {
+        "hierarchical_relation": "comprises determining",
+        "count": 1237,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprising contacting",
+        "count": 1230,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "includes forming",
+        "count": 1230,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "optionally include",
+        "count": 1121,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "include including",
+        "count": 1108,
+        "syntax": "includ* includ*"
+      },
+      {
+        "hierarchical_relation": "typically include",
+        "count": 1098,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "consists essentially of",
+        "count": 1095,
+        "syntax": "consist* RB of"
+      },
+      {
+        "hierarchical_relation": "comprising providing",
+        "count": 1082,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "are intended to include",
+        "count": 1075,
+        "syntax": "are VBN to includ*"
+      },
+      {
+        "hierarchical_relation": "wherein in",
+        "count": 1070,
+        "syntax": "wherein in"
+      },
+      {
+        "hierarchical_relation": "include providing",
+        "count": 1038,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "include receiving",
+        "count": 1027,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises providing",
+        "count": 1006,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "generally include",
+        "count": 991,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "is intended to include",
+        "count": 986,
+        "syntax": "is VBN to includ*"
+      },
+      {
+        "hierarchical_relation": "wherein comprises",
+        "count": 967,
+        "syntax": "wherein compris*"
+      },
+      {
+        "hierarchical_relation": "contained",
+        "count": 958,
+        "syntax": "contain*"
+      },
+      {
+        "hierarchical_relation": "include such as",
+        "count": 925,
+        "syntax": "includ* such as"
+      },
+      {
+        "hierarchical_relation": "include in",
+        "count": 921,
+        "syntax": "includ* in"
+      },
+      {
+        "hierarchical_relation": "includes includes",
+        "count": 903,
+        "syntax": "includ* includ*"
+      },
+      {
+        "hierarchical_relation": "including as",
+        "count": 843,
+        "syntax": "includ* as"
+      },
+      {
+        "hierarchical_relation": "comprising determining",
+        "count": 826,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises receiving",
+        "count": 813,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "are comprised of",
+        "count": 807,
+        "syntax": "are compris* of"
+      },
+      {
+        "hierarchical_relation": "wherein includes",
+        "count": 794,
+        "syntax": "wherein includ*"
+      },
+      {
+        "hierarchical_relation": "preferably contains",
+        "count": 793,
+        "syntax": "RB contain*"
+      },
+      {
+        "hierarchical_relation": "includes generating",
+        "count": 788,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "preferably include",
+        "count": 759,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "comprised in",
+        "count": 736,
+        "syntax": "compris* in"
+      },
+      {
+        "hierarchical_relation": "including by",
+        "count": 724,
+        "syntax": "includ* by"
+      },
+      {
+        "hierarchical_relation": "not comprise",
+        "count": 700,
+        "syntax": "not compris*"
+      },
+      {
+        "hierarchical_relation": "include using",
+        "count": 693,
+        "syntax": "includ* using"
+      },
+      {
+        "hierarchical_relation": "are contained in",
+        "count": 687,
+        "syntax": "are contain* in"
+      },
+      {
+        "hierarchical_relation": "includes in",
+        "count": 680,
+        "syntax": "includ* in"
+      },
+      {
+        "hierarchical_relation": "comprising of",
+        "count": 679,
+        "syntax": "compris* of"
+      },
+      {
+        "hierarchical_relation": "comprises forming",
+        "count": 673,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "including in",
+        "count": 672,
+        "syntax": "includ* in"
+      },
+      {
+        "hierarchical_relation": "including performing",
+        "count": 666,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "typically comprises",
+        "count": 664,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "as including",
+        "count": 658,
+        "syntax": "as includ*"
+      },
+      {
+        "hierarchical_relation": "for containing",
+        "count": 656,
+        "syntax": "for contain*"
+      },
+      {
+        "hierarchical_relation": "is part of",
+        "count": 646,
+        "syntax": "is part of"
+      },
+      {
+        "hierarchical_relation": "comprised",
+        "count": 646,
+        "syntax": "compris*"
+      },
+      {
+        "hierarchical_relation": "comprises administering",
+        "count": 643,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises applying",
+        "count": 639,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprising receiving",
+        "count": 623,
+        "syntax": "compris* NN"
+      },
+      {
+        "hierarchical_relation": "includes applying",
+        "count": 614,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "included as",
+        "count": 612,
+        "syntax": "includ* as"
+      },
+      {
+        "hierarchical_relation": "include generating",
+        "count": 598,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "to contain",
+        "count": 595,
+        "syntax": "to contain*"
+      },
+      {
+        "hierarchical_relation": "comprising forming",
+        "count": 595,
+        "syntax": "compris* NN"
+      },
+      {
+        "hierarchical_relation": "includes using",
+        "count": 586,
+        "syntax": "includ* using"
+      },
+      {
+        "hierarchical_relation": "comprising applying",
+        "count": 581,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "includes including",
+        "count": 574,
+        "syntax": "includ* includ*"
+      },
+      {
+        "hierarchical_relation": "encompassing",
+        "count": 570,
+        "syntax": "encompass*"
+      },
+      {
+        "hierarchical_relation": "comprises contacting",
+        "count": 567,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises generating",
+        "count": 553,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "by including",
+        "count": 553,
+        "syntax": "by includ*"
+      },
+      {
+        "hierarchical_relation": "consists",
+        "count": 547,
+        "syntax": "consist*"
+      },
+      {
+        "hierarchical_relation": "are included within",
+        "count": 545,
+        "syntax": "are includ* within"
+      },
+      {
+        "hierarchical_relation": "comprises in",
+        "count": 545,
+        "syntax": "compris* in"
+      },
+      {
+        "hierarchical_relation": "used including",
+        "count": 538,
+        "syntax": "used includ*"
+      },
+      {
+        "hierarchical_relation": "include forming",
+        "count": 534,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "includes to",
+        "count": 531,
+        "syntax": "includ* to"
+      },
+      {
+        "hierarchical_relation": "including providing",
+        "count": 526,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises using",
+        "count": 524,
+        "syntax": "compris* using"
+      },
+      {
+        "hierarchical_relation": "comprising in",
+        "count": 523,
+        "syntax": "compris* in"
+      },
+      {
+        "hierarchical_relation": "comprising comprising",
+        "count": 515,
+        "syntax": "compris* compris*"
+      },
+      {
+        "hierarchical_relation": "is shown to include",
+        "count": 507,
+        "syntax": "is VBN to includ*"
+      },
+      {
+        "hierarchical_relation": "to constitute",
+        "count": 503,
+        "syntax": "to constitut*"
+      },
+      {
+        "hierarchical_relation": "includes transmitting",
+        "count": 501,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "typically comprise",
+        "count": 496,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "configured to include",
+        "count": 485,
+        "syntax": "configured to includ*"
+      },
+      {
+        "hierarchical_relation": "includes identifying",
+        "count": 484,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "included with",
+        "count": 484,
+        "syntax": "includ* with"
+      },
+      {
+        "hierarchical_relation": "include identifying",
+        "count": 483,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "included on",
+        "count": 482,
+        "syntax": "includ* on"
+      },
+      {
+        "hierarchical_relation": "optionally includes",
+        "count": 481,
+        "syntax": "RB includ*"
+      },
+      {
+        "hierarchical_relation": "is meant to include",
+        "count": 477,
+        "syntax": "is VBN to includ*"
+      },
+      {
+        "hierarchical_relation": "includes having",
+        "count": 471,
+        "syntax": "includ* having"
+      },
+      {
+        "hierarchical_relation": "is wherein",
+        "count": 468,
+        "syntax": "is wherein"
+      },
+      {
+        "hierarchical_relation": "preferably comprise",
+        "count": 464,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "includes performing",
+        "count": 460,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "comprising generating",
+        "count": 456,
+        "syntax": "compris* NN"
+      },
+      {
+        "hierarchical_relation": "includes detecting",
+        "count": 450,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "optionally contain",
+        "count": 436,
+        "syntax": "RB contain*"
+      },
+      {
+        "hierarchical_relation": "typically contain",
+        "count": 435,
+        "syntax": "RB contain*"
+      },
+      {
+        "hierarchical_relation": "including to",
+        "count": 431,
+        "syntax": "includ* to"
+      },
+      {
+        "hierarchical_relation": "generally comprise",
+        "count": 427,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "is contained within",
+        "count": 420,
+        "syntax": "is contain* within"
+      },
+      {
+        "hierarchical_relation": "including using",
+        "count": 407,
+        "syntax": "includ* using"
+      },
+      {
+        "hierarchical_relation": "optionally comprise",
+        "count": 407,
+        "syntax": "RB compris*"
+      },
+      {
+        "hierarchical_relation": "employed include",
+        "count": 407,
+        "syntax": "VBN includ*"
+      },
+      {
+        "hierarchical_relation": "include limited to",
+        "count": 406,
+        "syntax": "includ* VBN to"
+      },
+      {
+        "hierarchical_relation": "include applying",
+        "count": 401,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "including including",
+        "count": 393,
+        "syntax": "includ* includ*"
+      },
+      {
+        "hierarchical_relation": "part of",
+        "count": 392,
+        "syntax": "part of"
+      },
+      {
+        "hierarchical_relation": "comprises to",
+        "count": 391,
+        "syntax": "compris* to"
+      },
+      {
+        "hierarchical_relation": "are part of",
+        "count": 391,
+        "syntax": "are part of"
+      },
+      {
+        "hierarchical_relation": "comprises comprising",
+        "count": 390,
+        "syntax": "compris* compris*"
+      },
+      {
+        "hierarchical_relation": "comprises comprises",
+        "count": 390,
+        "syntax": "compris* compris*"
+      },
+      {
+        "hierarchical_relation": "is intended to encompass",
+        "count": 389,
+        "syntax": "is VBN to encompass*"
+      },
+      {
+        "hierarchical_relation": "to comprise",
+        "count": 387,
+        "syntax": "to compris*"
+      },
+      {
+        "hierarchical_relation": "comprising using",
+        "count": 384,
+        "syntax": "compris* using"
+      },
+      {
+        "hierarchical_relation": "comprises detecting",
+        "count": 380,
+        "syntax": "compris* VBG"
+      },
+      {
+        "hierarchical_relation": "comprises administering to",
+        "count": 378,
+        "syntax": "compris* VBG to"
+      },
+      {
+        "hierarchical_relation": "to be included in",
+        "count": 377,
+        "syntax": "to be includ* in"
+      },
+      {
+        "hierarchical_relation": "comprises of",
+        "count": 375,
+        "syntax": "compris* of"
+      },
+      {
+        "hierarchical_relation": "include performing",
+        "count": 374,
+        "syntax": "includ* VBG"
+      },
+      {
+        "hierarchical_relation": "composing",
+        "count": 369,
+        "syntax": "compos*"
+      },
+      {
+        "hierarchical_relation": "includes obtaining",
+        "count": 367,
+        "syntax": "includ* VBG"
+      }
+    ],
+    "patent_motifs": {
+      "patents_total": 33881,
+      "patents_with_nonempty_motifs": 11135,
+      "total_nodes": 14028535,
+      "total_edges": 23485750,
+      "node_count_mean": 414.053,
+      "edge_count_mean": 693.183,
+      "motif_frequencies_top": [
+        [
+          "130",
+          2181
+        ],
+        [
+          "13",
+          2132
+        ],
+        [
+          "9",
+          2054
+        ],
+        [
+          "141",
+          2050
+        ],
+        [
+          "8",
+          1982
+        ],
+        [
+          "11",
+          1912
+        ],
+        [
+          "3",
+          1880
+        ],
+        [
+          "125",
+          1873
+        ],
+        [
+          "2",
+          1854
+        ],
+        [
+          "7",
+          1824
+        ],
+        [
+          "144",
+          1771
+        ],
+        [
+          "110",
+          1768
+        ],
+        [
+          "119",
+          1682
+        ],
+        [
+          "10",
+          1678
+        ],
+        [
+          "138",
+          1663
+        ],
+        [
+          "116",
+          1644
+        ],
+        [
+          "5",
+          1598
+        ],
+        [
+          "120",
+          1540
+        ],
+        [
+          "123",
+          1512
+        ],
+        [
+          "72",
+          1504
+        ],
+        [
+          "129",
+          1492
+        ],
+        [
+          "115",
+          1454
+        ],
+        [
+          "85",
+          1432
+        ],
+        [
+          "4",
+          1429
+        ],
+        [
+          "118",
+          1383
+        ],
+        [
+          "112",
+          1365
+        ],
+        [
+          "113",
+          1361
+        ],
+        [
+          "103",
+          1355
+        ],
+        [
+          "6",
+          1350
+        ],
+        [
+          "1",
+          1349
+        ],
+        [
+          "56",
+          1330
+        ],
+        [
+          "98",
+          1329
+        ],
+        [
+          "80",
+          1328
+        ],
+        [
+          "132",
+          1326
+        ],
+        [
+          "104",
+          1326
+        ],
+        [
+          "75",
+          1324
+        ],
+        [
+          "68",
+          1322
+        ],
+        [
+          "92",
+          1320
+        ],
+        [
+          "65",
+          1313
+        ],
+        [
+          "46",
+          1300
+        ],
+        [
+          "59",
+          1296
+        ],
+        [
+          "107",
+          1290
+        ],
+        [
+          "111",
+          1288
+        ],
+        [
+          "87",
+          1283
+        ],
+        [
+          "81",
+          1282
+        ],
+        [
+          "48",
+          1274
+        ],
+        [
+          "126",
+          1264
+        ],
+        [
+          "71",
+          1250
+        ],
+        [
+          "128",
+          1243
+        ],
+        [
+          "134",
+          1241
+        ],
+        [
+          "12",
+          1205
+        ],
+        [
+          "100",
+          1183
+        ],
+        [
+          "66",
+          1173
+        ],
+        [
+          "76",
+          1170
+        ],
+        [
+          "70",
+          1168
+        ],
+        [
+          "83",
+          1163
+        ],
+        [
+          "117",
+          1140
+        ],
+        [
+          "108",
+          1136
+        ],
+        [
+          "145",
+          1131
+        ],
+        [
+          "84",
+          1114
+        ],
+        [
+          "61",
+          1114
+        ],
+        [
+          "73",
+          1114
+        ],
+        [
+          "36",
+          1093
+        ],
+        [
+          "69",
+          1092
+        ],
+        [
+          "114",
+          1088
+        ],
+        [
+          "109",
+          1074
+        ],
+        [
+          "139",
+          1070
+        ],
+        [
+          "143",
+          1051
+        ],
+        [
+          "86",
+          1047
+        ],
+        [
+          "52",
+          1031
+        ],
+        [
+          "140",
+          1030
+        ],
+        [
+          "43",
+          1028
+        ],
+        [
+          "147",
+          1026
+        ],
+        [
+          "58",
+          1024
+        ],
+        [
+          "77",
+          1024
+        ],
+        [
+          "50",
+          1021
+        ],
+        [
+          "121",
+          1011
+        ],
+        [
+          "91",
+          1010
+        ],
+        [
+          "97",
+          1006
+        ],
+        [
+          "131",
+          994
+        ],
+        [
+          "57",
+          970
+        ],
+        [
+          "39",
+          967
+        ],
+        [
+          "37",
+          965
+        ],
+        [
+          "106",
+          963
+        ],
+        [
+          "55",
+          950
+        ],
+        [
+          "127",
+          949
+        ],
+        [
+          "82",
+          947
+        ],
+        [
+          "47",
+          935
+        ],
+        [
+          "137",
+          933
+        ],
+        [
+          "33",
+          915
+        ],
+        [
+          "102",
+          908
+        ],
+        [
+          "63",
+          905
+        ],
+        [
+          "42",
+          903
+        ],
+        [
+          "135",
+          902
+        ],
+        [
+          "31",
+          881
+        ],
+        [
+          "122",
+          869
+        ],
+        [
+          "53",
+          864
+        ],
+        [
+          "41",
+          862
+        ],
+        [
+          "67",
+          848
+        ],
+        [
+          "89",
+          847
+        ]
+      ],
+      "motif_values_note": "motif lists contain integer motif ids from the source pickle; source did not include a code-to-shape legend in the inspected extract."
+    }
+  }
+}

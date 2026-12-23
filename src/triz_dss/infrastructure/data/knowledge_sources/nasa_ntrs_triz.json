@@ -1,0 +1,203 @@
+{
+  "schema": "triz-dss.source.nasa_ntrs.v1",
+  "endpoint": "https://ntrs.nasa.gov/api/citations/search?q=TRIZ&size=10",
+  "collected_at": "2026-12-23T23:59:00+03:00",
+  "license_note": "Public NTRS metadata; per-record copyright flags preserved. No full texts downloaded.",
+  "stats": {
+    "took": 59,
+    "total": 5,
+    "estimate": false,
+    "maxScore": 169.66064
+  },
+  "results": [
+    {
+      "id": 20060036185,
+      "title": "Inventive Performance Improvement of Integrated Optical Rate Sensor Using TIPS/TRIZ",
+      "distribution": "PUBLIC",
+      "stiType": "PREPRINT",
+      "abstract": "The Theory of Inventive Problem Solving (TIPS or also known as TRIZ) is a new scientific approach to innovative improvements of products and processes. This methodology was applied to  inventively improve performance of an Integrated Optic Rate Sensor (IORS).",
+      "keywords": [
+        "TIPS TRIZ products and processes IORS angular rate sensitivity"
+      ],
+      "publications": [
+        {
+          "submissionId": 20060036185,
+          "id": "ecf5e5fc7a79476683cb531a667b7b21",
+          "publicationDate": "1996-04-24T00:00:00.0000000+00:00"
+        }
+      ],
+      "downloads": [],
+      "copyright": {
+        "thirdPartyPermissionsProduced": false,
+        "disclosedToPublic": false,
+        "containsIndication": false,
+        "publisherPermissionOrRightsToDistribute": false,
+        "belongsToUsGov": false,
+        "determinationType": "OTHER",
+        "thirdPartyContentCondition": "NOT_SET",
+        "belongsToContractor": false,
+        "disclosedInvention": false,
+        "submissionId": 20060036185,
+        "containsThirdPartyMaterial": false,
+        "belongsToPublisher": false,
+        "id": "576e8694873c4e019c404eacf64da712",
+        "belongsToAuthors": false
+      },
+      "submittedDate": "2013-08-23T18:11:00.0000000+00:00",
+      "modified": "2025-08-31T18:39:21.7150190+00:00"
+    },
+    {
+      "id": 20060036146,
+      "title": "Inventive Performance Improvement of Integrated Optical Rate Sensor Usint TIPS/TRIZ",
+      "distribution": "PUBLIC",
+      "stiType": "PREPRINT",
+      "abstract": null,
+      "keywords": [
+        "software",
+        "products and processes angular rate sensitivity inventive machine expert system"
+      ],
+      "publications": [
+        {
+          "submissionId": 20060036146,
+          "id": "5033a268e4e64838a486de55530afb82",
+          "publicationDate": "1996-04-25T00:00:00.0000000+00:00"
+        }
+      ],
+      "downloads": [],
+      "copyright": {
+        "thirdPartyPermissionsProduced": false,
+        "disclosedToPublic": false,
+        "containsIndication": false,
+        "publisherPermissionOrRightsToDistribute": false,
+        "belongsToUsGov": false,
+        "determinationType": "OTHER",
+        "thirdPartyContentCondition": "NOT_SET",
+        "belongsToContractor": false,
+        "disclosedInvention": false,
+        "submissionId": 20060036146,
+        "containsThirdPartyMaterial": false,
+        "belongsToPublisher": false,
+        "id": "d8ee99d6a2e140f0a6833caaff5ba54c",
+        "belongsToAuthors": false
+      },
+      "submittedDate": "2013-08-23T18:11:00.0000000+00:00",
+      "modified": "2025-08-31T18:39:21.7150190+00:00"
+    },
+    {
+      "id": 20060035384,
+      "title": "TRIZ Innovative Technology of Design Used in the Development of a Technology Roadmap for Space Soil Penetrator Probes Including a Mini Air Bag Concept",
+      "distribution": "PUBLIC",
+      "stiType": "CONFERENCE_PAPER",
+      "abstract": "Many Future NASA missions will be designed to robotically explore planets, moons and asteroids by collecting soil samples and conducting in-situ analyses to establish ground composition  and look for the presence of specific components.",
+      "keywords": [
+        "Innovative Technology space soil penetrator probes"
+      ],
+      "publications": [
+        {
+          "submissionId": 20060035384,
+          "id": "8a4e03ffea064bf3a3c420a4b75e195c",
+          "publicationDate": "1997-07-27T00:00:00.0000000+00:00"
+        }
+      ],
+      "downloads": [],
+      "copyright": {
+        "thirdPartyPermissionsProduced": false,
+        "disclosedToPublic": false,
+        "containsIndication": false,
+        "publisherPermissionOrRightsToDistribute": false,
+        "belongsToUsGov": false,
+        "determinationType": "OTHER",
+        "thirdPartyContentCondition": "NOT_SET",
+        "belongsToContractor": false,
+        "disclosedInvention": false,
+        "submissionId": 20060035384,
+        "containsThirdPartyMaterial": false,
+        "belongsToPublisher": false,
+        "id": "82aae83933244aacab34abc3aef559d4",
+        "belongsToAuthors": false
+      },
+      "submittedDate": "2013-08-23T18:08:00.0000000+00:00",
+      "modified": "2025-08-31T18:39:21.7150190+00:00"
+    },
+    {
+      "id": 19980010220,
+      "title": "Evaluation of AK-225(R), Vertrel(R) MCA and HFE A 7100 as Alternative Solvents for Precision Cleaning and Verification Technology",
+      "distribution": "PUBLIC",
+      "stiType": "CONFERENCE_PAPER",
+      "abstract": "The National Aeronautics and Space Administration (NASA), Kennedy Space Center (KSC) Materials Science Division conducted a study to evaluate alternative solvents for CFC-113 in precision cleaning and verification on typical samples that are used in the KSC environment. The effects of AK-225(R), Vertrel(R), MCA, and HFE A 7100 on selected metal and polymer materials were studied over 1, 7 and 30 day test times. This report addresses a study on the compatibility aspects of replacement solvents for materials in aerospace applications.",
+      "keywords": null,
+      "publications": [
+        {
+          "submissionId": 19980010220,
+          "id": "6c83a89cba454de7932ece4b3cf61c66",
+          "publicationName": "Second Aerospace Environmental Technology Conference",
+          "publicationDate": "1997-03-01T05:00:00.0000000+00:00"
+        }
+      ],
+      "downloads": [],
+      "copyright": {
+        "disclosedToPublic": false,
+        "containsIndication": false,
+        "publisherPermissionOrRightsToDistribute": false,
+        "belongsToUsGov": false,
+        "determinationType": "GOV_PUBLIC_USE_PERMITTED",
+        "thirdPartyContentCondition": "NOT_SET",
+        "belongsToContractor": false,
+        "disclosedInvention": false,
+        "submissionId": 19980010220,
+        "containsThirdPartyMaterial": false,
+        "belongsToPublisher": false,
+        "id": "cdfb78c6ec984943b5beac0c62699af2",
+        "belongsToAuthors": false
+      },
+      "submittedDate": "2013-08-17T22:56:00.0000000+00:00",
+      "modified": "2025-08-31T18:39:21.7150190+00:00"
+    },
+    {
+      "id": 20020022529,
+      "title": "2000 NASA Seal/Secondary Air System Workshop",
+      "distribution": "PUBLIC",
+      "stiType": "CONFERENCE_PROCEEDINGS",
+      "abstract": "The 2000 NASA Seal/Secondary Air System Workshop covered four main areas: (1) overviews of NASA-sponsored Ultra-Efficient Engine Technology (UEET) and Access to Space Programs, with emphasis on program goals and seal needs; (2) review of turbine engine seal issues from the perspective of end users such as United Airlines; (3) reviews of sealing concepts, test results, experimental facilities, and numerical predictions; and (4) reviews of material development programs relevant to advanced seals development. The NASA UEET overview illustrates for the reader the importance of advanced technologies, including seals, in meeting future engine system efficiency and emission goals. GE, Pratt & Whitney, and Honeywell presented advanced seal development work being performed within their organizations. The NASA-funded GE/Stein Seal team has successfully demonstrated a large (3-ft. diam) aspirating seal that can withstand all anticipated pressures, speeds, and rotor runouts anticipated for a GE90 L.P. turbine balance piston location. GE/Stein Seal are fabricating a full-scale seal to be tested in a GE-90 ground test engine in early 2002. Pratt & Whitney and Stein Seal are investigating carbon seals to accommodate large radial movements anticipated in future geared-fan gearbox locations. Honeywell presented a finger seal design being considered for a high-temperature static combustor location incorporating ceramic finger elements. Successful demonstration of the braided carbon rope thermal barriers to extreme temperatures (5500 F) for short durations provide a new form of very high temperature thermal barrier for future Shuttle solid rocket motor nozzle joints. The X-37, X-38, and future highly reusable launch vehicles pose challenging control surface seal demands that require new seal concepts made from emerging high temperature ceramics and other materials.",
+      "keywords": null,
+      "publications": [
+        {
+          "submissionId": 20020022529,
+          "id": "2cbeebd248be4143b09cf0b9c606364c",
+          "publicationDate": "2001-10-01T00:00:00.0000000+00:00"
+        }
+      ],
+      "downloads": [
+        {
+          "draft": false,
+          "mimetype": "application/pdf",
+          "name": "20020022529.pdf",
+          "type": "STI",
+          "links": {
+            "original": "/api/citations/20020022529/downloads/20020022529.pdf",
+            "pdf": "/api/citations/20020022529/downloads/20020022529.pdf",
+            "fulltext": "/api/citations/20020022529/downloads/20020022529.txt"
+          }
+        }
+      ],
+      "copyright": {
+        "thirdPartyPermissionsProduced": false,
+        "disclosedToPublic": false,
+        "containsIndication": false,
+        "publisherPermissionOrRightsToDistribute": false,
+        "belongsToUsGov": false,
+        "determinationType": "GOV_PUBLIC_USE_PERMITTED",
+        "thirdPartyContentCondition": "NOT_SET",
+        "belongsToContractor": false,
+        "disclosedInvention": false,
+        "submissionId": 20020022529,
+        "containsThirdPartyMaterial": false,
+        "belongsToPublisher": false,
+        "id": "9e88ba7a51b34f00aa38b97fb5233d32",
+        "belongsToAuthors": false
+      },
+      "submittedDate": "2013-09-07T12:39:00.0000000+00:00",
+      "modified": "2025-08-31T18:39:21.7150190+00:00"
+    }
+  ]
+}

@@ -221,18 +221,35 @@ class KnowledgeManagerDialog(QDialog):
             f"{item.get('relation', '')} → {item.get('to', '')}"
             for item in links[:6] if isinstance(item, dict)
         )
+        raw_notes = record.get("notes")
+        notes_list: list[Any] = raw_notes if isinstance(raw_notes, list) else []
+        notes_text = "; ".join(str(item) for item in notes_list[:4])
+        raw_queries = record.get("source_queries")
+        queries_list: list[Any] = raw_queries if isinstance(raw_queries, list) else []
+        queries_text = "; ".join(str(item) for item in queries_list[:6])
         lines = [
             f"{card.get('id')} · {card.get('name')} · {card.get('status')}",
             f"Источник: {card.get('source')}",
         ]
+        summary = str(card.get("summary") or "").strip()
+        if summary:
+            lines.append(f"Описание: {summary[:500]}")
+        if card.get("reference_only"):
+            lines.append(
+                "Режим: справочная запись (reference_only; условия/шаги источником не заданы)"
+            )
         if aliases:
-            lines.append(f"Алиасы: {aliases}")
+            lines.append(f"Алиасы: {aliases[:350]}")
         if conditions:
             lines.append(f"Условия: {conditions}")
+        if notes_text:
+            lines.append(f"Примечания: {notes_text[:500]}")
+        if queries_text:
+            lines.append(f"Запросы источника: {queries_text[:350]}")
         if link_text:
             lines.append(f"Связи: {link_text}")
         if source_text:
-            lines.append(f"Публикации: {source_text}")
+            lines.append(f"Публикации: {source_text[:500]}")
         if len(ids) > 1:
             lines.append(f"Выбрано записей: {len(ids)}")
         self.detail_label.setText("\n".join(lines))

@@ -300,6 +300,10 @@ def build_auxiliary_examples(
     for card in catalog:
         if str(card.get("status") or "") not in allowed_statuses:
             continue
+        # Справочные снимки без условий/шагов не используются для обучения
+        # вспомогательных категорий: только полные проверенные карточки.
+        if card.get("reference_only"):
+            continue
         kind = str(card.get("kind") or "")
         if kind not in {"effect", "method", "mechanism"}:
             continue

@@ -118,17 +118,24 @@ def validate_entry(raw: Any, *, package_id: str, where: str) -> dict[str, Any]:
     summary = _clean(raw.get("summary") or raw.get("purpose"))
     if not summary:
         raise PackageError(f"{where}: отсутствует summary/purpose")
+    reference_only = raw.get("reference_only", False)
+    if not isinstance(reference_only, bool):
+        raise PackageError(f"{where}: reference_only должен быть логическим значением")
     aliases = _string_list(raw.get("aliases"), where, "aliases")
     functions = _string_list(raw.get("functions"), where, "functions")
-    if kind in {"effect", "method", "mechanism"} and not functions:
-        raise PackageError(f"{where}: functions не должен быть пустым")
     conditions = _string_list(raw.get("conditions"), where, "conditions")
     contraindications = _string_list(
         raw.get("contraindications"), where, "contraindications"
     )
     steps = _string_list(raw.get("steps"), where, "steps")
     check = _string_list(raw.get("check") or raw.get("checks"), where, "check")
-    if kind in {"effect", "method", "mechanism"}:
+    notes = _string_list(raw.get("notes"), where, "notes")
+    source_queries = _string_list(
+        raw.get("source_queries") or raw.get("queries"), where, "source_queries"
+    )
+    if kind in {"effect", "method", "mechanism"} and not reference_only:
+        if not functions:
+            raise PackageError(f"{where}: functions не должен быть пустым")
         for field_name, values in (
             ("conditions", conditions), ("contraindications", contraindications),
             ("steps", steps), ("check", check),
@@ -162,6 +169,9 @@ def validate_entry(raw: Any, *, package_id: str, where: str) -> dict[str, Any]:
         "contraindications": contraindications,
         "steps": steps,
         "check": check,
+        "notes": notes,
+        "source_queries": source_queries,
+        "reference_only": reference_only,
         "sources": sources,
         "status": status,
         "links": links,
@@ -257,14 +267,23 @@ def entry_to_card(entry: dict[str, Any], package: LoadedPackage | None = None) -
     for key in engineering_functions.keys_for_actions(entry.get("functions", [])):
         if key not in function_keys:
             function_keys.append(key)
-    for key in engineering_functions.classify_text(
-        " ".join([entry["name"], entry["summary"], " ".join(entry.get("aliases", []))])
-    ):
+    classification_text = " ".join(
+        [
+            entry["name"],
+            entry["summary"],
+            " ".join(entry.get("aliases", [])),
+            " ".join(entry.get("notes", [])),
+            " ".join(entry.get("source_queries", [])),
+        ]
+    )
+    for key in engineering_functions.classify_text(classification_text):
         if key not in function_keys:
             function_keys.append(key)
     record["function_keys"] = function_keys
     function_text = engineering_functions.function_search_text(function_keys)
     alias_text = " ".join(entry.get("aliases", []))
+    notes_text = " ".join(entry.get("notes", []))
+    queries_text = " ".join(entry.get("source_queries", []))
     source_text = " ".join(
         f"{source_item.get('title', '')} {source_item.get('url', '')}"
         for source_item in entry.get("sources", [])
@@ -274,6 +293,8 @@ def entry_to_card(entry: dict[str, Any], package: LoadedPackage | None = None) -
         (alias_text, 4) if alias_text else ("", 0),
         (entry["summary"], 4),
         (function_text, 3) if function_text else ("", 0),
+        (notes_text, 2) if notes_text else ("", 0),
+        (queries_text, 2) if queries_text else ("", 0),
         (" ".join(entry.get("conditions", [])), 2),
         (" ".join(entry.get("contraindications", [])), 2),
         (" ".join(entry.get("steps", [])), 2),
@@ -285,6 +306,7 @@ def entry_to_card(entry: dict[str, Any], package: LoadedPackage | None = None) -
     text_parts = [
         entry.get("name", ""), entry.get("summary", ""), entry.get("domain", ""),
         " ".join(entry.get("aliases", [])), function_text,
+        notes_text, queries_text,
         " ".join(entry.get("conditions", [])),
         " ".join(entry.get("contraindications", [])),
         " ".join(entry.get("steps", [])),
@@ -303,5 +325,6 @@ def entry_to_card(entry: dict[str, Any], package: LoadedPackage | None = None) -
         "aliases": list(entry.get("aliases", [])),
         "function_keys": function_keys,
         "package_id": entry.get("package_id"),
+        "reference_only": bool(entry.get("reference_only", False)),
         "license": (package.license if package else record.get("license", "")),
     }

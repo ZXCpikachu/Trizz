@@ -104,6 +104,78 @@ def _add_function_metadata(card: dict[str, Any], text: str) -> None:
     card["function_keys"] = list(dict.fromkeys(keys))
 
 
+def _apply_principle_enrichments(
+    cards: list[dict[str, Any]], data_dir: Path
+) -> None:
+    """Дополнить базовые карточки P-01…P-40 версионируемыми источниками.
+
+    Исходные JSON не изменяются; сведения TRIZ-bytes (CC BY-NC 4.0) и WUMM
+    (Apache-2.0) добавляются только в поисковые поля и record с сохранением
+    ссылок. Разные приёмы не объединяются и карточки не дублируются.
+    """
+    path = data_dir / "knowledge_sources" / "principle_enrichments.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except (OSError, ValueError):
+        return
+    if not isinstance(data, dict) or not isinstance(data.get("principles"), dict):
+        return
+    items = data["principles"]
+    for card in cards:
+        if card.get("kind") != "principle":
+            continue
+        record = card.get("record")
+        if not isinstance(record, dict):
+            continue
+        item = items.get(str(record.get("number")))
+        if not isinstance(item, dict):
+            continue
+        existing_aliases = list(card.get("aliases", []))
+        added_aliases: list[str] = []
+        for raw_alias in item.get("aliases", []) or []:
+            alias = _clean(raw_alias)
+            if (
+                alias
+                and alias != card.get("name")
+                and alias not in existing_aliases
+            ):
+                existing_aliases.append(alias)
+                added_aliases.append(alias)
+        if added_aliases:
+            card["aliases"] = existing_aliases
+            alias_text = " ".join(added_aliases)
+            card["text"] = (str(card.get("text", "")) + " " + alias_text).strip()
+            card["fields"] = [
+                *card.get("fields", []),
+                (alias_text, 3),
+            ]
+        details = [
+            _clean(detail)
+            for detail in item.get("details", []) or []
+            if _clean(detail)
+        ]
+        if details:
+            detail_text = " ".join(details)
+            card["text"] = (
+                str(card.get("text", "")) + " " + detail_text
+            ).strip()
+            card["fields"] = [
+                *card.get("fields", []),
+                (detail_text, 2),
+            ]
+        sources = item.get("sources")
+        if isinstance(sources, list):
+            normalized_sources = [
+                source for source in sources if isinstance(source, dict)
+            ]
+            if normalized_sources:
+                record["source_enrichments"] = normalized_sources
+                card["source_enrichments"] = list(normalized_sources)
+        _add_function_metadata(card, str(card.get("text", "")))
+
+
 def _build_static_cards_impl(
     *,
     project_root: Path | None = None,
@@ -266,6 +338,8 @@ def _build_static_cards_impl(
             }
             _add_function_metadata(card, text)
             cards.append(card)
+
+    _apply_principle_enrichments(cards, data_dir)
 
     if include_bundled_packs:
         pack_dir = data_dir / "knowledge_packs"

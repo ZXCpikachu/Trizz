@@ -1,0 +1,151 @@
+{
+  "schema": "triz-dss.knowledge_sources.manifest.v1",
+  "collected_at": "2026-12-23T23:59:00+03:00",
+  "policy": "Offline snapshots for personal non-commercial use; raw third-party texts are preserved with attribution and licence notes. No cloud/network access is required at runtime.",
+  "sources": [
+    {
+      "id": "effects-database",
+      "title": "Effects Database (Oxford TRIZ / Andrew Martin), linked from triz.co.uk",
+      "url": "https://www.triz.co.uk/triz-effects-database -> http://wbam2244.dns-systems.net/EDB/",
+      "local_path": "effects_database.json",
+      "license": "Personal non-commercial use per site terms; no explicit open licence found",
+      "status": "collected",
+      "notes": "972 unique records via 256 POST queries; 33 exact duplicates with base effects excluded from pack; descriptions/notes preserved; 727 enwiki titles mapped to Wikidata labels where available."
+    },
+    {
+      "id": "wikidata",
+      "title": "Wikidata labels/aliases for Effects Database topics",
+      "url": "https://www.wikidata.org/w/api.php",
+      "local_path": "wikidata_effects.json",
+      "license": "CC0 1.0",
+      "status": "collected_targeted",
+      "notes": "Targeted lookup only for EDB-linked enwiki titles; no dumps imported."
+    },
+    {
+      "id": "triz-bytes",
+      "title": "TRIZ-bytes (Dzmitryi Kharlanau)",
+      "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/",
+      "local_path": "triz_bytes.json",
+      "license": "CC BY-NC 4.0",
+      "status": "collected",
+      "notes": "40 principle cards, 4 techniques, template; 4 techniques imported as pack; 40 principles used for enrichment only."
+    },
+    {
+      "id": "wumm",
+      "title": "WUMM / Open Discovery Project RDFData",
+      "url": "https://github.com/wumm-project/RDFData; archived classic.php via web.archive.org",
+      "local_path": "wumm/",
+      "license": "Apache-2.0 (repo LICENSE); StandardSolutions.ttl RDF header contains malformed CC0 URL",
+      "status": "collected",
+      "notes": "Principles.ttl, Parameters.ttl, StandardSolutions.ttl, SeparationPrinciples.ttl, FlowDevelopmentPattern.ttl; direct site wumm.uni-leipzig.de still unreachable; classic.php read via Wayback snapshot."
+    },
+    {
+      "id": "zenodo-13328258",
+      "title": "Examining Patented Artefact Knowledge Graphs (Siddharth, L.)",
+      "url": "https://zenodo.org/records/13328258",
+      "local_path": "zenodo_13328258.json",
+      "license": "CC BY 4.0",
+      "status": "metadata_and_small_extracts",
+      "notes": "609,957,002-byte ZIP was not downloaded; metadata, 159-entry ZIP manifest and summaries of two small dataframes (hierarchy syntaxes 165 rows; motifs for 33,881 patents) collected."
+    },
+    {
+      "id": "nasa-ntrs",
+      "title": "NASA NTRS TRIZ search metadata",
+      "url": "https://ntrs.nasa.gov/api/citations/search?q=TRIZ&size=10",
+      "local_path": "nasa_ntrs_triz.json",
+      "license": "Public NASA metadata; per-record copyright flags preserved; no full texts downloaded",
+      "status": "metadata_collected",
+      "notes": "5 search hits recorded; 2 duplicate/preprint entries and 3 other TRIZ-related reports; not imported as knowledge cards."
+    },
+    {
+      "id": "uspto-research-datasets",
+      "title": "USPTO Research datasets page metadata",
+      "url": "https://www.uspto.gov/ip-policy/economic-research/research-datasets",
+      "local_path": "uspto_research_datasets.json",
+      "license": "Not explicitly stated on collected page; metadata/link list only",
+      "status": "metadata_collected",
+      "notes": "10 patent/trademark dataset cards recorded; no patent arrays downloaded or imported."
+    },
+    {
+      "id": "wikimedia-dumps",
+      "title": "Wikimedia dumps",
+      "url": "https://dumps.wikimedia.org/",
+      "local_path": null,
+      "license": "various (CC BY-SA for Wikipedia text)",
+      "status": "not_downloaded",
+      "notes": "General encyclopedia dumps rejected without selected topics; targeted Wikidata lookup above used instead; EDB links to Wikipedia stored as URLs only."
+    }
+  ],
+  "files": [
+    {
+      "path": "effects_database.json",
+      "size": 2240216,
+      "sha256": "dc60bd037655946232f09b442095d147809f0b44425eebf3664de3e0a8642811"
+    },
+    {
+      "path": "nasa_ntrs_triz.json",
+      "size": 10167,
+      "sha256": "65f64fe1cab81ebae5d124ced7962fb5c6015398b5c503582c97693b36881ffd"
+    },
+    {
+      "path": "principle_enrichments.json",
+      "size": 123708,
+      "sha256": "b8b08396f1371c7f6d351abeddd7dee67775064eef2406a6fd82e8c4cf776d7d"
+    },
+    {
+      "path": "triz_bytes.json",
+      "size": 236694,
+      "sha256": "fad0a39871cdec23e3e928a305e17192f91b0c107df4df18e9a9b853f5c097ee"
+    },
+    {
+      "path": "uspto_research_datasets.json",
+      "size": 4131,
+      "sha256": "7111f2029f83605bc5005101e298c8a725dfbfff7b70a32d2be99c384107dbc8"
+    },
+    {
+      "path": "wikidata_effects.json",
+      "size": 362628,
+      "sha256": "039a7d959c31ec95fd5f3988c87fbd5d7a6702278305e4abfe631b92da6dd40a"
+    },
+    {
+      "path": "wumm/FlowDevelopmentPattern.ttl",
+      "size": 46814,
+      "sha256": "d8334bd5276846c3d920716ab7c4331a49d92be99e810cfa0c0b1b5d0f1353dc"
+    },
+    {
+      "path": "wumm/Parameters.ttl",
+      "size": 21425,
+      "sha256": "ae4ebe1d3eba20960ed544c0eb0defc79796d29406f70e196fa90d4726efa450"
+    },
+    {
+      "path": "wumm/Principles.ttl",
+      "size": 90414,
+      "sha256": "fca51676df0c29c811da72b85bcb94445027b6743982c725946d88e3466fc9f3"
+    },
+    {
+      "path": "wumm/README.source.json",
+      "size": 1253,
+      "sha256": "bfc4310110f42a4bd359a40483a3cbd5c515e34cac163bc8971f65812fd3e0d4"
+    },
+    {
+      "path": "wumm/SeparationPrinciples.ttl",
+      "size": 3066,
+      "sha256": "21bdfdb6581708d9adc1fe2574b8077dfed540dc8b5953dad0df00f5dd9fcf8e"
+    },
+    {
+      "path": "wumm/StandardSolutions.ttl",
+      "size": 59341,
+      "sha256": "2f96811adbae0c2525b33d1319ec5f7640559de02a44d633b70074d44ddd0904"
+    },
+    {
+      "path": "wumm/extracted.json",
+      "size": 165380,
+      "sha256": "0d30f261cef47d377c4723d642e0333c974654286d2dfc0a01711ede7a0a44d1"
+    },
+    {
+      "path": "zenodo_13328258.json",
+      "size": 67159,
+      "sha256": "d07d60b92f260d0db806b5ccdae090cc9e381cefbfae017a1cf2b0b7bfcff6bc"
+    }
+  ]
+}

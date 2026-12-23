@@ -13,6 +13,7 @@ from triz_dss.infrastructure import (
     knowledge_catalog,
     knowledge_dedup,
     knowledge_pack,
+    knowledge_sources,
 )
 
 EXPECTED_EVAL_DOMAINS = frozenset(
@@ -96,6 +97,9 @@ def audit_knowledge(db_path: Path | None = None) -> dict[str, Any]:
     kinds = Counter(str(card.get("kind")) for card in cards)
     statuses = Counter(str(card.get("status")) for card in cards)
     effect_cards = [card for card in cards if card.get("kind") == "effect"]
+    reference_only_effects = [
+        card for card in effect_cards if card.get("reference_only")
+    ]
     effects_with_original_conditions = sum(
         1
         for card in effect_cards
@@ -112,17 +116,26 @@ def audit_knowledge(db_path: Path | None = None) -> dict[str, Any]:
             "version": package.version,
             "license": package.license,
             "entries": len(package.entries),
+            "reference_only": sum(
+                1 for entry in package.entries if entry.get("reference_only")
+            ),
             "checksum": package.checksum,
             "kinds": dict(Counter(entry["kind"] for entry in package.entries)),
         }
         for package in packages
     ]
+    try:
+        archive = knowledge_sources.source_summary()
+    except knowledge_sources.SourceArchiveError as exc:
+        archive = {"ok": False, "error": str(exc), "sources_total": 0, "sources": []}
     return {
         "snapshot": snapshot.stats(),
         "cards_by_kind": dict(sorted(kinds.items())),
         "cards_by_status": dict(sorted(statuses.items())),
         "effects_quality": {
             "effects": len(effect_cards),
+            "reference_only_effects": len(reference_only_effects),
+            "complete_effects": len(effect_cards) - len(reference_only_effects),
             "with_conditions_or_original_conditions": effects_with_original_conditions,
             "missing_conditions": len(effect_cards) - effects_with_original_conditions,
             "license_preserved": all(
@@ -138,6 +151,7 @@ def audit_knowledge(db_path: Path | None = None) -> dict[str, Any]:
             "truncated": len(dedup_report.findings) > 100,
         },
         "packages": pack_summary,
+        "source_archive": archive,
         "independent_eval": audit_eval_set(),
         "builtin_files": {
             "workbook_rules": len(json.loads(knowledge_catalog.WORKBOOK_PATH.read_text(encoding="utf-8"))["rules"]),
@@ -165,6 +179,7 @@ def render_audit_markdown(audit: dict[str, Any]) -> str:
         f"- По статусам: {audit['cards_by_status']}",
         f"- Лицензированный effects.json: {audit['builtin_files']['licensed_effects']} карточек, версия {audit['builtin_files']['effects_version']}",
         f"- Эффектов с условиями (включая исходные): {audit['effects_quality']['with_conditions_or_original_conditions']} из {audit['effects_quality']['effects']}",
+        f"- Справочных эффектов reference_only: {audit['effects_quality']['reference_only_effects']}; полных карточек эффектов: {audit['effects_quality']['complete_effects']}",
         f"- Инженерных функций в таксономии: {audit['builtin_files']['engineering_functions']}; покрыто карточками: {len(coverage['covered'])}; не покрыто: {len(coverage['uncovered'])}",
         f"- Дедупликация: найдено {dedup['findings']} пар ({dedup['by_classification']}); ручной проверки требуют {dedup['manual_review']}",
         "",
@@ -174,8 +189,22 @@ def render_audit_markdown(audit: dict[str, Any]) -> str:
     for package in audit["packages"]:
         lines.append(
             f"- `{package['package_id']}` v{package['version']}: {package['entries']} записей "
-            f"{package['kinds']}, лицензия: {package['license']}"
+            f"(reference_only {package.get('reference_only', 0)}) {package['kinds']}, "
+            f"лицензия: {package['license']}"
         )
+    archive = audit.get("source_archive", {})
+    lines.extend(
+        [
+            "",
+            "## Архив внешних источников",
+            "",
+            (
+                f"- Записей источников: {archive.get('sources_total', 0)}; "
+                f"файлов проверено: {archive.get('checked_files', 0)}; "
+                f"SHA-256 манифеста: {'OK' if archive.get('ok') else 'ОШИБКА'}"
+            ),
+        ]
+    )
     lines.extend(
         [
             "",

@@ -24,6 +24,7 @@ from triz_dss.infrastructure import (
     knowledge_catalog,
     knowledge_dedup,
     knowledge_pack,
+    knowledge_sources,
 )
 from triz_dss.infrastructure.database import create_database_engine
 from triz_dss.infrastructure.knowledge_audit import (
@@ -122,14 +123,21 @@ def test_catalog_static_packs_and_db_overlay_reflect_user_changes(tmp_path: Path
     ids = {card["id"] for card in static}
     assert {"FX-001", "M-009", "PH-001", "R-001", "P-01"} <= ids
     assert len(ids) == len(static)
-    pack = knowledge_pack.load_bundled_packages()[0]
-    assert all(entry["id"] in ids for entry in pack.entries)
+    packages = knowledge_pack.load_bundled_packages()
+    assert {pack.package_id for pack in packages} >= {
+        "effects-database", "engineering-instrumentation",
+        "triz-bytes-techniques", "wumm-standard-solutions",
+    }
+    for pack in packages:
+        assert all(entry["id"] in ids for entry in pack.entries)
 
     engine = _engine(tmp_path)
     db = _db_path(engine)
     with Session(engine) as session:
-        assert session.query(KnowledgePackage).count() == 1
-        assert session.query(KnowledgeEntry).count() == len(pack.entries)
+        assert session.query(KnowledgePackage).count() == len(packages)
+        assert session.query(KnowledgeEntry).count() == sum(
+            len(pack.entries) for pack in packages
+        )
         # Отключаем базовое правило и проверяем, что оно исчезает из RAG-каталога.
         rule = session.get(ProductionRule, "WB_R-001")
         assert rule is not None
@@ -291,7 +299,7 @@ def test_import_preview_apply_idempotent_backup_history_and_conflicts(tmp_path: 
         assert conflict.summary()["conflicts"] == 1
         assert conflict.new_entries == []
         stats = knowledge_statistics(session)
-        assert stats["packages"] == 2
+        assert stats["packages"] == len(knowledge_pack.load_bundled_packages()) + 1
     # Восстановление из копии в отдельный файл.
     copy_path = tmp_path / "restored.sqlite3"
     restore_database(backups[0], copy_path)
@@ -469,12 +477,21 @@ def test_independent_eval_tasks_are_honest_and_audit_reports_scope(tmp_path: Pat
         load_independent_eval_tasks(ROOT / "docs" / "does-not-exist.json")
     engine = _engine(tmp_path)
     audit = audit_knowledge(_db_path(engine))
-    assert audit["snapshot"]["cards_total"] >= 317 + 18
-    assert audit["effects_quality"]["effects"] == 71
+    assert audit["snapshot"]["cards_total"] == 1396
+    assert audit["effects_quality"]["effects"] == 1010
+    assert audit["effects_quality"]["reference_only_effects"] == 939
+    assert audit["effects_quality"]["complete_effects"] == 71
     assert audit["effects_quality"]["license_preserved"] is True
     assert audit["builtin_files"]["licensed_effects"] == 61
     assert audit["builtin_files"]["effects_version"] == "2026.12.2"
-    assert audit["packages"][0]["package_id"] == "engineering-instrumentation"
+    packages_by_id = {item["package_id"]: item for item in audit["packages"]}
+    assert packages_by_id["engineering-instrumentation"]["entries"] == 18
+    assert packages_by_id["effects-database"]["entries"] == 939
+    assert packages_by_id["effects-database"]["reference_only"] == 939
+    assert packages_by_id["triz-bytes-techniques"]["entries"] == 4
+    assert packages_by_id["wumm-standard-solutions"]["entries"] == 94
+    assert audit["source_archive"]["ok"] is True
+    assert audit["source_archive"]["sources_total"] == 8
     assert audit["independent_eval"]["expert_verified"] == 0
     engine.dispose()
 
@@ -489,7 +506,7 @@ def test_deterministic_mode_and_knowledge_dialog_use_database(
     window = MainWindow(engine)
     qtbot.addWidget(window)
     assert window.knowledge_stats_label.text()
-    assert "пакетов 1" in window.knowledge_stats_label.text()
+    assert "пакетов 4" in window.knowledge_stats_label.text()
     window.mode_combo.setCurrentIndex(window.mode_combo.findData("no_ai"))
     window.input.setPlainText(
         "Необходимо обнаружить дефект металлической детали ультразвуковым неразрушающим контролем"
@@ -502,14 +519,114 @@ def test_deterministic_mode_and_knowledge_dialog_use_database(
     dialog = KnowledgeManagerDialog(engine, window)
     qtbot.addWidget(dialog)
     dialog.show()
-    assert dialog.table.rowCount() >= 317 + 18
+    assert dialog.table.rowCount() == 1396
     dialog.search_edit.setText("M-009")
     assert dialog.table.rowCount() == 1
     dialog.table.selectRow(0)
     assert "M-009" in dialog.detail_label.text()
     dialog.kind_filter.setCurrentText("эффект")
     dialog.search_edit.clear()
-    assert dialog.table.rowCount() >= 61
+    assert dialog.table.rowCount() == 1010
+    dialog.search_edit.setText("Wiegand Effect")
+    assert dialog.table.rowCount() == 1
+    dialog.table.selectRow(0)
+    assert "reference_only" in dialog.detail_label.text()
     dialog.close()
     window.close()
     engine.dispose()
+
+
+def test_collected_sources_manifest_and_reference_packs_are_honest() -> None:
+    verification = knowledge_sources.verify_manifest()
+    assert verification["ok"] is True
+    assert verification["checked_files"] >= 10
+    assert verification["sources"] == 8
+
+    raw_edb = json.loads(
+        (knowledge_sources.sources_directory() / "effects_database.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert len(raw_edb["records"]) == 972
+    assert raw_edb["matched_existing_count"] == 33
+    raw_wd = json.loads(
+        (knowledge_sources.sources_directory() / "wikidata_effects.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert sum(1 for item in raw_wd["titles"].values() if item) >= 600
+
+    packages = {pack.package_id: pack for pack in knowledge_pack.load_bundled_packages()}
+    edb = packages["effects-database"]
+    assert len(edb.entries) == 939
+    assert all(entry["reference_only"] for entry in edb.entries)
+    assert all(entry["status"] == "source_checked" for entry in edb.entries)
+    assert all(not entry["conditions"] and not entry["steps"] for entry in edb.entries)
+    assert all(entry["notes"] or entry["source_queries"] for entry in edb.entries)
+    assert not any(entry["id"] == "EDB-a326" for entry in edb.entries)
+
+    triz = packages["triz-bytes-techniques"]
+    assert {entry["id"] for entry in triz.entries} == {
+        "TRIZ-TECH-01", "TRIZ-TECH-02", "TRIZ-TECH-03", "TRIZ-TECH-04"
+    }
+    assert all(entry["reference_only"] for entry in triz.entries)
+    wumm = packages["wumm-standard-solutions"]
+    assert len(wumm.entries) == 94
+    assert all(entry["reference_only"] for entry in wumm.entries)
+    assert all(entry["notes"] for entry in triz.entries if entry["id"] == "TRIZ-TECH-01")
+
+    # Базовые приёмы обогащены TRIZ-bytes/WUMM без дублирования карточек.
+    cards = {card["id"]: card for card in knowledge_catalog.build_static_cards()}
+    assert "Segmentation" in cards["P-01"]["aliases"]
+    assert "TRIZ-bytes:" in cards["P-01"]["text"]
+    assert "WUMM рекомендации:" in cards["P-01"]["text"]
+    assert {item["license"] for item in cards["P-01"]["record"]["source_enrichments"]} >= {
+        "CC BY-NC 4.0",
+        "Apache-2.0 repository license; RDF header malformed CC0 URL",
+    }
+    assert len({card["id"] for card in cards.values()}) == 1372
+
+
+def test_reference_only_schema_allows_missing_fields_but_not_unsafe_values() -> None:
+    raw = _package()
+    raw["entries"][0]["reference_only"] = True
+    raw["entries"][0]["conditions"] = []
+    raw["entries"][0]["contraindications"] = []
+    raw["entries"][0]["steps"] = []
+    raw["entries"][0]["check"] = []
+    raw["entries"][0]["functions"] = []
+    raw["entries"][0]["notes"] = ["Примечание источника"]
+    raw["entries"][0]["source_queries"] = ["Detect x Liquid"]
+    raw["entries"][0]["sources"][0]["url"] = "https://example.org/test-reference"
+    package = knowledge_pack.validate_package(raw)
+    assert package.entries[0]["reference_only"] is True
+    assert package.entries[0]["notes"] == ["Примечание источника"]
+    assert package.entries[0]["source_queries"] == ["Detect x Liquid"]
+
+    broken = json.loads(json.dumps(raw))
+    broken["entries"][0]["reference_only"] = "yes"
+    with pytest.raises(knowledge_pack.PackageError):
+        knowledge_pack.validate_package(broken)
+
+    strict = _package()
+    strict["entries"][0]["conditions"] = []
+    with pytest.raises(knowledge_pack.PackageError):
+        knowledge_pack.validate_package(strict)
+
+
+def test_collection_cli_verifies_archive_and_auxiliary_dataset_skips_reference_cards() -> None:
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "triz_knowledge_sources_cli", ROOT / "tools" / "triz_knowledge_sources.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    assert module.main([]) == 0
+
+    dataset = _load_dataset_module()
+    records, stats = dataset.build_auxiliary_examples()
+    assert records and stats["included"] is True
+    assert not any("EDB-" in record["id"] or "WUMM-" in record["id"] for record in records)
+    assert all(record["category"] in stats["counts"] for record in records)

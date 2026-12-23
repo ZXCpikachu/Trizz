@@ -1,0 +1,1341 @@
+{
+  "schema": "triz-dss.source.principle_enrichments.v1",
+  "notice": "Enrichment of base P-01…P-40 cards from TRIZ-bytes (CC BY-NC 4.0) and WUMM Principles.ttl (Apache-2.0 repo); original texts preserved, no automatic merging of different principles.",
+  "principles": {
+    "1": {
+      "aliases": [
+        "Segmentation",
+        "Segmentierung",
+        "Приём дробления",
+        "Decomposition",
+        "Zerlegung"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce system rigidity by dividing a problem into independently changeable parts.",
+        "TRIZ-bytes: Split the problem space into independent segments with clear boundaries.",
+        "TRIZ-bytes: Segments interact through explicit contracts, not shared internal logic.",
+        "TRIZ-bytes: Global consistency is preserved by contracts, while local changes become safe and fast inside segments.",
+        "TRIZ-bytes когда применять: changes are slow and risky; coordination cost is high; system evolution is blocked by fear of breaking things",
+        "TRIZ-bytes когда не применять: the problem is small and stable; overhead of segmentation is higher than the change cost",
+        "TRIZ-bytes применения: consulting: split initiatives by decision ownership, not by org structure; separate discovery work from delivery work; define decision domains with explicit escalation rules | software_engineering: modularize code by responsibility, not by technical layer; introduce APIs between subsystems; isolate volatile logic behind stable interfaces | architecture: bounded contexts instead of one global domain model; anti-corruption layers between systems; independent deployable units | enterprise_sap: separate core master data from enrichment attributes; decouple MDG governance from downstream system specifics; use replication contracts instead of shared tables",
+        "TRIZ-bytes антипаттерны: splitting only organizationally but not technically; creating many segments without clear ownership; shared databases across supposedly independent modules",
+        "TRIZ-bytes пример: One central system handles validation, enrichment, governance, and distribution logic. → Core validation is isolated, enrichment rules are segmented, and distribution is handled via explicit interfaces.",
+        "WUMM рекомендации: Объект должен быть разделен на независимые равные части. | Объект должен быть разложен. | Степень разложения объекта должна быть увеличена.",
+        "WUMM пояснение: The divisions applied can be real or artificial, psychological, or physical."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-01: Segmentation",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-01.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Segmentation",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "2": {
+      "aliases": [
+        "Taking Out (Separation)",
+        "Separation",
+        "Prinzip der Abtrennung",
+        "Приём вынесения",
+        "Extraction",
+        "Gesonderte Behandlung"
+      ],
+      "details": [
+        "TRIZ-bytes: Remove or isolate a problematic or volatile part so the rest of the system can stay stable and simple.",
+        "TRIZ-bytes: Identify the volatile/interfering part and extract it behind a boundary.",
+        "TRIZ-bytes: Keep the core clean; move volatility to the edges (adapters, plugins, rules engines, separate services).",
+        "TRIZ-bytes: The stable core remains standardized and testable, while the isolated part can evolve independently without spreading complexity.",
+        "TRIZ-bytes когда применять: one volatile module causes most incidents or delays; exceptions keep multiplying inside the core; integration complexity dominates delivery time; you need to modernize gradually without big-bang rewrites",
+        "TRIZ-bytes когда не применять: the extracted part is not actually volatile (you misdiagnosed the cause); extraction adds heavy latency/complexity with no stability gain",
+        "TRIZ-bytes применения: consulting: separate 'governance rules' from 'local exceptions' into a controlled exception process; extract one risky topic into a focused workstream with clear SLA and decision rights; create a 'policy layer' (principles/standards) and an 'exception layer' (approved deviations) | software_engineering: extract feature flags/experiments out of core logic; isolate third-party integrations via adapters; move complex conditional logic into a rules engine or configuration module; implement plugin architecture for customer-specific behaviors | architecture: anti-corruption layer around legacy systems; strangler pattern: extract and replace parts gradually; separate read models (reporting/search) from write model (transaction core) | enterprise_sap: take custom enhancements out of the core flow: use BAdIs/user exits as boundary points, not scattered ABAP changes; isolate country-specific or customer-specific rules in configuration / BRF+ instead of code branches; separate master data governance (MDG validation/workflow) from distribution (replication adapters)",
+        "TRIZ-bytes антипаттерны: extracting without a clear contract (new spaghetti outside the core); moving complexity but keeping shared database tables and hidden coupling; creating a 'special-case service' that becomes a dumping ground",
+        "TRIZ-bytes пример: Core transaction service contains many customer-specific conditions and tightly embedded third-party API calls. → Core service exposes a clean contract; customer-specific behavior is a plugin; third-party calls are isolated in an adapter with retries and monitoring.",
+        "WUMM рекомендации: Из объекта отделить мешающую часть с вредным свойством. | Предлагается разделить объект на разные части.",
+        "WUMM пояснение: Similarly, extraction of the disturbing part or property from an object is seen in the development of an X-ray shield that has cut-outs in the shape of the lungs to better protect the parts of the body that do not need to be exposed."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-02: Taking Out (Separation)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-02.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Separation",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "3": {
+      "aliases": [
+        "Local Quality",
+        "Örtliche Qualität",
+        "Приём местного качества",
+        "Schaffen optimaler Bedingungen"
+      ],
+      "details": [
+        "TRIZ-bytes: Allow different parts of a system to have different properties instead of forcing uniformity everywhere.",
+        "TRIZ-bytes: Optimize each part locally instead of globally enforcing the same rules everywhere.",
+        "TRIZ-bytes: Standardize interfaces and outcomes, not internal implementation details.",
+        "TRIZ-bytes: The system stays coherent at the boundaries, while each segment can use the most suitable approach internally.",
+        "TRIZ-bytes когда применять: parts of the system have clearly different performance, risk, or compliance needs; standardization causes friction and shadow processes; optimization efforts are spread evenly instead of focused where it matters",
+        "TRIZ-bytes когда не применять: the system is small and uniform; differences are cosmetic rather than structural",
+        "TRIZ-bytes применения: consulting: apply different governance intensity depending on risk and impact; use lightweight processes for low-risk changes and strict controls for high-risk ones; tailor KPIs to the nature of each domain, not one global metric set | software_engineering: use different data storage or consistency models per component; optimize hot paths separately from rarely used flows; allow different coding styles or frameworks behind stable APIs | architecture: polyglot persistence instead of one database for all use cases; separate real-time transactional paths from batch or analytical paths; different scalability strategies per subsystem | enterprise_sap: apply stricter validation for financially critical master data and lighter rules for informational attributes; allow local extensions in specific organizational units without changing global templates; use different replication frequencies depending on business criticality",
+        "TRIZ-bytes антипаттерны: local optimizations without clear boundaries; breaking global consistency rules; letting every team define its own standards without alignment",
+        "TRIZ-bytes пример: All changes follow the same heavy approval and testing process regardless of impact. → High-risk financial changes use strict governance, while low-risk UI or reporting changes follow a lightweight fast-track.",
+        "WUMM рекомендации: Каждая часть объекта должна находиться в условиях, наиболее благоприятных для его работы. | Однородная структура объекта или окружающей среды должна быть преобразована в неоднородную. | Сделай так, чтобы каждая часть предмета выполняла свою полезную функцию.",
+        "WUMM пояснение: Systems engineering is working to achieve local quality of systems through localization techniques. One such system that has automated this principle is self-positioning solar panels that can track the movement of the sun and reposition to optimize their energy producing ability."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-03: Local Quality",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-03.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:LocalQuality",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "4": {
+      "aliases": [
+        "Asymmetry",
+        "Asymmetrie",
+        "Приём асимметрии"
+      ],
+      "details": [
+        "TRIZ-bytes: Break false symmetry to reduce complexity, cost, or risk by assigning different roles or properties to similar-looking parts.",
+        "TRIZ-bytes: Intentionally assign different roles, authority, or behavior to similar elements.",
+        "TRIZ-bytes: Make responsibility asymmetric even if structure looks similar.",
+        "TRIZ-bytes: Clear direction replaces negotiation; decisions flow in one direction, reducing coordination cost and risk.",
+        "TRIZ-bytes когда применять: coordination cost is higher than execution cost; decisions are slow due to consensus requirements; systems or teams block each other",
+        "TRIZ-bytes когда не применять: true peer collaboration is required; load or responsibility must be evenly distributed for resilience",
+        "TRIZ-bytes применения: consulting: define a single decision owner instead of consensus bodies; use one-way escalation paths; assign one party as rule-setter and others as rule-consumers | software_engineering: unidirectional data flow instead of bidirectional syncing; single-writer, multiple-reader models; command-query separation (CQS) | architecture: master–replica instead of peer-to-peer; event producers vs event consumers (no symmetry); northbound vs southbound interfaces | enterprise_sap: MDG as single source of truth; S/4 as consumer only; one-way replication with clear ownership; asymmetric authorization: create/change vs view-only roles",
+        "TRIZ-bytes антипаттерны: pretending symmetry while hiding power elsewhere; creating asymmetry without communicating ownership; mixing symmetric data ownership with asymmetric processes",
+        "TRIZ-bytes пример: Two systems synchronize master data bidirectionally and constantly conflict. → One system is the authoritative source; the other only consumes updates via one-way replication.",
+        "WUMM рекомендации: От симметричной формы объекта необходимо перейти к асимметричной. | Степень асимметрии должна быть увеличена, если объект уже асимметричен.",
+        "WUMM пояснение: Since engineers seem to have an unconscious bias towards symmetrical design [4], changing symmetry will often result in new innovation."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-04: Asymmetry",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-04.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Asymmetry",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "5": {
+      "aliases": [
+        "Merging",
+        "Coupling",
+        "Kopplung",
+        "Приём объединения"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce overhead and latency by combining related elements, activities, or responsibilities when separation creates friction.",
+        "TRIZ-bytes: Merge closely related responsibilities or steps that frequently interact.",
+        "TRIZ-bytes: Merge where coupling is naturally high and separation adds no real protection.",
+        "TRIZ-bytes: Context stays intact, feedback loops shorten, and execution becomes faster without increasing risk.",
+        "TRIZ-bytes когда применять: handoff time exceeds execution time; the same context must be rebuilt repeatedly; separated parts always change together",
+        "TRIZ-bytes когда не применять: separation exists for risk, compliance, or security reasons; merged parts have different scaling or availability needs",
+        "TRIZ-bytes применения: consulting: merge analysis and design phases for iterative delivery; combine decision forums for tightly related topics; assign end-to-end ownership instead of phase-based ownership | software_engineering: combine validation and transformation in one pipeline stage; merge read/write logic when separation adds latency without benefit; co-locate code that changes together | architecture: merge services that are always deployed and scaled together; collapse layers that only pass data through; use modular monolith instead of premature microservices | enterprise_sap: merge related MDG steps into a single workflow where approvals are always sequential; combine enrichment and validation logic when they are inseparable; handle closely related master data attributes in one governance cycle",
+        "TRIZ-bytes антипаттерны: merging unrelated responsibilities; creating large units with no internal boundaries; undoing necessary separation for short-term speed",
+        "TRIZ-bytes пример: One team prepares specifications, another designs, a third implements, causing long feedback cycles. → A single cross-functional team owns analysis, design, and implementation end to end.",
+        "WUMM рекомендации: Подобные или координирующие системы или операции должны быть объединены. | Сделать операции смежными или параллельными; свести их во времени."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-05: Merging",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-05.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Coupling",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "6": {
+      "aliases": [
+        "Universality",
+        "Universalität",
+        "Приём универсальности",
+        "Mehrzwecknutzung"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce system complexity by making one element perform multiple functions instead of introducing new specialized components.",
+        "TRIZ-bytes: Reuse and extend existing elements to cover multiple related needs.",
+        "TRIZ-bytes: Prefer extending a stable, well-understood component over introducing a new specialized one.",
+        "TRIZ-bytes: Functionality grows while the number of moving parts stays limited, reducing coordination and operational risk.",
+        "TRIZ-bytes когда применять: multiple components solve closely related problems; integration and maintenance costs dominate; a stable core component already exists",
+        "TRIZ-bytes когда не применять: responsibilities are fundamentally different; scaling or performance needs diverge strongly; the component would become a single point of failure",
+        "TRIZ-bytes применения: consulting: use one decision forum to handle related topics instead of many committees; define roles that cover multiple adjacent responsibilities; reuse a single framework for analysis, design, and evaluation | software_engineering: reuse a common pipeline for validation, transformation, and logging; extend existing services with configuration instead of new microservices; use shared libraries instead of duplicating logic | architecture: platform components providing multiple capabilities (auth, audit, config); shared event backbone instead of point-to-point integrations; common domain services reused across contexts | enterprise_sap: use MDG as a single governance entry point for multiple master data objects; reuse BRF+ rules across validation, derivation, and decision logic; leverage standard SAP frameworks instead of parallel custom tools",
+        "TRIZ-bytes антипаттерны: overloading a component beyond its natural responsibility; creating a god object that knows too much; forcing universality where specialization is required",
+        "TRIZ-bytes пример: Separate services handle validation, auditing, and routing, each with its own configuration and lifecycle. → A single configurable pipeline performs validation, auditing, and routing based on context.",
+        "WUMM рекомендации: Объект выполняет несколько различных функций, что делает ненужными дополнительные объекты.",
+        "WUMM пояснение: Universality addresses making a system more uniform and more comprehensive in its function."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-06: Universality",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-06.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Universality",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "7": {
+      "aliases": [
+        "Nested Doll",
+        "Matrjoschka-Prinzip",
+        "Приём вложенности («матрёшки»)",
+        "Nesting (matryoshka)",
+        "Integration"
+      ],
+      "details": [
+        "TRIZ-bytes: Manage complexity by placing systems or components inside others, creating clear containment and layered responsibility.",
+        "TRIZ-bytes: Introduce containment and layers so each level deals only with its own concerns.",
+        "TRIZ-bytes: Each layer exposes a simple interface and hides its internal complexity.",
+        "TRIZ-bytes: Local reasoning becomes possible while the system still works as a coherent whole.",
+        "TRIZ-bytes когда применять: system understanding requires too much context; changes propagate unpredictably; you need safe local variation within global rules",
+        "TRIZ-bytes когда не применять: nesting adds indirection without reducing complexity; performance-critical paths cannot tolerate extra layers",
+        "TRIZ-bytes применения: consulting: embed local initiatives inside a global program framework; define strategy → policy → execution layers; package complex decisions into reusable playbooks | software_engineering: wrap complex logic into modules with simple APIs; use facades to hide internal workflows; nest configurations: defaults → overrides → local tweaks | architecture: layered architecture with clear responsibility per layer; platform → product → feature nesting; infrastructure abstractions over cloud/provider specifics | enterprise_sap: global templates containing local extensions; MDG change requests wrapping object-specific validations; configuration hierarchies: global → company code → plant",
+        "TRIZ-bytes антипаттерны: leaky abstractions between layers; deep nesting with no clear ownership; layers that only forward calls without adding value",
+        "TRIZ-bytes пример: Business rules, configuration, and technical logic are mixed in the same code paths. → Business rules are wrapped in a rule module, configuration is layered, and technical execution is hidden behind a facade.",
+        "WUMM рекомендации: Объект размещается внутри другого, который, в свою очередь, находится внутри третьего. | Объект проходит через или заполняет полость другого объекта.",
+        "WUMM пояснение: Wrappers are another common artifact of computer data processing systems."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-07: Nested Doll",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-07.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Nesting",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "8": {
+      "aliases": [
+        "Anti-Weight (Counterbalance)",
+        "Anti-Weight",
+        "Gegengewicht",
+        "Приём противовеса",
+        "Countermass"
+      ],
+      "details": [
+        "TRIZ-bytes: Offset negative forces or constraints by introducing compensating mechanisms instead of fighting them directly.",
+        "TRIZ-bytes: Accept the constraint and add a counterbalancing mechanism that neutralizes its negative impact.",
+        "TRIZ-bytes: Do not fight the constraint head-on; reduce its effective weight.",
+        "TRIZ-bytes: The constraint remains, but its impact on speed, quality, or morale is reduced through automation, tooling, or parallel flows.",
+        "TRIZ-bytes когда применять: constraints cannot be removed in the short term; teams waste energy fighting rules or legacy; speed is needed without breaking compliance",
+        "TRIZ-bytes когда не применять: the constraint can actually be removed or simplified; counterbalancing adds more complexity than it removes",
+        "TRIZ-bytes применения: consulting: add lightweight pre-approval templates to offset heavy governance; use decision checklists to reduce meeting time; introduce fast-track paths alongside formal processes | software_engineering: automated tests to counterbalance slow manual QA; code generation to offset verbose frameworks; caching to compensate for slow downstream systems | architecture: read replicas to offset write bottlenecks; async processing to counter synchronous latency; feature toggles to deploy safely under strict release rules | enterprise_sap: pre-validation rules to reduce MDG workflow rejections; simulation runs to offset risky cutover constraints; monitoring and alerts to compensate for limited runtime flexibility",
+        "TRIZ-bytes антипаттерны: adding compensation without understanding the real constraint; over-engineering the counterbalance; masking fundamental problems instead of isolating them",
+        "TRIZ-bytes пример: Each change requires long manual testing due to strict release rules. → Automated regression tests counterbalance strict governance, enabling faster and safer releases.",
+        "WUMM рекомендации: Вес объекта должен быть компенсирован путем соединения его с другим объектом, который обладает несущей способностью. | Вес объекта должен быть компенсирован взаимодействием со средой.",
+        "WUMM пояснение: This can be achieved through a more uniform distribution, or it can be achieved by use of a contrary action or force to alleviate an effect."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-08: Anti-Weight (Counterbalance)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-08.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Countermass",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "9": {
+      "aliases": [
+        "Preliminary Anti-Action",
+        "Preliminary Prior-Action",
+        "Vorherige Gegenwirkung",
+        "Приём предварительного противодействия",
+        "Preliminary Counteraction",
+        "Prinzip der Vorspannung"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce risk and cost by performing preventive actions before a problem fully manifests.",
+        "TRIZ-bytes: Anticipate likely failure modes and neutralize them before execution.",
+        "TRIZ-bytes: Prevent the most probable damage, not all theoretical risks.",
+        "TRIZ-bytes: Speed is preserved while risk is reduced through targeted, early safeguards.",
+        "TRIZ-bytes когда применять: the same problems repeat across releases or projects; late fixes are very expensive; failure modes are well known",
+        "TRIZ-bytes когда не применять: risks are unknown or highly exploratory; prevention costs more than recovery",
+        "TRIZ-bytes применения: consulting: risk pre-mortems before major decisions; checklists for common failure points; early stakeholder alignment to avoid late objections | software_engineering: input validation before processing; static analysis and linters before runtime; contract tests before integration | architecture: circuit breakers to prevent cascading failures; schema validation before data ingestion; canary releases to detect issues early | enterprise_sap: pre-check reports before MDG change request submission; data quality rules before replication; simulation and test runs before cutover activities",
+        "TRIZ-bytes антипаттерны: trying to prevent every imaginable risk; heavy upfront processes that slow delivery; preventive controls disconnected from real failure modes",
+        "TRIZ-bytes пример: Data errors are discovered only after replication to downstream systems. → Pre-validation rules catch data issues before replication is triggered.",
+        "WUMM рекомендации: Чтобы в соответствии с условиями задачи достигать определенный эффект, сначала должно быть создано противодействие. | Заранее создать в объекте напряжения, которые в дальнейшем будут противостоять известным нежелательным рабочим напряжениям.",
+        "WUMM пояснение: releases to prevent blocking in resource access, as well as input handlers that eliminate error [40]."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-09: Preliminary Anti-Action",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-09.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:EarlyCounteraction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "10": {
+      "aliases": [
+        "Preliminary Action",
+        "Vorherige Wirkung",
+        "Приём предварительного действия",
+        "Vorfertigung",
+        "Заранее выполненное действие"
+      ],
+      "details": [
+        "TRIZ-bytes: Accelerate execution by preparing critical elements in advance so the main action becomes simple and fast.",
+        "TRIZ-bytes: Move preparation work earlier and standardize it.",
+        "TRIZ-bytes: Prepare what is predictable before it is urgently needed.",
+        "TRIZ-bytes: Execution becomes fast and reliable because uncertainty and setup effort are removed upfront.",
+        "TRIZ-bytes когда применять: the same preparation repeats across projects; execution speed is critical; dependencies are known in advance",
+        "TRIZ-bytes когда не применять: requirements are highly uncertain; early preparation would constrain learning",
+        "TRIZ-bytes применения: consulting: prepare decision templates before workshops; pre-align stakeholders on non-controversial topics; create reusable analysis packs for recurring cases | software_engineering: scaffold projects and services in advance; predefine contracts and schemas before implementation; prepare test data and environments early | architecture: baseline reference architectures; pre-approved technology stacks; infrastructure-as-code templates | enterprise_sap: predefined MDG data models and workflows; standard value mappings prepared before migration; cutover checklists and scripts prepared early",
+        "TRIZ-bytes антипаттерны: preparing things that will never be used; locking decisions too early without feedback; over-standardizing exploratory work",
+        "TRIZ-bytes пример: Each project spends weeks defining basic structures and environments. → Teams start from pre-approved templates and focus immediately on business-specific work.",
+        "WUMM рекомендации: Объекты сначала должны быть настроены таким образом, чтобы они могли работать без задержки из наиболее подходящего места. | Требуемый эффект должен быть достигнут заранее (полностью или частично)."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-10: Preliminary Action",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-10.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PreferredAction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "11": {
+      "aliases": [
+        "Beforehand Cushioning",
+        "Prävention",
+        "Приём заранее подложенной подушки",
+        "Vorbeugen"
+      ],
+      "details": [
+        "TRIZ-bytes: Absorb shocks and uncertainty by building safety buffers into the system before failures occur.",
+        "TRIZ-bytes: Introduce buffers that absorb variability without stopping the system.",
+        "TRIZ-bytes: Buffer where uncertainty is highest, not everywhere.",
+        "TRIZ-bytes: The system stays fast in normal conditions while remaining resilient under stress.",
+        "TRIZ-bytes когда применять: failure impact is high; uncertainty cannot be eliminated; recovery time is critical",
+        "TRIZ-bytes когда не применять: buffers mask systemic inefficiency; system requires strict real-time guarantees",
+        "TRIZ-bytes применения: consulting: time buffers for high-risk decisions; fallback decision paths if consensus fails; reserve capacity in critical teams | software_engineering: graceful degradation instead of hard failure; timeouts and retries with limits; feature flags to disable risky functionality quickly | architecture: redundancy for critical components; bulkheads between subsystems; queue-based buffering for traffic spikes | enterprise_sap: staging buffers before mass data loads; rollback procedures for MDG changes; parallel fallback processes during cutover",
+        "TRIZ-bytes антипаттерны: adding buffers everywhere without prioritization; using buffers to hide poor design; buffers with no ownership or monitoring",
+        "TRIZ-bytes пример: A single failed step blocks the entire release or data load. → Failures are isolated, buffered, and recovered without stopping the whole system.",
+        "WUMM рекомендации: Относительно низкая надежность объекта компенсируется ранее предоставленными средствами. | Заранее предусматривается устройство для выполнения спасательных и других аваририйных действий.",
+        "WUMM пояснение: This principle should not be confused with preliminary counteraction that requires an opposing action."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-11: Beforehand Cushioning",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-11.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PreliminaryAction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "12": {
+      "aliases": [
+        "Equipotentiality",
+        "Äquipotenzialität",
+        "Приём эквипотенциальности",
+        "Äquipotentieller Transport"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce unnecessary effort by aligning conditions so work does not have to fight against artificial differences.",
+        "TRIZ-bytes: Align conditions so work can flow naturally without resistance.",
+        "TRIZ-bytes: Remove artificial differences before adding automation or tooling.",
+        "TRIZ-bytes: By equalizing conditions, effort drops and throughput increases without adding complexity.",
+        "TRIZ-bytes когда применять: most effort goes into translation and alignment; errors are caused by mismatched assumptions; work slows down at system or team boundaries",
+        "TRIZ-bytes когда не применять: differences are intentional and valuable; alignment cost exceeds efficiency gains",
+        "TRIZ-bytes применения: consulting: align definitions and terminology before process design; harmonize decision criteria across forums; use shared templates and vocabularies | software_engineering: standardize data formats and schemas early; align dev/test/prod environments; use common error and logging models | architecture: canonical data models at integration boundaries; uniform API standards across services; shared identity and authorization mechanisms | enterprise_sap: harmonized master data definitions across systems; aligned number ranges and key mappings; common validation logic before replication",
+        "TRIZ-bytes антипаттерны: automating over misalignment; adding adapters everywhere instead of fixing root causes; forcing alignment where diversity is required",
+        "TRIZ-bytes пример: Each system uses its own master data definitions, requiring constant mapping and correction. → A shared canonical model removes the need for repeated transformations.",
+        "WUMM рекомендации: Рабочие условия должны быть изменены таким образом, чтобы объект мог работать с постоянным энергетическим потенциалом, его не нужно поднимать или опускать.",
+        "WUMM пояснение: Within a computer, memory swapping helps create uniformity in the access of information."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-12: Equipotentiality",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-12.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Equipotentiality",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "13": {
+      "aliases": [
+        "The Other Way Around (Inversion)",
+        "The Other Way Around",
+        "Funktionsumkehr",
+        "Приём Наоборот",
+        "Inversion",
+        "Inverse Action"
+      ],
+      "details": [
+        "TRIZ-bytes: Solve a problem by reversing actions, relationships, or assumptions instead of optimizing the existing direction.",
+        "TRIZ-bytes: Reverse the flow, responsibility, or logic instead of refining it.",
+        "TRIZ-bytes: If improvement stalls, question the direction, not the speed.",
+        "TRIZ-bytes: Inversion exposes hidden assumptions and unlocks simpler or more robust solution paths.",
+        "TRIZ-bytes когда применять: optimization no longer yields results; controls keep increasing but quality drops; process exists mainly to manage its own side effects",
+        "TRIZ-bytes когда не применять: current direction is fundamentally correct and under-optimized; inversion would violate safety or compliance constraints",
+        "TRIZ-bytes применения: consulting: start from desired outcome and work backwards; replace approval-driven processes with exception-driven ones; shift from pushing work to pulling demand | software_engineering: event-driven instead of request-driven architectures; pull-based processing instead of scheduled batch jobs; consumer-controlled retries instead of producer retries | architecture: CQRS: queries pull state instead of being updated synchronously; reverse dependencies using dependency inversion; policy-as-code instead of manual enforcement | enterprise_sap: exception-based MDG workflows instead of mandatory approvals; downstream-triggered replication instead of central push; derive data on read instead of precomputing everything",
+        "TRIZ-bytes антипаттерны: inverting without understanding the original goal; creating symmetrical complexity in the opposite direction; mixing old and inverted logic inconsistently",
+        "TRIZ-bytes пример: Central team pushes frequent mandatory updates to all systems. → Systems pull updates when ready, based on explicit contracts and readiness checks.",
+        "WUMM рекомендации: Вместо эффекта, предписанного условиями задачи, достигается обратный эффект. | Перевернуть объект вверх ногами или другим способом наоборот. | Сделай движущуюся часть объекта или окружающую среду неподвижной, а неподвижную - подвижной.",
+        "WUMM пояснение: This principle is focused on thinking of the opposite. In place of a direct action, the opposite action is implemented."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-13: The Other Way Around (Inversion)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-13.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:InverseAction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "14": {
+      "aliases": [
+        "Spheroidality / Curvature",
+        "Spheroidality",
+        "Prinzip der sphärischen Form",
+        "Приём сфероидальности",
+        "Ball Similarity"
+      ],
+      "details": [
+        "TRIZ-bytes: Increase adaptability and robustness by replacing rigid, linear structures with flexible, curved, or adaptive ones.",
+        "TRIZ-bytes: Introduce flexibility, gradation, and feedback instead of rigid straight-line execution.",
+        "TRIZ-bytes: Allow controlled bending instead of forcing straight paths.",
+        "TRIZ-bytes: The system adapts continuously, absorbing variability without breaking or stopping.",
+        "TRIZ-bytes когда применять: inputs are variable and hard to predict; rigid rules cause frequent exceptions; systems need to operate under fluctuating load",
+        "TRIZ-bytes когда не применять: strict determinism is required; regulatory or safety rules forbid flexibility",
+        "TRIZ-bytes применения: consulting: rolling-wave planning instead of fixed long-term plans; graduated decision gates instead of binary approvals; adaptive KPIs that adjust to context | software_engineering: progressive validation instead of all-or-nothing checks; backoff strategies instead of fixed retry intervals; graceful degradation instead of hard stops | architecture: elastic scaling instead of fixed capacity; feedback loops for self-tuning systems; soft constraints with monitoring instead of hard limits | enterprise_sap: tolerance ranges in validation rules; phased activation of business rules; adaptive workflows based on risk or volume",
+        "TRIZ-bytes антипаттерны: adding flexibility without observability; unclear rules leading to unpredictability; over-complicating simple linear flows",
+        "TRIZ-bytes пример: A fixed approval threshold blocks all transactions above a static limit. → Dynamic thresholds adjust based on risk, volume, and historical behavior.",
+        "WUMM рекомендации: От прямых контуров переходить к изогнутым, от плоских поверхностей к сферическим. | От прямолинейного движения переходить к вращению. | Используются ролики, шарики, спирали.",
+        "WUMM пояснение: arrangements (e.g., hierarchical) to more circular ones (e.g., graphs)."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-14: Spheroidality / Curvature",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-14.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:SphericalShape",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "15": {
+      "aliases": [
+        "Dynamics",
+        "Dynamization",
+        "Dynamisierung",
+        "Приём динамичности",
+        "Prinzip der ständigen Anpassung"
+      ],
+      "details": [
+        "TRIZ-bytes: Allow a system to change its structure, behavior, or parameters over time instead of remaining static.",
+        "TRIZ-bytes: Design the system to adapt its behavior automatically or semi-automatically.",
+        "TRIZ-bytes: Make change a first-class capability, not an exception.",
+        "TRIZ-bytes: The system remains stable in intent while adjusting its form to match current conditions.",
+        "TRIZ-bytes когда применять: system behavior must vary by load, phase, or risk; manual tuning is frequent and repetitive; future conditions are uncertain",
+        "TRIZ-bytes когда не применять: strict repeatability is required; dynamic behavior would confuse users or auditors",
+        "TRIZ-bytes применения: consulting: governance models that evolve by maturity stage; dynamic resource allocation instead of fixed staffing; decision thresholds that adapt to risk and volume | software_engineering: configuration-driven behavior instead of code changes; feature flags and runtime toggles; auto-scaling based on load and performance | architecture: elastic infrastructure; policy engines instead of static rules; self-healing systems with health-based reactions | enterprise_sap: dynamic validation rules based on data criticality; volume-based workflow routing in MDG; time-dependent business rules (phased rollouts)",
+        "TRIZ-bytes антипаттерны: dynamic behavior without observability or control; over-automation that hides decision logic; mixing static assumptions with dynamic execution",
+        "TRIZ-bytes пример: Validation rules and workflows are fixed regardless of volume or risk. → Rules and workflows adapt dynamically based on context and thresholds.",
+        "WUMM рекомендации: Если объект в целом неподвижен, он должен стать подвижным (регулируемым). | Объект разбить на части, которые могут быть смещены или сдвинуты. | Характеристики объекта (или окружающей среды) должны меняться, чтобы быть оптимальными на каждом этапе работы (адаптация).",
+        "WUMM пояснение: This principle focuses on change and adaptability. A system, state, or property is made ephemeral, temporary, moveable, adaptive, flexible, or changeable."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-15: Dynamics",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-15.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Dynamization",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "16": {
+      "aliases": [
+        "Partial or Excessive Actions",
+        "Slightly more, slightly less",
+        "Prinzip der partiellen oder überschüssigen Wirkung",
+        "Приём частичного или избыточного действия",
+        "Partial or excessive effect",
+        "Prinzip der nicht vollständigen Lösung"
+      ],
+      "details": [
+        "TRIZ-bytes: Achieve better results by deliberately doing less or more than the nominal requirement instead of aiming for exactness.",
+        "TRIZ-bytes: Intentionally choose approximation over exactness where it delivers faster or cheaper value.",
+        "TRIZ-bytes: Optimize for impact, not mathematical perfection.",
+        "TRIZ-bytes: Most benefits are realized early, while cost and time are kept under control.",
+        "TRIZ-bytes когда применять: exact precision is costly but low-value; speed matters more than completeness; errors are reversible or low impact",
+        "TRIZ-bytes когда не применять: safety, finance, or legal correctness is mandatory; errors are irreversible or catastrophic",
+        "TRIZ-bytes применения: consulting: 80/20 analysis instead of exhaustive studies; phased recommendations with increasing precision; decision-making with confidence ranges instead of exact numbers | software_engineering: eventual consistency instead of strict immediate consistency; best-effort processing with retries; heuristics instead of complex optimization algorithms | architecture: approximate caching strategies; sampling instead of full data scans; graceful degradation under load | enterprise_sap: tolerance-based validations instead of exact matches; phased data cleansing with priority attributes first; allowing temporary inconsistencies resolved later by governance",
+        "TRIZ-bytes антипаттерны: approximations without clear limits; normalizing poor quality as acceptable forever; lack of transparency about reduced precision",
+        "TRIZ-bytes пример: Project waits months to achieve 100% data correctness before go-live. → Critical data is corrected first; remaining issues are resolved incrementally post go-live.",
+        "WUMM рекомендации: Если 100% требуемого эффекта трудно достичь, то достичь немного меньше или немного больше."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-16: Partial or Excessive Actions",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-16.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PartialOrExcessiveEffect",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "17": {
+      "aliases": [
+        "Another Dimension",
+        "Übergang in eine andere Dimension",
+        "Приём перехода в другое измерение"
+      ],
+      "details": [
+        "TRIZ-bytes: Unlock new solution space by moving the problem into an additional dimension instead of optimizing within the same plane.",
+        "TRIZ-bytes: Introduce an additional dimension to separate concerns that currently compete.",
+        "TRIZ-bytes: When trade-offs are stuck, add a dimension instead of refining the plane.",
+        "TRIZ-bytes: Previously conflicting requirements are separated across dimensions and no longer block each other.",
+        "TRIZ-bytes когда применять: trade-offs are consistently zero-sum; prioritization conflicts dominate discussions; optimization within current structure is exhausted",
+        "TRIZ-bytes когда не применять: problem is simple and can be solved directly; team cannot reason about added complexity",
+        "TRIZ-bytes применения: consulting: separate strategic, tactical, and operational decision timelines; introduce parallel workstreams instead of sequential prioritization; use scenarios instead of single forecasts | software_engineering: async processing instead of synchronous flows; temporal versioning instead of in-place updates; multi-tenant designs instead of single shared state | architecture: read/write separation (CQRS); event sourcing to add time as a dimension; sidecar patterns to extend behavior without touching core | enterprise_sap: time-dependent master data instead of overwriting values; parallel validation paths for different risk classes; simulation layers alongside productive processing",
+        "TRIZ-bytes антипаттерны: adding dimensions without clear ownership; introducing parallelism that increases confusion; using new dimensions to avoid hard decisions",
+        "TRIZ-bytes пример: All changes compete for the same release window and approval path. → Low-risk changes flow continuously, while high-risk ones follow a separate, slower dimension.",
+        "WUMM рекомендации: Вместо размещения только в один слой размещать объекты в нескольких слоях. | Объект размещать склонным образом. | Использовать обратную сторону данного объекта. | Трудности, возникающие в результате привязки движения объекта к линии, устраняются, когда объект перемещается в двух измерениях, то есть в плоскости. Трудности, связанные с перемещением объектов на плоскости устраняются при переходе в трехмерное пространство.",
+        "WUMM пояснение: This change in dimension allows their undetected maturation."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-17: Another Dimension",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-17.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:TransitionToAnotherDimension",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "18": {
+      "aliases": [
+        "Mechanical Vibration",
+        "Exploitation of mechanical vibrations",
+        "Ausnutzung mechanischer Schwingungen",
+        "Приём использования механических колебаний",
+        "Resonance"
+      ],
+      "details": [
+        "TRIZ-bytes: Improve performance by introducing controlled oscillation, iteration, or repetition instead of static operation.",
+        "TRIZ-bytes: Introduce frequent, controlled cycles that allow adjustment and learning.",
+        "TRIZ-bytes: Oscillate deliberately instead of drifting unconsciously.",
+        "TRIZ-bytes: The system stays aligned with reality through constant small corrections instead of rare big ones.",
+        "TRIZ-bytes когда применять: feedback arrives too late; system behavior drifts over time; learning is slow or reactive",
+        "TRIZ-bytes когда не применять: changes are costly or disruptive; system requires long stable periods",
+        "TRIZ-bytes применения: consulting: regular review and calibration cycles; short feedback workshops instead of annual reviews; iterative recommendations with checkpoints | software_engineering: short release cycles; continuous integration and testing; periodic refactoring sprints | architecture: health checks and periodic self-tests; adaptive tuning based on metrics; rolling upgrades instead of big-bang releases | enterprise_sap: regular data quality monitoring runs; periodic MDG rule tuning based on rejection patterns; scheduled reconciliation cycles",
+        "TRIZ-bytes антипаттерны: oscillation without learning or metrics; too frequent cycles causing instability; rituals that exist without impact",
+        "TRIZ-bytes пример: Data quality rules are defined once and rarely revisited. → Rules are reviewed and adjusted regularly based on actual rejection and error patterns.",
+        "WUMM рекомендации: Вместо механических вибраторов должны использоваться пьезовибраторы. | Используйте ультразвуковые колебания в сочетании с электромагнитными полями. | Объект должен вибрировать. | Собственная частота должна эксплуатироваться. | Если такое движение уже существует, его частота должна быть увеличена до ультразвуковой.",
+        "WUMM пояснение: This principle is concerned with the use of vibration or oscillation to involve a regular, periodic variation in value about a mean."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-18: Mechanical Vibration",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-18.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:MechanicalVibrations",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "19": {
+      "aliases": [
+        "Periodic Action",
+        "Periodic action",
+        "Periodische Wirkung",
+        "Приём периодического действия",
+        "Impuls-Arbeitsweise"
+      ],
+      "details": [
+        "TRIZ-bytes: Replace continuous or one-time actions with periodic ones to reduce load, cost, and risk while maintaining effectiveness.",
+        "TRIZ-bytes: Act at meaningful intervals instead of continuously.",
+        "TRIZ-bytes: Choose frequency based on business impact, not technical convenience.",
+        "TRIZ-bytes: The system stays responsive where it matters while reducing unnecessary work and noise.",
+        "TRIZ-bytes когда применять: continuous processing brings little added value; system load is unnecessarily high; real-time is not a true business requirement",
+        "TRIZ-bytes когда не применять: real-time response is critical; delays cause irreversible damage",
+        "TRIZ-bytes применения: consulting: scheduled decision checkpoints instead of constant reviews; periodic steering meetings with clear agendas; time-boxed audits instead of continuous scrutiny | software_engineering: batch processing instead of constant polling; scheduled jobs triggered by change volume; debounced or throttled events | architecture: event batching; scheduled reconciliation instead of real-time syncing; time-windowed processing pipelines | enterprise_sap: periodic data synchronization instead of continuous replication; scheduled data quality checks; batch-based mass changes with controlled windows",
+        "TRIZ-bytes антипаттерны: periodic actions without clear triggers; intervals chosen arbitrarily; batch sizes that grow without limits",
+        "TRIZ-bytes пример: System continuously polls downstream systems for changes. → Changes are collected and processed in controlled periodic batches.",
+        "WUMM рекомендации: Паузы между импульсами должны использоваться для другого эффекта. | Перейти от непрерывного действия к периодическому (импульсное действие). | Если эффект уже периодический, периодичность должна быть изменена.",
+        "WUMM пояснение: Variation can be introduced by changing the frequency or amplitude of the periodic action."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-19: Periodic Action",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-19.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PeriodicAction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "20": {
+      "aliases": [
+        "Continuity of Useful Action",
+        "Kontinuität der nützlichen Wirkung",
+        "Приём непрерывности полезного действия",
+        "Uninterrupted Useful Action"
+      ],
+      "details": [
+        "TRIZ-bytes: Maximize value creation by ensuring the system is always performing useful work instead of waiting or idling.",
+        "TRIZ-bytes: Redesign flow so that useful work continues even when the main path is blocked.",
+        "TRIZ-bytes: Optimize for flow of value, not utilization of steps.",
+        "TRIZ-bytes: Through parallelization, pre-work, or alternative tasks, the system keeps producing value instead of stalling.",
+        "TRIZ-bytes когда применять: lead time is dominated by waiting; teams are blocked by external dependencies; system throughput is low despite high effort",
+        "TRIZ-bytes когда не применять: parallel work would cause rework or conflicts; strict sequencing is required for correctness",
+        "TRIZ-bytes применения: consulting: prepare decision options while approvals are pending; parallelize analysis streams; keep a ready backlog of value-adding tasks | software_engineering: async workflows to avoid blocking; background processing for non-critical tasks; work stealing and dynamic task queues | architecture: non-blocking I/O; message-driven architectures; separation of critical and non-critical paths | enterprise_sap: parallel data preparation while approvals run in MDG; non-blocking replication queues; decoupled follow-up processes after master data changes",
+        "TRIZ-bytes антипаттерны: busy work that does not create value; parallelism that increases coordination overhead; masking true bottlenecks with side activities",
+        "TRIZ-bytes пример: Development stops completely while waiting for final approval. → Non-critical improvements and preparation continue while approvals are pending.",
+        "WUMM рекомендации: Функция должна быть непрерывной (все части объекта должны постоянно работать с одинаковой нагрузкой). | Холостой ход и прерывания следует избегать.",
+        "WUMM пояснение: On the other hand, the continuous action might not be of the system, but of the user of the system which would be the case with software."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-20: Continuity of Useful Action",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-20.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:ContinuityOfUsefulAction",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "21": {
+      "aliases": [
+        "Skipping (Rushing Through)",
+        "Hurrying",
+        "Durcheilen",
+        "Приём проскока",
+        "Rushing Through"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce negative effects or inefficiencies by executing certain steps very quickly or bypassing them when their duration adds no value.",
+        "TRIZ-bytes: Minimize the time spent in low-value or risky stages instead of optimizing them.",
+        "TRIZ-bytes: If a step cannot be removed, pass through it as fast as possible.",
+        "TRIZ-bytes: The system complies with required structure while reducing exposure to delay, errors, and coordination cost.",
+        "TRIZ-bytes когда применять: steps are mandatory but low value; risk increases with time spent in a stage; most cases are standard and predictable",
+        "TRIZ-bytes когда не применять: the step is critical for safety or legality; skipping hides important feedback or learning",
+        "TRIZ-bytes применения: consulting: time-box formal approvals; use pre-approved decision patterns; fast-track standard cases through governance | software_engineering: auto-approve low-risk changes; fast-path execution for common cases; skip expensive checks when inputs are already validated | architecture: short-circuit logic for safe paths; bypass layers for internal trusted calls; fast lanes alongside full processing pipelines | enterprise_sap: automatic approval for low-risk MDG change requests; direct posting paths for pre-validated master data; skipping unnecessary workflow steps for standard changes",
+        "TRIZ-bytes антипаттерны: skipping without risk assessment; hardcoding bypasses with no auditability; fast paths that silently diverge from main logic",
+        "TRIZ-bytes пример: Every change request waits days for a manual approval, even for trivial updates. → Standard low-risk changes are auto-approved and pass through the workflow in minutes.",
+        "WUMM рекомендации: Процесс или любые его стадии, как вредные или опасные, должны проходить на большой скорости.",
+        "WUMM пояснение: This principle is useful when overcoming something that goes wrong at one given speed."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-21: Skipping (Rushing Through)",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-21.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:RushingThrough",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "22": {
+      "aliases": [
+        "Blessing in Disguise",
+        "Transformation of Harmful into Useful",
+        "Umwandlung von Schädlichem in Nützliches",
+        "Приём превращения вредного в полезное",
+        "Turn Lemons into Lemonade"
+      ],
+      "details": [
+        "TRIZ-bytes: Turn a harmful effect or constraint into a useful feature instead of eliminating it.",
+        "TRIZ-bytes: Reframe the harmful effect as a signal, feature, or advantage.",
+        "TRIZ-bytes: If you cannot remove the constraint, exploit it.",
+        "TRIZ-bytes: Pain is converted into information or structure that improves the system instead of draining energy.",
+        "TRIZ-bytes когда применять: constraints are unavoidable; the same problems repeat consistently; side effects carry useful information",
+        "TRIZ-bytes когда не применять: harm can and should be eliminated; problem causes irreversible damage",
+        "TRIZ-bytes применения: consulting: use recurring complaints as indicators of real value streams; turn strict governance into a quality differentiator; use mandatory documentation to build reusable knowledge assets | software_engineering: use errors and exceptions as observability signals; treat rate limits as backpressure mechanisms; leverage failures to improve auto-scaling or retry logic | architecture: use latency to trigger caching strategies; use bottlenecks to identify natural service boundaries; turn load spikes into signals for elastic scaling | enterprise_sap: use MDG rejection reasons to continuously refine data quality rules; turn audit requirements into automated compliance checks; use replication delays to detect downstream readiness issues",
+        "TRIZ-bytes антипаттерны: romanticizing problems without extracting value; using pain as an excuse not to improve; ignoring root causes under the label of 'feature'",
+        "TRIZ-bytes пример: Strict MDG validations slow down users and create frustration. → Validation failures are analyzed to identify training gaps and improve master data standards.",
+        "WUMM рекомендации: Вредный фактор должен быть увеличен до такой степени, пока он перестает быть вредным. | Вредный фактор следует устранить путем наложения его на другие вредные факторы. | Вредные факторы - особенно вредные воздействия среды - должны использоваться для достижения положительного эффекта.",
+        "WUMM пояснение: The system must be examined for wasted materials, energy, information, functions, space, time, etc. to find the harmful factors. Once identified, they can be dealt with."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-22: Blessing in Disguise",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-22.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:TransformationOfHarmfulIntoUseful",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "23": {
+      "aliases": [
+        "Feedback",
+        "Rückkopplung",
+        "Приём обратной связи"
+      ],
+      "details": [
+        "TRIZ-bytes: Improve control and outcomes by continuously feeding results back into the system to adjust behavior.",
+        "TRIZ-bytes: Close the loop between action and outcome.",
+        "TRIZ-bytes: Feedback must be fast, relevant, and actionable.",
+        "TRIZ-bytes: The system self-corrects based on real results instead of static rules or assumptions.",
+        "TRIZ-bytes когда применять: outcomes are uncertain or variable; decisions have delayed or indirect effects; learning and adaptation are required",
+        "TRIZ-bytes когда не применять: feedback cost exceeds value; system behavior must remain fixed",
+        "TRIZ-bytes применения: consulting: post-decision reviews with measurable KPIs; short feedback loops with stakeholders; evidence-based refinement of recommendations | software_engineering: runtime metrics and tracing; user behavior analytics; automated alerts tied to business impact | architecture: observability as a first-class concern; closed-loop control systems; adaptive throttling based on live metrics | enterprise_sap: monitor MDG rejection reasons and cycle times; feedback-driven tuning of validation rules; replication monitoring feeding back into governance decisions",
+        "TRIZ-bytes антипаттерны: collecting metrics without acting on them; feedback that arrives too late to matter; too many signals with no prioritization",
+        "TRIZ-bytes пример: Validation rules are defined once and rarely reviewed. → Rules are continuously adjusted based on real rejection and correction data.",
+        "WUMM рекомендации: Вставить обратную связь. | Если есть обратная связь, измените её.",
+        "WUMM пояснение: This output can be a useful or a harmful output."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-23: Feedback",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-23.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Feedback",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "24": {
+      "aliases": [
+        "Intermediary",
+        "Mediator",
+        "Vermittler",
+        "Принцип посредника"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce coupling and conflict by introducing an intermediate element that manages interaction between parts.",
+        "TRIZ-bytes: Insert a mediator that standardizes, buffers, or translates interactions.",
+        "TRIZ-bytes: The intermediary owns the interaction contract, not the participants.",
+        "TRIZ-bytes: Participants evolve independently while the intermediary absorbs variability and change.",
+        "TRIZ-bytes когда применять: direct coupling causes frequent breakage; participants evolve at different speeds; interaction logic is complex or volatile",
+        "TRIZ-bytes когда не применять: interaction is simple and stable; latency must be minimal",
+        "TRIZ-bytes применения: consulting: use a facilitator to mediate conflicting stakeholders; introduce decision frameworks between strategy and execution; centralize arbitration for cross-domain conflicts | software_engineering: message brokers instead of direct calls; API gateways managing contracts and policies; workflow engines orchestrating steps | architecture: event buses decoupling producers and consumers; service meshes handling cross-cutting concerns; anti-corruption layers between domains | enterprise_sap: middleware for integration instead of direct RFCs; MDG as governance intermediary between sources and consumers; replication layers translating and validating data",
+        "TRIZ-bytes антипаттерны: intermediary becoming a bottleneck; opaque mediation with hidden logic; adding intermediaries without removing direct coupling",
+        "TRIZ-bytes пример: Systems integrate directly with each other using custom logic. → A mediation layer standardizes and manages all interactions.",
+        "WUMM рекомендации: Объект должен быть связан с другим легко удаляемым объектом. | Используйте промежуточный объект, который передает или поглощает эффект.",
+        "WUMM пояснение: Mediators exist at interfaces, and they can manifest themselves in many ways."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-24: Intermediary",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-24.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Mediator",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "25": {
+      "aliases": [
+        "Self-Service",
+        "Selbstbedienung",
+        "Приём самообслуживания",
+        "Von-Selbst-Arbeitsweise"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce coordination cost and delays by letting a system or user perform needed actions independently.",
+        "TRIZ-bytes: Move routine actions closer to where the need arises.",
+        "TRIZ-bytes: Centralize rules and guardrails, decentralize execution.",
+        "TRIZ-bytes: Quality is preserved by constraints, while speed improves through autonomy.",
+        "TRIZ-bytes когда применять: requests are frequent and routine; central teams are bottlenecks; rules are well understood",
+        "TRIZ-bytes когда не применять: actions are rare but high-risk; users lack necessary context or training",
+        "TRIZ-bytes применения: consulting: self-service analytics instead of central reporting teams; decision playbooks enabling teams to act without escalation; clear guardrails instead of case-by-case approvals | software_engineering: self-service environment provisioning; config-driven behavior changes; developer portals for APIs and tooling | architecture: platforms exposing self-service capabilities; policy enforcement at the edges; automation replacing manual coordination | enterprise_sap: self-service master data requests with built-in validation; business user–driven configuration within limits; automated approvals for standard cases",
+        "TRIZ-bytes антипаттерны: self-service without guardrails; pushing complexity to users; lack of auditability or rollback",
+        "TRIZ-bytes пример: Teams submit tickets for every small configuration change. → Teams adjust configurations themselves within predefined limits.",
+        "WUMM рекомендации: Использовать отходы, например, энергия и вещество. | Объект должен быть самообслуживаемым и сам выполнять вспомогательные и ремонтные работы.",
+        "WUMM пояснение: This principle refers to the ability of an object or system to process related functions in conjunction with its primary function."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-25: Self-Service",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-25.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:SelfService",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "26": {
+      "aliases": [
+        "Copying",
+        "Kopieren",
+        "Пxринцип копирования",
+        "Arbeit mit Modellen"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce cost, risk, or complexity by using copies, templates, or simplified representations instead of originals.",
+        "TRIZ-bytes: Work on safe copies or abstractions instead of originals.",
+        "TRIZ-bytes: Copy the behavior that matters, not the full complexity.",
+        "TRIZ-bytes: Learning and change accelerate while risk to critical assets is minimized.",
+        "TRIZ-bytes когда применять: risk of change is high; learning or experimentation is needed; production access is constrained",
+        "TRIZ-bytes когда не применять: exact real-time behavior is required; copies are costly to maintain",
+        "TRIZ-bytes применения: consulting: use reference cases and archetypes instead of bespoke analysis; simulate decisions using scenarios; prototype recommendations before full rollout | software_engineering: use mocks and stubs instead of live dependencies; sandbox environments for experimentation; golden templates for services and pipelines | architecture: blueprints and reference architectures; shadow traffic for testing changes; digital twins for complex systems | enterprise_sap: client copies for testing and training; test data subsets instead of full datasets; simulation runs before productive changes",
+        "TRIZ-bytes антипаттерны: copies drifting away from reality; false confidence from oversimplified models; maintaining too many variants",
+        "TRIZ-bytes пример: All testing and validation happen directly in the production-like environment. → Teams experiment safely on copies and promote only validated changes.",
+        "WUMM рекомендации: Вместо недоступного, сложного, дорогостоящего, сложного в обращении или хрупкого объекта следует использовать упрощенные и дешевые копии. | Объект или система объектов должны быть заменены оптическими копиями (иллюстрациями). | Если используются оптические копии, перейдите к инфракрасным или ультрафиолетовым (Используйте соответствующее нестандартное освещение и ситуацию просмотра).",
+        "WUMM пояснение: Utilizing a copy can allow adjustments in scale and material."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-26: Copying",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-26.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Copying",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "27": {
+      "aliases": [
+        "Cheap Short-Living Objects",
+        "Inexpensive short-living object instead of expensive longevity",
+        "Billige Kurzlebigkeit statt teurer Langlebigkeit",
+        "Приём дешёвой недолговечности вместо дорогой долговечности",
+        "Cheap Disposable"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce risk and cost by using temporary, disposable, or easily replaceable elements instead of durable ones.",
+        "TRIZ-bytes: Design components and processes to be temporary and disposable by default.",
+        "TRIZ-bytes: If something is likely to change or fail, make it cheap to replace.",
+        "TRIZ-bytes: Risk is limited in time and scope, enabling faster experimentation and cleaner evolution.",
+        "TRIZ-bytes когда применять: uncertainty is high; experimentation is required; long-term commitment is risky",
+        "TRIZ-bytes когда не применять: stability over long periods is required; replacement cost is actually high",
+        "TRIZ-bytes применения: consulting: time-boxed initiatives instead of open-ended programs; pilot decisions with automatic expiration dates; temporary task forces instead of permanent committees | software_engineering: ephemeral environments for testing; short-lived feature branches; throwaway prototypes instead of over-engineered PoCs | architecture: immutable infrastructure with easy replacement; stateless services that can be recreated anytime; canary components with planned removal | enterprise_sap: temporary MDG rules for migration phases; short-lived workflows for exceptional periods; sandbox systems instead of permanent special clients",
+        "TRIZ-bytes антипаттерны: temporary solutions without clear expiration; cheap components used in critical long-term paths; lack of cleanup ownership",
+        "TRIZ-bytes пример: A pilot solution becomes a long-term dependency with no clear owner. → The pilot is explicitly temporary and replaced or removed after evaluation.",
+        "WUMM рекомендации: Дорогой объект должен быть заменен рядом дешевых объектов, с некоторыми уступками к качественным характеристикам, таким как долговечность.",
+        "WUMM пояснение: System and software engineering uses this principle in the development of prototypes that can help improve the actual system being created."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-27: Cheap Short-Living Objects",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-27.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:InexpensiveShortLifeObject",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "28": {
+      "aliases": [
+        "Mechanics Substitution",
+        "Replacement of Mechanical Schemes",
+        "Austausch mechanischer Wirkschemata",
+        "Приём замены механической схемы"
+      ],
+      "details": [
+        "TRIZ-bytes: Replace rigid, manual, or mechanical approaches with more flexible, informational, or automated ones.",
+        "TRIZ-bytes: Substitute manual or rigid control with information-driven or automated mechanisms.",
+        "TRIZ-bytes: Automate decisions that are rule-based and observable.",
+        "TRIZ-bytes: Control improves while speed and scalability increase through automation and information feedback.",
+        "TRIZ-bytes когда применять: decisions are repetitive and rule-based; volume or speed exceeds human capacity; signals can be measured reliably",
+        "TRIZ-bytes когда не применять: judgment and context are critical; rules are unstable or unclear",
+        "TRIZ-bytes применения: consulting: replace manual reporting with dashboards; use metrics-driven governance instead of meetings; automate compliance checks where possible | software_engineering: policy-as-code instead of manual enforcement; automated quality gates in CI/CD; rule engines instead of nested conditionals | architecture: event-driven monitoring instead of manual supervision; automated scaling and recovery; declarative configuration over imperative scripts | enterprise_sap: BRF+ rules instead of custom ABAP checks; automated DQ monitoring instead of manual reviews; workflow conditions driven by data, not roles",
+        "TRIZ-bytes антипаттерны: automating poorly understood processes; black-box automation with no transparency; automation without override or fallback",
+        "TRIZ-bytes пример: Manual checks and approvals are required for every standard change. → Automated rules validate and approve standard changes, with humans handling exceptions only.",
+        "WUMM рекомендации: Использовать поля в сочетании с ферромагнитными частицами. | Использовать электрические, магнитные или электромагнитные поля для взаимодействия с объектом. | Переходить от неподвижных полей к движущимся, от постоянных к меняющимся, от бесструктурных к структурированным полям. | Заменить механическое средство сенсорным (оптическим, акустическим, вкусовым или обонятельным) средством.",
+        "WUMM пояснение: This principle deals with the substitution of interactions, devices, mechanisms, and systems with physical fields or other forms, actions, and states."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-28: Mechanics Substitution",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-28.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:ReplacementOfMechanicalSchemes",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "29": {
+      "aliases": [
+        "Pneumatics and Hydraulics",
+        "Pneumatic or Hydraulic Constructions",
+        "Anwendung pneumatischer oder hydraulischer Konstruktionen",
+        "Приём применения пневмо- и гидросооружений"
+      ],
+      "details": [
+        "TRIZ-bytes: Transmit force, control, or influence indirectly through flexible, buffered media instead of rigid connections.",
+        "TRIZ-bytes: Replace rigid, direct connections with buffered, elastic, or mediated flows.",
+        "TRIZ-bytes: Transmit intent and signals, not force and timing.",
+        "TRIZ-bytes: Elastic mediation absorbs spikes and variability while preserving overall control.",
+        "TRIZ-bytes когда применять: load is bursty or unpredictable; synchronous coupling causes instability; systems evolve at different speeds",
+        "TRIZ-bytes когда не применять: hard real-time guarantees are required; buffering delays are unacceptable",
+        "TRIZ-bytes применения: consulting: buffered demand planning instead of direct task assignment; capacity pools instead of fixed allocations; signal-based prioritization instead of command-based control | software_engineering: message queues instead of synchronous calls; backpressure mechanisms; rate limiting with buffering | architecture: event-driven architectures; stream processing with buffers; decoupled pipelines with elastic queues | enterprise_sap: queued replication instead of synchronous updates; buffer tables for mass data loads; asynchronous integration via middleware",
+        "TRIZ-bytes антипаттерны: buffers without limits; hidden queues with no visibility; using buffering to hide broken upstream logic",
+        "TRIZ-bytes пример: System A calls System B synchronously and fails when B is slow. → System A publishes events to a queue, and System B consumes them at its own pace.",
+        "WUMM рекомендации: Вместо тяжелых частей объекта введите газообразные или жидкие части, такие как надутые или заполненные жидкостью части, воздушные подушки, гидростатические или гидрореактивные части.",
+        "WUMM пояснение: This principle replaces a solid part of an object with gas or liquid (air or water commonly)."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-29: Pneumatics and Hydraulics",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-29.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PneumaticOrHydraulicConstructions",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "30": {
+      "aliases": [
+        "Flexible Shells and Thin Films",
+        "Flexible Shells or Thin Films",
+        "Anwendung biegsamer Hüllen oder dünner Folien",
+        "Приём использования гибких оболочек или тонких плёнок"
+      ],
+      "details": [
+        "TRIZ-bytes: Protect core elements while keeping the system lightweight and adaptable by adding flexible, minimal protective layers.",
+        "TRIZ-bytes: Protect the core with minimal, flexible layers instead of heavy permanent structures.",
+        "TRIZ-bytes: Add protection only where impact is high; keep it thin and replaceable.",
+        "TRIZ-bytes: The core stays safe while the surrounding layers can evolve, adapt, or be replaced easily.",
+        "TRIZ-bytes когда применять: core stability is critical; change frequency is high at the edges; heavy controls slow down delivery",
+        "TRIZ-bytes когда не применять: deep protection is legally or safety-mandated; thin layers cannot enforce required guarantees",
+        "TRIZ-bytes применения: consulting: lightweight guardrails instead of detailed procedures; principle-based governance instead of rule books; minimal mandatory artifacts with optional extensions | software_engineering: thin validation layers at system boundaries; decorators or middleware instead of core changes; lightweight wrappers around unstable dependencies | architecture: API gateways as thin policy layers; edge validation instead of deep internal checks; sidecars for cross-cutting concerns | enterprise_sap: lightweight pre-checks before MDG workflows; thin enhancement layers instead of core modifications; external validation services instead of embedded ABAP logic",
+        "TRIZ-bytes антипаттерны: stacking many thin layers until they become thick; unclear ownership of protective layers; using shells to hide fundamental design issues",
+        "TRIZ-bytes пример: Core logic contains many defensive checks and integration-specific conditions. → A thin boundary layer validates and normalizes inputs before they reach the core.",
+        "WUMM рекомендации: Вместо обычных конструкций должны использоваться гибкие оболочки и тонкие плёнки. | Объект должен быть изолирован от окружающей среды с помощью гибких оболочек и тонкой плёнки.",
+        "WUMM пояснение: Wrappers (for functions or data) can also be considered as thin films or flexible membranes."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-30: Flexible Shells and Thin Films",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-30.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:FlexibleCoversOrThinFilms",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "31": {
+      "aliases": [
+        "Porous Materials",
+        "Verwendung poröser Werkstoffe",
+        "Приём использования пористых материалов",
+        "Using Holes"
+      ],
+      "details": [
+        "TRIZ-bytes: Increase adaptability and resilience by allowing controlled permeability instead of enforcing total isolation.",
+        "TRIZ-bytes: Design boundaries that are selective, not absolute.",
+        "TRIZ-bytes: Let signals and learning pass through, while keeping control and ownership intact.",
+        "TRIZ-bytes: The system stays protected but remains responsive and informed through controlled permeability.",
+        "TRIZ-bytes когда применять: silos block visibility and learning; teams need awareness without control; coordination cost is high due to isolation",
+        "TRIZ-bytes когда не применять: data sensitivity forbids exposure; boundaries are required for legal or safety reasons",
+        "TRIZ-bytes применения: consulting: cross-domain sync points with clear agendas; shared metrics dashboards across teams; communities of practice alongside formal structures | software_engineering: read-only access to shared data instead of full integration; event subscriptions for visibility without control; feature usage telemetry exposed across teams | architecture: event streams for observability across domains; API access with scoped permissions; shared monitoring without shared ownership | enterprise_sap: read-only replication for analytics and monitoring; shared data quality dashboards across domains; controlled access to master data attributes",
+        "TRIZ-bytes антипаттерны: leaky boundaries with no control; exposing internals instead of signals; porosity without accountability",
+        "TRIZ-bytes пример: Each domain operates in isolation with no visibility into others. → Domains expose metrics and events while keeping control over their own data.",
+        "WUMM рекомендации: Объект должен быть пористым, или следует использовать дополнительные пористые элементы (вставки, покрытия и т. д.). | Если объект уже пористый, заполните поры подходящим веществом.",
+        "WUMM пояснение: This principle can be utilized to increase air flow or achieve filtering."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-31: Porous Materials",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-31.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PorousMaterials",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "32": {
+      "aliases": [
+        "Color Changes",
+        "Color and Transparency Changes",
+        "Veränderung von Farbe und Transparenz",
+        "Приём изменения окраски и прозрачности"
+      ],
+      "details": [
+        "TRIZ-bytes: Improve understanding, control, and reaction speed by making system states and risks immediately visible.",
+        "TRIZ-bytes: Make important states visually obvious and hard to ignore.",
+        "TRIZ-bytes: Expose meaning, not raw data.",
+        "TRIZ-bytes: Fast visual recognition enables early action without deep analysis.",
+        "TRIZ-bytes когда применять: reaction time matters; non-experts need situational awareness; hidden problems cause major damage",
+        "TRIZ-bytes когда не применять: decisions require deep analysis anyway; visualization oversimplifies complex trade-offs",
+        "TRIZ-bytes применения: consulting: traffic-light status for initiatives and risks; visual decision boards instead of text-heavy reports; heatmaps for priority and impact | software_engineering: status indicators and health checks; log levels with clear severity signals; visual diff tools for configuration changes | architecture: observability dashboards with clear thresholds; visual alerts instead of raw metric streams; service health maps | enterprise_sap: MDG workflow status indicators; data quality heatmaps by object or attribute; replication status dashboards with severity levels",
+        "TRIZ-bytes антипаттерны: too many colors with no clear meaning; visual noise instead of clarity; cosmetic indicators disconnected from real risk",
+        "TRIZ-bytes пример: Data quality issues are visible only in detailed reports. → A color-coded dashboard highlights critical issues immediately.",
+        "WUMM рекомендации: Для наблюдения плохо видимых предметов или процессов используйте красящие добавки. | Степень прозрачности объекта или окружающей среды должна быть изменена. | Цвет объекта или окружающей среды должны быть изменены. | Если такие условия уже применяются, используйте люминофоры.",
+        "WUMM пояснение: State change or status can easily be represented by alteration of color, translucency, and or size."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-32: Color Changes",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-32.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:ChangeColorAndTransparency",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "33": {
+      "aliases": [
+        "Homogeneity",
+        "Homogenität",
+        "Приём однородности",
+        "Gleichartigkeit"
+      ],
+      "details": [
+        "TRIZ-bytes: Reduce friction and complexity by making interacting elements similar in nature, structure, or rules.",
+        "TRIZ-bytes: Align interacting parts so they speak the same language and follow similar rules.",
+        "TRIZ-bytes: Homogenize at the interaction boundary, not necessarily internally.",
+        "TRIZ-bytes: Interactions become cheaper and safer while internal freedom can still exist behind boundaries.",
+        "TRIZ-bytes когда применять: interaction cost dominates delivery time; errors arise from misalignment; scaling requires faster onboarding",
+        "TRIZ-bytes когда не применять: domains have fundamentally different needs; standardization would block innovation",
+        "TRIZ-bytes применения: consulting: shared terminology and definitions across domains; standard decision templates; common prioritization criteria | software_engineering: consistent API conventions; shared data contracts; common error-handling patterns | architecture: canonical models at boundaries; standard integration patterns; uniform security and identity mechanisms | enterprise_sap: harmonized master data definitions; consistent key and number range strategies; standard replication and validation patterns",
+        "TRIZ-bytes антипаттерны: forcing full internal uniformity; homogenizing where diversity creates value; standards without ownership or enforcement",
+        "TRIZ-bytes пример: Each system defines its own master data semantics and APIs. → Systems align on a shared contract while keeping internal freedom.",
+        "WUMM рекомендации: Объекты, взаимодействующие с данным объектом, должны быть изготовлены из того же материала или материала с примерно такими же характеристиками.",
+        "WUMM пояснение: These interactions can be through action, features, functions or objects."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-33: Homogeneity",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-33.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:Homogeneity",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "34": {
+      "aliases": [
+        "Discarding and Recovering",
+        "Elimination and Regeneration of Parts",
+        "Beseitigung und Regenerierung von Teilen",
+        "Приём отброса и регенерации частей",
+        "Ballast abwerfen",
+        "Discarding and Recovering Parts"
+      ],
+      "details": [
+        "TRIZ-bytes: Improve flow and resilience by intentionally removing elements when they are no longer useful, while keeping the ability to restore them if needed.",
+        "TRIZ-bytes: Design explicit lifecycle: create → use → discard → optionally recover.",
+        "TRIZ-bytes: Nothing is permanent unless it proves long-term value.",
+        "TRIZ-bytes: The system stays lean while retaining the ability to recover knowledge or functionality when needed.",
+        "TRIZ-bytes когда применять: system complexity grows over time; many elements have unclear purpose; change is blocked by legacy clutter",
+        "TRIZ-bytes когда не применять: regulatory rules require permanent retention; recovery cost would be unacceptable",
+        "TRIZ-bytes применения: consulting: sunset plans for initiatives and policies; decision logs with expiry dates; regular portfolio cleanup cycles | software_engineering: feature flags with automatic expiration; data retention and archival strategies; deprecate-and-remove workflows | architecture: soft deletes with recovery windows; versioned APIs with retirement plans; time-based cleanup jobs | enterprise_sap: temporary MDG rules removed after migration phases; archiving obsolete master data; cleanup of unused workflows and replication settings",
+        "TRIZ-bytes антипаттерны: deleting without recovery strategy; never removing anything 'just in case'; cleanup driven by crisis instead of policy",
+        "TRIZ-bytes пример: Old validation rules and workflows remain active long after their original purpose is gone. → Rules expire automatically and can be restored from versioned history if needed.",
+        "WUMM рекомендации: Часть объекта, которая выполнила свою задачу или стала непригодной для использования, устраняется (растворяется, испаряется и т. п.) или преобразуется непосредственно во время операции. | Отработанные части объекта восстанавливаются непосредственно во время операции.",
+        "WUMM пояснение: Rejecting is removing, discarding, dissolving, or evaporating, a part of an object or system that is no longer needed."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-34: Discarding and Recovering",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-34.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:EliminationAndRegenerationOfParts",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "35": {
+      "aliases": [
+        "Parameter Changes",
+        "Changing physical or chemical parameters of an object",
+        "Veränderung der physikalischen oder chemischen Parameter eines Objekts",
+        "Приём изменения физико-химических параметров объекта",
+        "Aggregatzustände und deren Übergänge beherrschen"
+      ],
+      "details": [
+        "TRIZ-bytes: Improve outcomes by changing key parameters instead of redesigning the entire system.",
+        "TRIZ-bytes: Tune parameters before changing structure.",
+        "TRIZ-bytes: Exhaust parameter space before redesigning the system.",
+        "TRIZ-bytes: Small, low-risk adjustments unlock large improvements without destabilizing the system.",
+        "TRIZ-bytes когда применять: system is mostly correct but poorly tuned; issues appear only under certain conditions; fast improvement is needed with low risk",
+        "TRIZ-bytes когда не применять: fundamental design is wrong; parameters are already well optimized",
+        "TRIZ-bytes применения: consulting: adjust decision thresholds instead of changing governance model; change escalation limits before reorganizing teams; tune KPIs rather than redefining strategy | software_engineering: tune timeouts, batch sizes, and retry limits; adjust cache TTLs and consistency levels; feature flags to vary behavior by context | architecture: scaling parameters instead of topology changes; circuit breaker thresholds tuning; config-driven resilience policies | enterprise_sap: adjust MDG validation strictness by object or phase; tune workflow thresholds for auto-approval; modify replication frequency instead of redesigning integration",
+        "TRIZ-bytes антипаттерны: random tuning without measurement; hard-coding parameters; over-tuning one area while ignoring system effects",
+        "TRIZ-bytes пример: System is redesigned due to performance issues under peak load. → Timeouts, batch sizes, and caching parameters are tuned to handle peaks without redesign.",
+        "WUMM рекомендации: Изменение физического состояния объекта (например, превращение в газ, жидкость или твердое тело) | Изменение параметров объекта касается не только вещест, но и полей | Изменить концентрацию или консистенцию | Изменить степень гибкости | Изменить температуру"
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-35: Parameter Changes",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-35.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:ChangePhysicalOrChemicalParameters",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "36": {
+      "aliases": [
+        "Phase Transitions",
+        "Anwendung von Phasenübergängen",
+        "Приём применения фазовых переходов"
+      ],
+      "details": [
+        "TRIZ-bytes: Achieve step-change improvements by moving the system into a different operating state instead of incremental optimization.",
+        "TRIZ-bytes: Change the operating state of the system so new properties emerge.",
+        "TRIZ-bytes: Do not optimize inside a phase that has reached its limits.",
+        "TRIZ-bytes: A phase change unlocks fundamentally different behavior instead of marginal gains.",
+        "TRIZ-bytes когда применять: incremental optimization no longer works; system behavior changes abruptly at scale; constraints are inherent to the current mode",
+        "TRIZ-bytes когда не применять: problem can still be solved by tuning parameters; organization is not ready for a new operating model",
+        "TRIZ-bytes применения: consulting: switch from project mode to product mode; move from manual decision-making to rule-based governance; introduce outcome-based funding instead of activity-based budgeting | software_engineering: switch from synchronous to asynchronous processing; move from monolith to modular monolith; introduce streaming instead of batch at scale thresholds | architecture: event-driven transition after scale threshold; read/write separation when contention appears; introduce eventual consistency instead of strict ACID everywhere | enterprise_sap: move from manual master data maintenance to MDG; switch from project-specific rules to reusable governance frameworks; transition from migration mode to steady-state governance",
+        "TRIZ-bytes антипаттерны: triggering phase change too early; mixing phases without clear boundaries; ignoring readiness for the new state",
+        "TRIZ-bytes пример: Manual master data processes struggle as volume grows. → MDG introduces a new governance phase with automated workflows and rules.",
+        "WUMM рекомендации: Использовать явления, возникающие во время фазовых переходов, например, изменение объема, выделение или поглощение тепла и т. д.",
+        "WUMM пояснение: Phase transitions are accommodated by alteration of other properties of the material, alterations which include volume changes and altered heat capacity which can be captured for benefit to the system."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-36: Phase Transitions",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-36.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:PhaseTransition",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "37": {
+      "aliases": [
+        "Thermal Expansion",
+        "Anwendung von Wärmeausdehnung",
+        "Приём применения термического расширения",
+        "Relative Change"
+      ],
+      "details": [
+        "TRIZ-bytes: Exploit expansion, contraction, or elasticity effects to adapt to changing conditions without redesign.",
+        "TRIZ-bytes: Design the system to expand and contract naturally with demand.",
+        "TRIZ-bytes: Elasticity should be inherent, not an afterthought.",
+        "TRIZ-bytes: The system adapts to real conditions, maintaining efficiency and resilience across load ranges.",
+        "TRIZ-bytes когда применять: load or demand is highly variable; peak handling drives design complexity; manual scaling is common",
+        "TRIZ-bytes когда не применять: load is stable and predictable; elasticity adds unacceptable latency",
+        "TRIZ-bytes применения: consulting: variable staffing models; scope elasticity instead of fixed commitments; budget ranges instead of single numbers | software_engineering: auto-scaling services; dynamic thread pools; adaptive batch sizes | architecture: elastic cloud infrastructure; scale-out instead of scale-up designs; load-based routing | enterprise_sap: dynamic background job scheduling; volume-based workflow routing; adaptive replication throttling",
+        "TRIZ-bytes антипаттерны: elasticity without cost controls; scaling core stateful components blindly; reactive scaling without signals",
+        "TRIZ-bytes пример: System capacity is fixed for peak load and underutilized most of the time. → Services expand during peaks and contract automatically when demand drops.",
+        "WUMM рекомендации: Следует использовать термическое расширение или сжатие материалов. | Использовать несколько материалов с различными коэффициентами теплового расширения.",
+        "WUMM пояснение: This principle uses the conversion of heat energy into mechanical energy."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-37: Thermal Expansion",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-37.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:ThermalExpansion",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "38": {
+      "aliases": [
+        "Strong Oxidants",
+        "Application of strong oxidants",
+        "Anwendung starker Oxidationsmittel",
+        "Приём применения сильных окислителей",
+        "Enriched Atmosphere"
+      ],
+      "details": [
+        "TRIZ-bytes: Achieve radical improvement by introducing a more powerful, transformative mechanism instead of incremental enhancement.",
+        "TRIZ-bytes: Introduce a stronger mechanism that changes the speed or nature of the process.",
+        "TRIZ-bytes: Use powerful means selectively where leverage is highest.",
+        "TRIZ-bytes: A targeted step-change delivers outsized gains without rewriting the entire system.",
+        "TRIZ-bytes когда применять: manual or slow processes dominate cost; competitive pressure requires step-change improvement; leverage point is clearly identified",
+        "TRIZ-bytes когда не применять: problem is small or well-controlled; team lacks capability to operate powerful tools",
+        "TRIZ-bytes применения: consulting: use automation or AI to replace manual analysis; introduce benchmark-driven decisions instead of opinion-based debates; apply standardized playbooks to accelerate execution | software_engineering: use code generation instead of hand-written boilerplate; apply vectorized processing instead of row-by-row logic; introduce GPU or parallel compute for heavy workloads | architecture: introduce stream processing engines for real-time scale; use managed cloud services instead of self-built infrastructure; adopt platform capabilities instead of custom implementations | enterprise_sap: use MDG automation instead of manual master data maintenance; apply mass processing frameworks instead of individual updates; introduce rules engines (BRF+) instead of procedural checks",
+        "TRIZ-bytes антипаттерны: using powerful tools everywhere without focus; adding complexity without skill or readiness; blindly trusting black-box acceleration",
+        "TRIZ-bytes пример: Large volumes of master data are reviewed manually. → Automated rules and mass-processing tools handle validation at scale.",
+        "WUMM рекомендации: Заменить нормальный атмосферный воздух активированным. | Заменить активированный воздух кислородом. | Воздух или кислород должны подвергаться воздействию ионизирующего излучения. | Используйте озонированный кислород. | Заменить озонированный или ионизированный кислород озоном.",
+        "WUMM пояснение: Visualization is another catalyst for understanding."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-38: Strong Oxidants",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-38.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:StrongOxidants",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "39": {
+      "aliases": [
+        "Inert Atmosphere",
+        "Inert medium",
+        "Verwendung eines inerten Mediums",
+        "Приём применения инертной среды",
+        "Calmed Atmosphere"
+      ],
+      "details": [
+        "TRIZ-bytes: Stabilize sensitive operations by isolating them from disruptive external influences.",
+        "TRIZ-bytes: Create a neutral, isolated environment where changes can be developed safely.",
+        "TRIZ-bytes: Isolate sensitivity, not the whole system.",
+        "TRIZ-bytes: Innovation and stabilization can happen without triggering unwanted side effects.",
+        "TRIZ-bytes когда применять: risk of interference is high; changes are experimental or sensitive; failures must not affect core operations",
+        "TRIZ-bytes когда не применять: real interaction effects are essential; isolation hides critical constraints",
+        "TRIZ-bytes применения: consulting: safe spaces for decision experiments; pilot programs isolated from core operations; sandbox governance for new policies | software_engineering: sandbox and feature-isolated environments; mocked external dependencies; chaos-free test modes | architecture: isolation zones for risky components; blast-radius reduction patterns; separate control planes from data planes | enterprise_sap: sandbox MDG workflows for testing new rules; isolated clients for experimentation; pilot replication channels before productive rollout",
+        "TRIZ-bytes антипаттерны: isolating everything and losing realism; sandboxes that drift from production; no clear path from inert to productive environment",
+        "TRIZ-bytes пример: New governance rules are tested directly in productive workflows. → Rules are validated in an isolated sandbox before controlled rollout.",
+        "WUMM рекомендации: Обычную среду заменить на более инертную. | Процесс должен проводиться в вакууме. | Добавлять нейтральные части или инертные добавки к объекту.",
+        "WUMM пояснение: This is often achieved through shielding."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-39: Inert Atmosphere",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-39.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:InertMedium",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    },
+    "40": {
+      "aliases": [
+        "Composite Materials",
+        "Verwendung von Verbundstoffen",
+        "Приём применения составных материалов"
+      ],
+      "details": [
+        "TRIZ-bytes: Combine different elements to achieve properties that none of them provide alone.",
+        "TRIZ-bytes: Deliberately combine different approaches, each covering the other's weaknesses.",
+        "TRIZ-bytes: Design the composition explicitly, not accidentally.",
+        "TRIZ-bytes: The composite delivers balanced properties without forcing a single extreme.",
+        "TRIZ-bytes когда применять: requirements conflict but both are essential; pure approaches have failed; system must serve diverse needs",
+        "TRIZ-bytes когда не применять: simplicity alone is the dominant goal; team cannot manage hybrid complexity",
+        "TRIZ-bytes применения: consulting: hybrid governance models (central + local); mixed delivery models (standard + custom); portfolio approaches instead of single bets | software_engineering: modular monoliths (monolith + modularity); hybrid consistency models; combining sync and async processing | architecture: core platforms with extension layers; hybrid cloud architectures; event-driven core with synchronous edges | enterprise_sap: SAP core with external side services; MDG governance plus local extensions; standard processes augmented by flexible tooling",
+        "TRIZ-bytes антипаттерны: accidental complexity from ad-hoc mixing; unclear ownership between combined elements; composites without integration strategy",
+        "TRIZ-bytes пример: Either strict centralized governance or uncontrolled local freedom. → Central rules with controlled local extensions form a balanced composite.",
+        "WUMM рекомендации: Однородные вещества должны быть заменены составными.",
+        "WUMM пояснение: This principle is the opposite of homogeneity."
+      ],
+      "sources": [
+        {
+          "title": "TRIZ-bytes TRIZ-40: Composite Materials",
+          "url": "https://dkharlanau.github.io/datasets/TRIZ-bytes/TRIZ-40.json",
+          "license": "CC BY-NC 4.0"
+        },
+        {
+          "title": "WUMM Principles.ttl: tc:CompositeMaterials",
+          "url": "https://github.com/wumm-project/RDFData/blob/master/Matrix/Principles.ttl",
+          "license": "Apache-2.0 repository license; RDF header malformed CC0 URL"
+        }
+      ]
+    }
+  }
+}
