@@ -1,4 +1,4 @@
-"""Локальное хранение ключей API облачных провайдеров и выбранного режима.
+"""Локальное хранение ключей API, моделей и выбранного режима провайдеров.
 
 Файл находится в пользовательском каталоге данных приложения, создаётся с
 правами только для владельца (0600) и обновляется атомарно. Ключи не пишутся
@@ -13,7 +13,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from triz_dss.application.local_ai import LLMProvider
+from triz_dss.application.local_ai import MODEL_ID_RE, LLMProvider
 from triz_dss.infrastructure.database import data_directory
 
 CREDENTIALS_FILENAME = "credentials.json"
@@ -38,7 +38,7 @@ def _all_provider_value(provider: LLMProvider | str) -> str | None:
 
 
 class CredentialStore:
-    """Персистентное хранилище ключей облачных провайдеров и выбора режима."""
+    """Персистентное хранилище ключей, выбранных моделей и режима провайдеров."""
 
     def __init__(self, path: Path | None = None) -> None:
         self._explicit_path = Path(path) if path is not None else None
@@ -51,7 +51,7 @@ class CredentialStore:
         value = _provider_value(provider)
         if value is None:
             return None
-        keys, _selected = self._read_document()
+        keys, _selected, _models = self._read_document()
         return keys.get(value)
 
     def save(self, provider: LLMProvider | str, api_key: str) -> None:
@@ -62,22 +62,42 @@ class CredentialStore:
         if not cleaned:
             self.delete(provider)
             return
-        keys, selected = self._read_document()
+        keys, selected, models = self._read_document()
         keys[value] = cleaned
-        self._write_document(keys, selected)
+        self._write_document(keys, selected, models)
 
     def delete(self, provider: LLMProvider | str) -> None:
         value = _provider_value(provider)
         if value is None:
             return
-        keys, selected = self._read_document()
+        keys, selected, models = self._read_document()
         if value not in keys:
             return
         del keys[value]
-        self._write_or_remove(keys, selected)
+        self._write_or_remove(keys, selected, models)
+
+    def load_model(self, provider: LLMProvider | str) -> str | None:
+        value = _provider_value(provider)
+        if value is None:
+            return None
+        _keys, _selected, models = self._read_document()
+        return models.get(value)
+
+    def save_model(self, provider: LLMProvider | str, model: str) -> None:
+        value = _provider_value(provider)
+        if value is None:
+            return
+        cleaned = (model or "").strip()
+        if not cleaned or not MODEL_ID_RE.fullmatch(cleaned):
+            return
+        keys, selected, models = self._read_document()
+        if models.get(value) == cleaned:
+            return
+        models[value] = cleaned
+        self._write_document(keys, selected, models)
 
     def load_selected_provider(self) -> LLMProvider | None:
-        _keys, selected = self._read_document()
+        _keys, selected, _models = self._read_document()
         if selected is None:
             return None
         try:
@@ -89,25 +109,25 @@ class CredentialStore:
         value = _all_provider_value(provider)
         if value is None:
             return
-        keys, _selected = self._read_document()
+        keys, _selected, models = self._read_document()
         selected = LLMProvider(value)
-        if not keys and selected is LLMProvider.local:
+        if not keys and not models and selected is LLMProvider.local:
             self._remove_file()
             return
-        self._write_document(keys, value)
+        self._write_document(keys, value, models)
 
-    def _read_document(self) -> tuple[dict[str, str], str | None]:
+    def _read_document(self) -> tuple[dict[str, str], str | None, dict[str, str]]:
         """Прочитать новый формат или прежний плоский словарь ключей."""
         try:
             raw = self.path.read_text(encoding="utf-8")
             parsed: Any = json.loads(raw)
         except (OSError, ValueError, TypeError):
-            return {}, None
+            return {}, None, {}
         if not isinstance(parsed, dict):
-            return {}, None
+            return {}, None, {}
         raw_keys: Any = parsed.get("keys") if isinstance(parsed.get("keys"), dict) else parsed
         if not isinstance(raw_keys, dict):
-            return {}, None
+            return {}, None, {}
         keys = {
             key: value.strip()
             for key, value in raw_keys.items()
@@ -119,13 +139,34 @@ class CredentialStore:
             if isinstance(raw_selected, str) and raw_selected in _ALL_PROVIDERS
             else None
         )
-        return keys, selected
+        raw_models = parsed.get("models")
+        models = (
+            {
+                key: value
+                for key, value in raw_models.items()
+                if key in _CLOUD_PROVIDERS
+                and isinstance(value, str)
+                and MODEL_ID_RE.fullmatch(value)
+            }
+            if isinstance(raw_models, dict)
+            else {}
+        )
+        return keys, selected, models
 
-    def _write_or_remove(self, keys: dict[str, str], selected: str | None) -> None:
-        if not keys and (selected is None or selected == LLMProvider.local.value):
+    def _write_or_remove(
+        self,
+        keys: dict[str, str],
+        selected: str | None,
+        models: dict[str, str],
+    ) -> None:
+        if (
+            not keys
+            and not models
+            and (selected is None or selected == LLMProvider.local.value)
+        ):
             self._remove_file()
             return
-        self._write_document(keys, selected)
+        self._write_document(keys, selected, models)
 
     def _remove_file(self) -> None:
         try:
@@ -133,10 +174,19 @@ class CredentialStore:
         except FileNotFoundError:
             pass
 
-    def _write_document(self, keys: dict[str, str], selected: str | None) -> None:
+    def _write_document(
+        self,
+        keys: dict[str, str],
+        selected: str | None,
+        models: dict[str, str],
+    ) -> None:
         path = self.path
         path.parent.mkdir(parents=True, exist_ok=True)
-        document: dict[str, Any] = {"version": _DOCUMENT_VERSION, "keys": keys}
+        document: dict[str, Any] = {
+            "version": _DOCUMENT_VERSION,
+            "keys": keys,
+            "models": models,
+        }
         if selected is not None:
             document["selected_provider"] = selected
         payload = json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n"

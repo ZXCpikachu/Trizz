@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -47,6 +47,7 @@ from triz_dss.application.local_ai import (
     CRITERIA_LABELS,
     MODEL_IDEA_ID_RE,
     MODEL_IDEA_SOURCE,
+    PROVIDER_DEFAULT_MODELS,
     PROVIDER_ENV_KEYS,
     PROVIDER_LABELS,
     STAGE_LABELS,
@@ -60,6 +61,7 @@ from triz_dss.application.local_ai import (
     LocalAIResult,
     MethodRating,
     MethodResult,
+    ModelsMessage,
     PreliminaryEstimate,
     ProgressMessage,
     ProviderCheckMessage,
@@ -272,6 +274,9 @@ class LocalAITab(QWidget):
         self._last_clarification_round = 0
         self._checking = False
         self._check_request_id: str | None = None
+        self._listing_models = False
+        self._models_request_id: str | None = None
+        self._model_options: dict[LLMProvider, list[dict[str, str]]] = {}
         self._status = RuntimeStatus(available=False, message="Проверка компонентов…")
         self._current_result: LocalAIResult | None = None
         self._clarification: ClarificationMessage | None = None
@@ -309,6 +314,12 @@ class LocalAITab(QWidget):
         self._update_provider_ui()
         self._update_controls()
         self._refresh_availability()
+        if (
+            self._provider() is not LLMProvider.local
+            and self._provider_key()
+            and callable(getattr(self.backend, "start_models", None))
+        ):
+            QTimer.singleShot(0, self.load_models)
 
     def _connect_backend(self, backend: Any) -> None:
         backend.progress.connect(self._on_progress)
@@ -323,6 +334,9 @@ class LocalAITab(QWidget):
         provider_check_signal = getattr(backend, "provider_check", None)
         if provider_check_signal is not None and hasattr(provider_check_signal, "connect"):
             provider_check_signal.connect(self._on_provider_check)
+        models_signal = getattr(backend, "models_listed", None)
+        if models_signal is not None and hasattr(models_signal, "connect"):
+            models_signal.connect(self._on_models_listed)
 
     def set_backend(self, backend: Any) -> None:
         """Подключить другой backend (используется тестами с fake worker)."""
@@ -368,6 +382,23 @@ class LocalAITab(QWidget):
         self.cloud_warning = _plain_label("")
         self.cloud_warning.setObjectName("hint")
         cloud_layout.addWidget(self.cloud_warning)
+        model_row = QHBoxLayout()
+        model_row.addWidget(_plain_label("Модель:"))
+        self.model_combo = QComboBox()
+        self.model_combo.setAccessibleName("Модель облачного API")
+        self.model_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
+        model_row.addWidget(self.model_combo, 1)
+        self.load_models_button = QPushButton("Загрузить модели")
+        self.load_models_button.setAccessibleName("Загрузить доступные модели провайдера")
+        self.load_models_button.clicked.connect(self.load_models)
+        model_row.addWidget(self.load_models_button)
+        cloud_layout.addLayout(model_row)
+        self.model_hint = _plain_label("")
+        self.model_hint.setObjectName("hint")
+        cloud_layout.addWidget(self.model_hint)
         key_row = QHBoxLayout()
         key_row.addWidget(_plain_label("Ключ API:"))
         self.api_key_edit = QLineEdit()
@@ -586,6 +617,131 @@ class LocalAITab(QWidget):
             return None
         return resolve_api_key(provider, self.api_key_edit.text())
 
+    def _current_model(self) -> str:
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            return ""
+        data = self.model_combo.currentData()
+        if isinstance(data, str) and data:
+            return data
+        return PROVIDER_DEFAULT_MODELS.get(provider, "")
+
+    def _populate_models(self, provider: LLMProvider) -> None:
+        """Заполнить список моделей: загруженные с API, сохранённая или стандартная."""
+        if provider is LLMProvider.local:
+            return
+        default = PROVIDER_DEFAULT_MODELS.get(provider, "")
+        try:
+            saved = self._key_store.load_model(provider)
+        except OSError:
+            saved = None
+        options = list(self._model_options.get(provider, []))
+        if not options and default:
+            options = [{"id": default, "name": default}]
+        ids = [str(item.get("id", "")) for item in options]
+        if saved and saved not in ids:
+            options.append({"id": saved, "name": saved})
+            ids.append(saved)
+        if not options:
+            return
+        if saved and saved in ids:
+            desired = saved
+        elif default in ids:
+            desired = default
+        else:
+            desired = ids[0]
+        combo = self.model_combo
+        with QSignalBlocker(combo):
+            combo.clear()
+            for option in options:
+                model_id = str(option.get("id", ""))
+                if not model_id:
+                    continue
+                name = str(option.get("name") or model_id)
+                text = f"{name} ({model_id})" if name != model_id else model_id
+                combo.addItem(text, model_id)
+            index = combo.findData(desired)
+            combo.setCurrentIndex(index if index >= 0 else 0)
+
+    def _on_model_changed(self, _index: int = 0) -> None:
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            return
+        model = self.model_combo.currentData()
+        if not isinstance(model, str) or not model:
+            return
+        try:
+            self._key_store.save_model(provider, model)
+        except OSError as exc:
+            self.model_hint.setText(f"Не удалось сохранить выбор модели: {exc}")
+
+    def load_models(self) -> None:
+        """Запросить у провайдера доступные модели по введённому ключу."""
+        provider = self._provider()
+        if provider is LLMProvider.local:
+            return
+        if (
+            self._running
+            or self._checking
+            or self._listing_models
+            or bool(getattr(self.backend, "busy", False))
+        ):
+            self.model_hint.setText(
+                "Запрос уже выполняется; дождитесь завершения или отмените его."
+            )
+            return
+        self._remember_current_key(provider)
+        api_key = self._provider_key()
+        if not api_key:
+            env_name = PROVIDER_ENV_KEYS[provider]
+            self.model_hint.setText(
+                f"Введите ключ API или задайте {env_name}, чтобы загрузить модели."
+            )
+            return
+        start_models = getattr(self.backend, "start_models", None)
+        if not callable(start_models):
+            self.model_hint.setText("Загрузка списка моделей недоступна в текущем backend.")
+            return
+        status = self._refresh_availability()
+        if not status.available:
+            self.model_hint.setText(status.message)
+            return
+        request_id = uuid.uuid4().hex
+        self._listing_models = True
+        self._models_request_id = request_id
+        self.model_hint.setText("Загрузка списка доступных моделей…")
+        self._update_controls()
+        try:
+            start_models(request_id, provider=provider, api_key=api_key)
+        except Exception as exc:  # noqa: BLE001 — ошибка показывается понятно
+            self._listing_models = False
+            self._models_request_id = None
+            self.model_hint.setText(f"Не удалось запустить загрузку моделей: {exc}")
+            self._update_controls()
+
+    def _on_models_listed(self, message: ModelsMessage) -> None:
+        if not self._listing_models or message.id != self._models_request_id:
+            return
+        self._listing_models = False
+        self._models_request_id = None
+        provider = message.provider
+        if message.ok and message.models:
+            options = [
+                {"id": item.id, "name": item.name or item.id}
+                for item in message.models
+            ]
+            self._model_options[provider] = options
+            if provider is self._provider():
+                self._populate_models(provider)
+            self.model_hint.setText(
+                f"Доступно моделей: {len(options)}. Выбрана: {self._current_model()}."
+            )
+        elif message.ok:
+            self.model_hint.setText("Сервис вернул пустой список моделей.")
+        else:
+            self.model_hint.setText(f"Не удалось загрузить модели: {message.message}")
+        self._update_controls()
+
     def _remember_current_key(
         self, provider: LLMProvider | None = None, *, explicit: bool = False
     ) -> bool:
@@ -616,7 +772,8 @@ class LocalAITab(QWidget):
         provider = self._provider()
         if provider is LLMProvider.local:
             return
-        self._remember_current_key(provider, explicit=True)
+        if self._remember_current_key(provider, explicit=True) and self._provider_key():
+            self.load_models()
 
     def _restore_saved_state(self) -> None:
         """Восстановить последний выбранный режим и сохранённый ключ при запуске."""
@@ -639,6 +796,7 @@ class LocalAITab(QWidget):
             if saved_key:
                 with QSignalBlocker(self.api_key_edit):
                     self.api_key_edit.setText(saved_key)
+            self._populate_models(saved_provider)
 
     def _update_provider_ui(self) -> None:
         provider = self._provider()
@@ -647,6 +805,7 @@ class LocalAITab(QWidget):
         if not is_cloud:
             self.cloud_warning.setText("")
             self.key_hint.setText("")
+            self.model_hint.setText("")
             self.cloud_confirm.setText("")
             self.api_key_edit.setPlaceholderText("")
             return
@@ -666,12 +825,17 @@ class LocalAITab(QWidget):
             "Ключ сохраняется для этого провайдера и подставляется при следующем запуске. "
             f"Очистите поле, чтобы удалить сохранённый ключ; без него используется {env_name}."
         )
+        if not self.model_hint.text().strip():
+            self.model_hint.setText(
+                "Выберите модель из списка или нажмите «Загрузить модели», чтобы получить "
+                f"доступные по ключу. Текущая модель: {self._current_model()}."
+            )
         self.cloud_confirm.setText(
             f"Подтверждаю отправку задачи, уточнений и карточек в «{label}» и возможные расходы."
         )
 
     def _on_provider_changed(self, _index: int = 0) -> None:
-        was_active = self._running or self._checking
+        was_active = self._running or self._checking or self._listing_models
         if was_active:
             try:
                 self.backend.cancel()
@@ -691,6 +855,8 @@ class LocalAITab(QWidget):
         self._clarification = None
         self._checking = False
         self._check_request_id = None
+        self._listing_models = False
+        self._models_request_id = None
         self._clear_clarification_ui()
         self._clear_result_ui()
         self._key_provider = new_provider
@@ -700,6 +866,8 @@ class LocalAITab(QWidget):
                 saved_key = self._key_store.load(new_provider)
                 if saved_key:
                     self.api_key_edit.setText(saved_key)
+        self.model_hint.setText("")
+        self._populate_models(new_provider)
         self.cloud_confirm.setChecked(False)
         self.api_key_edit.setPlaceholderText(
             f"Ключ API (пусто — использовать {PROVIDER_ENV_KEYS[new_provider]})"
@@ -756,26 +924,26 @@ class LocalAITab(QWidget):
         provider = self._provider()
         is_cloud = provider is not LLMProvider.local
         key_present = bool(self._provider_key()) if is_cloud else False
+        busy = self._running or self._checking or self._listing_models
         can_start = (
             self._status.available
-            and not self._running
-            and not self._checking
+            and not busy
             and (not is_cloud or (key_present and self.cloud_confirm.isChecked()))
         )
         self.start_button.setEnabled(can_start)
-        self.cancel_button.setEnabled(self._running or self._checking)
-        self.recheck_button.setEnabled(not self._running and not self._checking)
+        self.cancel_button.setEnabled(busy)
+        self.recheck_button.setEnabled(not busy)
         self.continue_button.setEnabled(self._awaiting_answers and self._running)
         self.finish_button.setEnabled(self._awaiting_answers and self._running)
         self.yes_button.setEnabled(self._awaiting_answers and self._running)
         self.no_button.setEnabled(self._awaiting_answers and self._running)
         self.unknown_button.setEnabled(self._awaiting_answers and self._running)
-        self.provider_combo.setEnabled(not self._running and not self._checking)
-        self.check_connection_button.setEnabled(
-            is_cloud and key_present and not self._running and not self._checking
-        )
-        self.cloud_confirm.setEnabled(not self._running and not self._checking)
-        self.save_key_button.setEnabled(is_cloud and not self._running and not self._checking)
+        self.provider_combo.setEnabled(not busy)
+        self.check_connection_button.setEnabled(is_cloud and key_present and not busy)
+        self.cloud_confirm.setEnabled(not busy)
+        self.save_key_button.setEnabled(is_cloud and not busy)
+        self.model_combo.setEnabled(is_cloud and not busy)
+        self.load_models_button.setEnabled(is_cloud and key_present and not busy)
         self.confirm_review_button.setEnabled(self._current_result is not None)
 
     # ------------------------------------------------------------------ task changes
@@ -822,6 +990,8 @@ class LocalAITab(QWidget):
         self._running = False
         self._checking = False
         self._check_request_id = None
+        self._listing_models = False
+        self._models_request_id = None
         self._clear_clarification_ui()
         self._clear_result_ui()
         self.clarification_box.hide()
@@ -860,6 +1030,8 @@ class LocalAITab(QWidget):
         self._clarification_closed = True
         self._checking = False
         self._check_request_id = None
+        self._listing_models = False
+        self._models_request_id = None
         self._request_id = None
 
     # ------------------------------------------------------------------ start/cancel
@@ -880,7 +1052,12 @@ class LocalAITab(QWidget):
         return edits
 
     def start_analysis(self) -> None:
-        if self._running or self._checking or bool(getattr(self.backend, "busy", False)):
+        if (
+            self._running
+            or self._checking
+            or self._listing_models
+            or bool(getattr(self.backend, "busy", False))
+        ):
             self.notice.setText("Запрос уже выполняется; параллельный запуск запрещён.")
             return
         provider = self._provider()
@@ -931,6 +1108,7 @@ class LocalAITab(QWidget):
             if is_cloud:
                 kwargs["provider"] = provider
                 kwargs["api_key"] = api_key
+                kwargs["model"] = self._current_model()
             if edits is not None:
                 kwargs["user_edits"] = edits
             try:
@@ -960,7 +1138,12 @@ class LocalAITab(QWidget):
                 "доступность компонентов проверяется отдельно."
             )
             return
-        if self._running or self._checking or bool(getattr(self.backend, "busy", False)):
+        if (
+            self._running
+            or self._checking
+            or self._listing_models
+            or bool(getattr(self.backend, "busy", False))
+        ):
             self.notice.setText("Запрос уже выполняется; дождитесь завершения или отмените его.")
             return
         self._remember_current_key(provider)
@@ -987,7 +1170,12 @@ class LocalAITab(QWidget):
         self.notice.setText("")
         self._update_controls()
         try:
-            check(request_id, provider=provider, api_key=api_key)
+            check(
+                request_id,
+                provider=provider,
+                api_key=api_key,
+                model=self._current_model(),
+            )
         except Exception as exc:  # noqa: BLE001
             self._checking = False
             self._check_request_id = None
@@ -996,14 +1184,18 @@ class LocalAITab(QWidget):
             self._update_controls()
 
     def cancel_analysis(self) -> None:
-        if not self._running and not self._checking:
+        if not self._running and not self._checking and not self._listing_models:
             return
         self.cancel_button.setEnabled(False)
         self.continue_button.setEnabled(False)
         self.finish_button.setEnabled(False)
-        self.notice.setText(
-            "Отмена проверки подключения…" if self._checking else "Отмена ИИ-анализа…"
-        )
+        if self._listing_models:
+            message = "Отмена загрузки моделей…"
+        elif self._checking:
+            message = "Отмена проверки подключения…"
+        else:
+            message = "Отмена ИИ-анализа…"
+        self.notice.setText(message)
         try:
             self.backend.cancel()
         except Exception as exc:  # noqa: BLE001
@@ -1311,6 +1503,12 @@ class LocalAITab(QWidget):
             )
 
     def _on_error(self, message: ErrorMessage) -> None:
+        if self._listing_models and message.id == self._models_request_id:
+            self._listing_models = False
+            self._models_request_id = None
+            self.model_hint.setText(f"Не удалось загрузить модели: {message.message}")
+            self._update_controls()
+            return
         if self._checking and message.id == self._check_request_id:
             self._checking = False
             self._check_request_id = None
@@ -1334,6 +1532,12 @@ class LocalAITab(QWidget):
         self._update_controls()
 
     def _on_cancelled(self, message: CancelledMessage) -> None:
+        if self._listing_models and message.id == self._models_request_id:
+            self._listing_models = False
+            self._models_request_id = None
+            self.model_hint.setText("Загрузка списка моделей отменена.")
+            self._update_controls()
+            return
         if self._checking and message.id == self._check_request_id:
             self._checking = False
             self._check_request_id = None
@@ -1362,6 +1566,8 @@ class LocalAITab(QWidget):
         self._clarification_closed = True
         self._checking = False
         self._check_request_id = None
+        self._listing_models = False
+        self._models_request_id = None
         self._request_id = None
         self._request_generation = -1
         self._clarification = None

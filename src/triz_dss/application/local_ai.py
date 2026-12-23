@@ -55,6 +55,11 @@ PROVIDER_ENV_KEYS: dict[LLMProvider, str] = {
     LLMProvider.opencode_go: "OPENCODE_GO_API_KEY",
     LLMProvider.deepseek: "DEEPSEEK_API_KEY",
 }
+PROVIDER_DEFAULT_MODELS: dict[LLMProvider, str] = {
+    LLMProvider.opencode_go: "deepseek-v4.1-flash",
+    LLMProvider.deepseek: "deepseek-flash",
+}
+MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 
 CRITERIA: tuple[str, ...] = tuple(DEFAULT_WEIGHTS)
 CRITERIA_LABELS: dict[str, str] = {
@@ -631,6 +636,42 @@ class ProviderCheckMessage(ContractModel):
         return _clean_str(value)
 
 
+class ModelInfo(ContractModel):
+    """Одна доступная модель облачного провайдера (ID и отображаемое имя)."""
+
+    id: str = Field(min_length=1, max_length=200)
+    name: str = Field(default="", max_length=300)
+
+    @field_validator("id")
+    @classmethod
+    def _check_model_id(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not MODEL_ID_RE.fullmatch(cleaned):
+            raise ValueError("некорректный идентификатор модели")
+        return cleaned
+
+    @field_validator("name")
+    @classmethod
+    def _check_model_name(cls, value: str) -> str:
+        return " ".join(value.split())[:300]
+
+
+class ModelsMessage(ContractModel):
+    """Результат загрузки списка доступных моделей облачного провайдера."""
+
+    type: Literal["models"] = "models"
+    id: str = Field(min_length=1, max_length=80)
+    provider: LLMProvider
+    ok: bool
+    message: str = Field(min_length=1, max_length=1000)
+    models: list[ModelInfo] = Field(default_factory=list, max_length=200)
+
+    @field_validator("message")
+    @classmethod
+    def _check_message(cls, value: str) -> str:
+        return _clean_str(value)
+
+
 WorkerMessage = Annotated[
     ProgressMessage
     | TaskCardMessage
@@ -638,7 +679,8 @@ WorkerMessage = Annotated[
     | ResultMessage
     | ErrorMessage
     | CancelledMessage
-    | ProviderCheckMessage,
+    | ProviderCheckMessage
+    | ModelsMessage,
     Field(discriminator="type"),
 ]
 _WORKER_MESSAGE_ADAPTER: TypeAdapter[WorkerMessage] = TypeAdapter(WorkerMessage)
@@ -661,7 +703,20 @@ class AnalyzeRequest(ContractModel):
     tmp_dir: str = Field(min_length=1, max_length=1000)
     provider: LLMProvider = LLMProvider.local
     api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    model: str | None = Field(default=None, max_length=200)
     user_edits: TaskContextEdits | None = None
+
+    @field_validator("model")
+    @classmethod
+    def _check_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not MODEL_ID_RE.fullmatch(cleaned):
+            raise ValueError("некорректный идентификатор модели")
+        return cleaned
 
     @field_validator("task")
     @classmethod
@@ -722,11 +777,45 @@ class ProviderCheckRequest(ContractModel):
     id: str = Field(min_length=1, max_length=80)
     provider: LLMProvider
     api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    model: str | None = Field(default=None, max_length=200)
+
+    @field_validator("model")
+    @classmethod
+    def _check_model(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not cleaned:
+            return None
+        if not MODEL_ID_RE.fullmatch(cleaned):
+            raise ValueError("некорректный идентификатор модели")
+        return cleaned
 
     @model_validator(mode="after")
     def _check_provider_key(self) -> ProviderCheckRequest:
         if self.provider is LLMProvider.local:
             raise ValueError("проверка подключения доступна только для облачных режимов")
+        key = self.api_key.get_secret_value().strip() if self.api_key is not None else ""
+        if not key:
+            env_name = PROVIDER_ENV_KEYS[self.provider]
+            raise ValueError(
+                f"для режима {self.provider.value} нужен ключ API (поле или {env_name})"
+            )
+        return self
+
+
+class ModelsRequest(ContractModel):
+    """Запрос списка доступных моделей облачного провайдера по ключу."""
+
+    type: Literal["models"] = "models"
+    id: str = Field(min_length=1, max_length=80)
+    provider: LLMProvider
+    api_key: SecretStr | None = Field(default=None, exclude=True, repr=False)
+
+    @model_validator(mode="after")
+    def _check_provider_key(self) -> ModelsRequest:
+        if self.provider is LLMProvider.local:
+            raise ValueError("список моделей доступен только для облачных режимов")
         key = self.api_key.get_secret_value().strip() if self.api_key is not None else ""
         if not key:
             env_name = PROVIDER_ENV_KEYS[self.provider]

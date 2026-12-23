@@ -77,10 +77,16 @@ def test_credential_store_roundtrip_permissions_and_provider_isolation(
     assert store.load(LLMProvider.opencode_go) is None
     assert store.load(LLMProvider.deepseek) is None
 
-    store.save(LLMProvider.opencode_go, "  go-key-123  ")
+    store.save(LLMProvider.opencode_go, " go-key-123 ")
     store.save(LLMProvider.deepseek, "ds-key-456")
+    store.save_model(LLMProvider.opencode_go, "glm-5.3")
+    store.save_model(LLMProvider.deepseek, "deepseek-v4-pro")
+    store.save_model(LLMProvider.opencode_go, "bad model id")
     assert store.load(LLMProvider.opencode_go) == "go-key-123"
     assert store.load(LLMProvider.deepseek) == "ds-key-456"
+    assert store.load_model(LLMProvider.opencode_go) == "glm-5.3"
+    assert store.load_model(LLMProvider.deepseek) == "deepseek-v4-pro"
+    assert store.load_model(LLMProvider.local) is None
     assert store.load(LLMProvider.local) is None
     if os.name != "nt":
         assert stat.S_IMODE(path.stat().st_mode) == 0o600
@@ -91,7 +97,9 @@ def test_credential_store_roundtrip_permissions_and_provider_isolation(
     assert store.load(LLMProvider.opencode_go) is None
     assert store.load(LLMProvider.deepseek) == "ds-key-456"
     store.save(LLMProvider.deepseek, "   ")
-    assert not path.exists()
+    assert path.exists()
+    assert store.load(LLMProvider.deepseek) is None
+    assert store.load_model(LLMProvider.opencode_go) == "glm-5.3"
 
     path.write_text("not json", encoding="utf-8")
     assert store.load(LLMProvider.opencode_go) is None

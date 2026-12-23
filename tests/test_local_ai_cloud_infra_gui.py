@@ -28,6 +28,8 @@ from triz_dss.application.local_ai import (
     CancelledMessage,
     LLMProvider,
     LocalAIStartError,
+    ModelInfo,
+    ModelsMessage,
     ProviderCheckMessage,
     ResultMessage,
     RuntimeStatus,
@@ -235,6 +237,7 @@ class CloudFakeBackend(QObject):
     error = Signal(object)
     cancelled = Signal(object)
     provider_check = Signal(object)
+    models_listed = Signal(object)
     finished = Signal()
 
     def __init__(self) -> None:
@@ -242,6 +245,7 @@ class CloudFakeBackend(QObject):
         self.busy = False
         self.starts: list[tuple[str, str, dict[str, Any]]] = []
         self.checks: list[tuple[str, dict[str, Any]]] = []
+        self.model_requests: list[tuple[str, dict[str, Any]]] = []
         self.cancel_calls = 0
         self.shutdown_calls = 0
         self.active_id = ""
@@ -281,6 +285,34 @@ class CloudFakeBackend(QObject):
         self.busy = True
         self.active_id = request_id
         self.checks.append((request_id, kwargs))
+
+    def start_models(self, request_id: str, **kwargs: Any) -> None:
+        if self.busy:
+            raise LocalAIStartError("уже выполняется")
+        self.busy = True
+        self.active_id = request_id
+        self.model_requests.append((request_id, kwargs))
+
+    def emit_models(
+        self,
+        request_id: str,
+        *,
+        ok: bool,
+        message: str,
+        models: list[ModelInfo] | None = None,
+    ) -> None:
+        self.busy = False
+        provider = self.model_requests[-1][1]["provider"]
+        self.models_listed.emit(
+            ModelsMessage(
+                id=request_id,
+                provider=provider,
+                ok=ok,
+                message=message,
+                models=models or [],
+            )
+        )
+        self.finished.emit()
 
     def emit_check(self, request_id: str, *, ok: bool, message: str) -> None:
         self.busy = False
@@ -426,7 +458,8 @@ def test_cloud_gui_warning_masked_key_check_and_start(
     rid, kwargs = backend.checks[0]
     assert kwargs["provider"] is LLMProvider.opencode_go
     assert kwargs["api_key"] == secret
-    assert set(kwargs) == {"provider", "api_key"}
+    assert kwargs["model"] == "deepseek-v4.1-flash"
+    assert set(kwargs) == {"provider", "api_key", "model"}
     backend.emit_check(
         rid, ok=True, message="Подключение к OpenCode Go подтверждено (модель deepseek-v4.1-flash)."
     )
@@ -455,6 +488,7 @@ def test_cloud_gui_warning_masked_key_check_and_start(
     assert started_id != rid and started_task == TASK
     assert start_kwargs["provider"] is LLMProvider.opencode_go
     assert start_kwargs["api_key"] == secret
+    assert start_kwargs["model"] == "deepseek-v4.1-flash"
     assert tab._running
     assert secret not in _labels_text(tab)
     assert secret not in tab.user_text.text()
@@ -507,6 +541,7 @@ def test_cloud_gui_env_fallback_provider_switch_and_offline_result(
     request_id, _task, start_kwargs = backend.starts[0]
     assert start_kwargs["provider"] is LLMProvider.deepseek
     assert start_kwargs["api_key"] == "DS_ENV_KEY_999"
+    assert start_kwargs["model"] == "deepseek-flash"
     assert "DS_ENV_KEY_999" not in _labels_text(tab)
 
     cloud_result = make_result(task=TASK).model_copy(
@@ -549,3 +584,151 @@ def test_cloud_gui_check_cancelled_without_result(
     assert "SECRET_CANCEL_KEY" not in tab.notice.text()
     assert len(backend.checks) == 1
     assert not backend.checks[0][1].get("task")
+
+
+def test_gui_loads_models_selects_persists_and_passes_to_requests(
+    qtbot: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from triz_dss.infrastructure.credentials import CredentialStore
+
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "credentials.json")
+    backend = CloudFakeBackend()
+    tab = LocalAITab(lambda: TASK, backend=backend, key_store=store)
+    qtbot.addWidget(tab)
+    tab.show()
+    _select_provider(tab, LLMProvider.opencode_go)
+    assert not tab.load_models_button.isEnabled()
+    secret = "SECRET_MODEL_LIST_KEY_1"
+    tab.api_key_edit.setText(secret)
+
+    tab.save_key_button.click()
+    qtbot.waitUntil(lambda: len(backend.model_requests) == 1, timeout=5000)
+    request_id, kwargs = backend.model_requests[0]
+    assert kwargs["provider"] is LLMProvider.opencode_go
+    assert kwargs["api_key"] == secret
+    assert set(kwargs) == {"provider", "api_key"}
+    assert tab._current_model() == "deepseek-v4.1-flash"
+    assert "загрузк" in tab.model_hint.text().lower()
+
+    backend.emit_models(
+        request_id,
+        ok=True,
+        message="Доступно моделей: 2.",
+        models=[
+            ModelInfo(id="deepseek-v4.1-flash", name="DeepSeek V4.1 Flash 1214"),
+            ModelInfo(id="glm-5.3", name="GLM 5.3"),
+        ],
+    )
+    qtbot.waitUntil(lambda: tab.model_combo.findData("glm-5.3") >= 0, timeout=5000)
+    assert tab.model_combo.findData("deepseek-v4.1-flash") >= 0
+    assert "2" in tab.model_hint.text()
+    assert secret not in tab.model_hint.text()
+
+    tab.model_combo.setCurrentIndex(tab.model_combo.findData("glm-5.3"))
+    assert tab._current_model() == "glm-5.3"
+    assert store.load_model(LLMProvider.opencode_go) == "glm-5.3"
+
+    tab.cloud_confirm.setChecked(True)
+    tab.check_connection_button.click()
+    qtbot.waitUntil(lambda: len(backend.checks) == 1, timeout=5000)
+    rid, check_kwargs = backend.checks[0]
+    assert check_kwargs["model"] == "glm-5.3"
+    assert check_kwargs["provider"] is LLMProvider.opencode_go
+    assert check_kwargs["api_key"] == secret
+    backend.emit_check(rid, ok=True, message="Подключение подтверждено.")
+    qtbot.waitUntil(lambda: "подтверждено" in tab.notice.text(), timeout=5000)
+
+    tab.start_analysis()
+    assert len(backend.starts) == 1
+    assert backend.starts[0][2]["model"] == "glm-5.3"
+    tab.cancel_button.click()
+    qtbot.waitUntil(lambda: not tab._running, timeout=5000)
+    tab.shutdown()
+
+    reopened_backend = CloudFakeBackend()
+    reopened = LocalAITab(lambda: TASK, backend=reopened_backend, key_store=store)
+    qtbot.addWidget(reopened)
+    reopened.show()
+    assert reopened._provider() is LLMProvider.opencode_go
+    assert reopened.api_key_edit.text() == secret
+    assert reopened._current_model() == "glm-5.3"
+    # При восстановлении облачного режима с ключом список моделей обновляется.
+    qtbot.waitUntil(lambda: len(reopened_backend.model_requests) == 1, timeout=5000)
+    rid2, kwargs2 = reopened_backend.model_requests[0]
+    assert kwargs2["provider"] is LLMProvider.opencode_go
+    assert kwargs2["api_key"] == secret
+    reopened_backend.emit_models(
+        rid2,
+        ok=True,
+        message="Доступно моделей: 2.",
+        models=[
+            ModelInfo(id="deepseek-v4.1-flash", name="DeepSeek V4.1 Flash 1214"),
+            ModelInfo(id="glm-5.3", name="GLM 5.3"),
+        ],
+    )
+    qtbot.waitUntil(lambda: reopened.model_combo.findData("glm-5.3") >= 0, timeout=5000)
+    assert reopened._current_model() == "glm-5.3"
+    reopened.shutdown()
+
+
+def test_gui_models_error_does_not_leak_key_or_break_default(
+    qtbot: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from triz_dss.infrastructure.credentials import CredentialStore
+
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "credentials.json")
+    backend = CloudFakeBackend()
+    tab = LocalAITab(lambda: TASK, backend=backend, key_store=store)
+    qtbot.addWidget(tab)
+    tab.show()
+    _select_provider(tab, LLMProvider.deepseek)
+    secret = "SECRET_MODELS_ERROR_KEY"
+    tab.api_key_edit.setText(secret)
+    tab.load_models_button.click()
+    qtbot.waitUntil(lambda: len(backend.model_requests) == 1, timeout=5000)
+    rid, _kwargs = backend.model_requests[0]
+    backend.emit_models(rid, ok=False, message="DeepSeek API: HTTP 401. Проверьте ключ API.")
+    qtbot.waitUntil(lambda: "401" in tab.model_hint.text(), timeout=5000)
+    assert secret not in tab.model_hint.text()
+    assert tab._current_model() == "deepseek-flash"
+    assert not backend.busy
+    tab.shutdown()
+
+
+def test_qprocess_start_models_passes_key_only_via_stdin(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("OPENCODE_GO_API_KEY", "ENV_GO_SECRET_MUST_NOT_LEAK")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "ENV_DS_SECRET_MUST_NOT_LEAK")
+    runtime = make_cloud_runtime(tmp_path)
+    backend = LocalAIWorkerProcess(runtime)
+    calls: list[dict[str, Any]] = []
+
+    def fake_start_process(request_id: str, payload: bytes, tmp_dir: Path) -> None:
+        calls.append(
+            {
+                "request_id": request_id,
+                "payload": json.loads(payload.decode("utf-8")),
+                "tmp_dir": tmp_dir,
+            }
+        )
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    monkeypatch.setattr(backend, "_start_process", fake_start_process)
+    backend.start_models("models-1", provider=LLMProvider.opencode_go, api_key=SECRET)
+    assert len(calls) == 1
+    call = calls[0]
+    assert call["request_id"] == "models-1"
+    assert call["payload"]["type"] == "models"
+    assert call["payload"]["provider"] == "opencode_go"
+    assert call["payload"]["api_key"] == SECRET
+    assert not call["tmp_dir"].exists()
+    with pytest.raises(LocalAIStartError, match="локального"):
+        backend.start_models("models-2", provider=LLMProvider.local, api_key=SECRET)
+    monkeypatch.delenv("DEEPSEEK_API_KEY")
+    with pytest.raises(LocalAIStartError, match="ключ"):
+        backend.start_models("models-3", provider=LLMProvider.deepseek)

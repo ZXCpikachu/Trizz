@@ -46,6 +46,11 @@ PROVIDER_MODELS: dict[str, str] = {
     "opencode_go": "deepseek-v4.1-flash",
     "deepseek": "deepseek-flash",
 }
+PROVIDER_MODELS_ENDPOINTS: dict[str, str] = {
+    "opencode_go": "https://opencode.ai/inference/go/v1/models",
+    "deepseek": "https://api.deepseek.com/models",
+}
+MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 PROVIDER_KEY_ENV: dict[str, str] = {
     "opencode_go": "OPENCODE_GO_API_KEY",
     "deepseek": "DEEPSEEK_API_KEY",
@@ -152,6 +157,7 @@ class ApiChatRunner:
         provider: str,
         api_key: str,
         *,
+        model: str | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         max_tokens: int | None = None,
         temperature: float = 0.2,
@@ -174,7 +180,11 @@ class ApiChatRunner:
         self.provider = provider
         self.label = PROVIDER_LABELS[provider]
         self.endpoint = endpoint
-        self.model = PROVIDER_MODELS[provider]
+        model_value = (model or PROVIDER_MODELS[provider]).strip()
+        if not MODEL_ID_RE.fullmatch(model_value):
+            raise ValueError("некорректный идентификатор модели API")
+        self.model = model_value
+        self.models_endpoint = PROVIDER_MODELS_ENDPOINTS[provider]
         self._api_key = key
         self.timeout = float(timeout)
         self.max_tokens = max_tokens
@@ -268,15 +278,26 @@ class ApiChatRunner:
                     )
 
     def _request_json(
-        self, body: dict[str, Any], *, timeout: float | None = None
+        self,
+        body: dict[str, Any] | None,
+        *,
+        timeout: float | None = None,
+        method: str = "POST",
+        url: str | None = None,
     ) -> dict[str, Any]:
         timeout_value = self.timeout if timeout is None else float(timeout)
-        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+        target = url or self.endpoint
+        _validate_endpoint(target)
+        data = (
+            json.dumps(body, ensure_ascii=False).encode("utf-8")
+            if body is not None
+            else None
+        )
         request = urllib.request.Request(
-            self.endpoint,
+            target,
             data=data,
             headers=self._headers(),
-            method="POST",
+            method=method,
         )
         outcome = self._send(request, timeout_value)
         kind = outcome[0]
@@ -349,6 +370,49 @@ class ApiChatRunner:
             }
         )
         return answer
+
+    def list_models(self) -> list[dict[str, str]]:
+        """Получить доступные текстовые/чат-модели выбранного провайдера по ключу."""
+        if self.cancel_event.is_set():
+            raise triz_pipeline.PipelineCancelled("Загрузка моделей остановлена пользователем")
+        payload = self._request_json(
+            None,
+            timeout=min(self.timeout, CHECK_TIMEOUT),
+            method="GET",
+            url=self.models_endpoint,
+        )
+        entries = payload.get("data")
+        if not isinstance(entries, list):
+            raise triz_pipeline.LLMError(f"{self.label}: сервис не вернул список моделей.")
+        models: list[dict[str, str]] = []
+        seen: set[str] = set()
+        for entry in entries:
+            if not isinstance(entry, dict):
+                continue
+            model_type = entry.get("type")
+            if isinstance(model_type, str) and model_type not in {"chat", "model"}:
+                continue
+            raw_id = entry.get("id")
+            if not isinstance(raw_id, str):
+                continue
+            model_id = raw_id.strip()
+            if not MODEL_ID_RE.fullmatch(model_id) or model_id in seen:
+                continue
+            raw_name = entry.get("name")
+            name = (
+                " ".join(raw_name.split())[:300]
+                if isinstance(raw_name, str) and raw_name.strip()
+                else model_id
+            )
+            seen.add(model_id)
+            models.append({"id": model_id, "name": name})
+            if len(models) >= 200:
+                break
+        if not models:
+            raise triz_pipeline.LLMError(
+                f"{self.label}: сервис не вернул доступных моделей."
+            )
+        return models
 
     def check_connection(self) -> str:
         """Минимальный запрос без данных пользователя для проверки ключа и сети."""

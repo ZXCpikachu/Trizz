@@ -58,6 +58,9 @@ from triz_dss.application.local_ai import (
     LocalAIResult,
     LocalAIStage,
     MethodResult,
+    ModelInfo,
+    ModelsMessage,
+    ModelsRequest,
     PreliminaryEstimate,
     ProgressMessage,
     ProviderCheckMessage,
@@ -348,6 +351,7 @@ class WorkerSession:
         return triz_api_runner.ApiChatRunner(
             provider=provider.value,
             api_key=key,
+            model=self.request.model,
             work_root=tmp_dir,
             cancel_event=self.cancel_event,
             session_id=self.request.id,
@@ -1724,6 +1728,7 @@ class ProviderCheckSession:
                 runner = triz_api_runner.ApiChatRunner(
                     provider=self.request.provider.value,
                     api_key=key,
+                    model=self.request.model,
                     timeout=triz_api_runner.CHECK_TIMEOUT,
                     cancel_event=self.cancel_event,
                     session_id=f"check-{self.request.id}",
@@ -1775,9 +1780,126 @@ class ProviderCheckSession:
             self.finished.set()
 
 
+class ModelListSession:
+    """Загрузка списка доступных моделей облачного провайдера по ключу."""
+
+    def __init__(
+        self,
+        request: ModelsRequest,
+        *,
+        runner_factory: Callable[[str, str, threading.Event], Any] | None = None,
+    ) -> None:
+        self.request = request
+        self._runner_factory = runner_factory
+        self.cancel_event = threading.Event()
+        self.finished = threading.Event()
+        self.runner: Any = None
+
+    def cancel(self) -> None:
+        self.cancel_event.set()
+        runner = self.runner
+        if runner is not None and hasattr(runner, "cancel"):
+            try:
+                runner.cancel()
+            except Exception:  # noqa: BLE001, S110 — отмена не должна падать
+                pass
+
+    def run(self) -> None:
+        key = ""
+        try:
+            key = (
+                self.request.api_key.get_secret_value().strip()
+                if self.request.api_key is not None
+                else ""
+            )
+            if not key:
+                raise triz_pipeline.LLMError(
+                    f"{PROVIDER_LABELS[self.request.provider]}: не задан ключ API."
+                )
+            if self._runner_factory is not None:
+                runner = self._runner_factory(
+                    self.request.provider.value, key, self.cancel_event
+                )
+            else:
+                runner = triz_api_runner.ApiChatRunner(
+                    provider=self.request.provider.value,
+                    api_key=key,
+                    timeout=triz_api_runner.CHECK_TIMEOUT,
+                    cancel_event=self.cancel_event,
+                    session_id=f"models-{self.request.id}",
+                )
+            self.runner = runner
+            raw_models = runner.list_models()
+            models = [
+                ModelInfo(
+                    id=str(entry.get("id", "")),
+                    name=str(entry.get("name") or ""),
+                )
+                for entry in raw_models
+                if isinstance(entry, dict)
+            ]
+            emit_model(
+                ModelsMessage(
+                    id=self.request.id,
+                    provider=self.request.provider,
+                    ok=True,
+                    message=f"Доступно моделей: {len(models)}.",
+                    models=models,
+                )
+            )
+        except triz_pipeline.PipelineCancelled:
+            emit_model(CancelledMessage(id=self.request.id))
+        except triz_pipeline.LLMError as exc:
+            text = str(exc)
+            if key:
+                text = text.replace(key, "***")
+            emit_model(
+                ModelsMessage(
+                    id=self.request.id,
+                    provider=self.request.provider,
+                    ok=False,
+                    message=_short(text, 1000) or "Не удалось загрузить модели.",
+                )
+            )
+        except ValueError as exc:
+            text = str(exc)
+            if key:
+                text = text.replace(key, "***")
+            emit_model(
+                ModelsMessage(
+                    id=self.request.id,
+                    provider=self.request.provider,
+                    ok=False,
+                    message=_short(
+                        f"Некорректный ответ списка моделей: {text}", 1000
+                    ),
+                )
+            )
+        except Exception as exc:  # noqa: BLE001 — граница процесса: без эха секрета
+            emit_model(
+                ModelsMessage(
+                    id=self.request.id,
+                    provider=self.request.provider,
+                    ok=False,
+                    message=_short(
+                        f"Внутренняя ошибка загрузки моделей: {type(exc).__name__}", 1000
+                    ),
+                )
+            )
+        finally:
+            self.finished.set()
+
+
 def parse_client_message(
     line: str,
-) -> AnalyzeRequest | AnswersRequest | ContinueRequest | CancelRequest | ProviderCheckRequest:
+) -> (
+    AnalyzeRequest
+    | AnswersRequest
+    | ContinueRequest
+    | CancelRequest
+    | ProviderCheckRequest
+    | ModelsRequest
+):
     data = json.loads(line)
     if not isinstance(data, dict):
         raise TypeError("ожидался JSON-объект")
@@ -1792,6 +1914,8 @@ def parse_client_message(
         return CancelRequest.model_validate(data)
     if message_type == "check":
         return ProviderCheckRequest.model_validate(data)
+    if message_type == "models":
+        return ModelsRequest.model_validate(data)
     raise ValueError(f"неизвестный тип сообщения: {message_type!r}")
 
 
@@ -1843,7 +1967,7 @@ def _configure_stdio() -> None:
 
 def main() -> int:
     _configure_stdio()
-    session: WorkerSession | ProviderCheckSession | None = None
+    session: WorkerSession | ProviderCheckSession | ModelListSession | None = None
     thread: threading.Thread | None = None
     for raw in sys.stdin:
         line = raw.strip()
@@ -1897,6 +2021,22 @@ def main() -> int:
             thread = threading.Thread(
                 target=session.run, name="provider-check-job", daemon=True
             )
+            thread.start()
+        elif isinstance(message, ModelsRequest):
+            if session is not None and not session.finished.is_set():
+                emit_model(
+                    ErrorMessage(
+                        id=message.id,
+                        code="busy",
+                        message=(
+                            "Уже выполняется запрос (анализ, проверка или загрузка моделей); "
+                            "параллельный запуск запрещён"
+                        ),
+                    )
+                )
+                continue
+            session = ModelListSession(message)
+            thread = threading.Thread(target=session.run, name="model-list-job", daemon=True)
             thread.start()
         elif isinstance(message, AnswersRequest):
             if (

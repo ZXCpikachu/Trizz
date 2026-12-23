@@ -32,6 +32,8 @@ from triz_dss.application.local_ai import (
     ErrorMessage,
     LLMProvider,
     LocalAIStartError,
+    ModelsMessage,
+    ModelsRequest,
     ProgressMessage,
     ProviderCheckMessage,
     ProviderCheckRequest,
@@ -195,6 +197,7 @@ class LocalAIWorkerProcess(QObject):
     error = Signal(object)
     cancelled = Signal(object)
     provider_check = Signal(object)
+    models_listed = Signal(object)
     finished = Signal()
 
     def __init__(
@@ -239,9 +242,10 @@ class LocalAIWorkerProcess(QObject):
         except ValueError as exc:
             raise LocalAIStartError("Неизвестный режим провайдера.") from exc
 
-    @staticmethod
     def _payload_bytes(
-        request: AnalyzeRequest | ProviderCheckRequest, secret: str | None
+        self,
+        request: AnalyzeRequest | ProviderCheckRequest | ModelsRequest,
+        secret: str | None,
     ) -> bytes:
         """JSON для stdin; ключ добавляется только в эфемерный payload, не в модель."""
         data = request.model_dump(mode="json")
@@ -268,6 +272,7 @@ class LocalAIWorkerProcess(QObject):
         max_methods: int = 4,
         provider: LLMProvider | str = LLMProvider.local,
         api_key: object | None = None,
+        model: str | None = None,
         user_edits: TaskContextEdits | None = None,
     ) -> None:
         """Запустить worker с задачей через stdin; при занятости или сбое — исключение."""
@@ -301,6 +306,7 @@ class LocalAIWorkerProcess(QObject):
                 tmp_dir=str(tmp_dir),
                 provider=provider_enum,
                 api_key=SecretStr(resolved_key) if resolved_key else None,
+                model=model,
                 user_edits=user_edits,
             )
         except ValueError as exc:
@@ -315,6 +321,7 @@ class LocalAIWorkerProcess(QObject):
         *,
         provider: LLMProvider | str = LLMProvider.opencode_go,
         api_key: object | None = None,
+        model: str | None = None,
     ) -> None:
         """Проверить подключение минимальным запросом без данных пользователя."""
         if self._process is not None:
@@ -336,9 +343,43 @@ class LocalAIWorkerProcess(QObject):
                 id=request_id,
                 provider=provider_enum,
                 api_key=SecretStr(resolved_key),
+                model=model,
             )
         except ValueError as exc:
             raise LocalAIStartError(f"Некорректный запрос проверки: {exc}") from exc
+        tmp_dir = self._make_tmp_dir()
+        payload = self._payload_bytes(request, resolved_key)
+        self._start_process(request_id, payload, tmp_dir)
+
+    def start_models(
+        self,
+        request_id: str,
+        *,
+        provider: LLMProvider | str = LLMProvider.opencode_go,
+        api_key: object | None = None,
+    ) -> None:
+        """Запросить список доступных моделей облачного провайдера."""
+        if self._process is not None:
+            raise LocalAIStartError(
+                "Запрос уже выполняется; дождитесь завершения или отмените его."
+            )
+        provider_enum = self._normalize_provider(provider)
+        if provider_enum is LLMProvider.local:
+            raise LocalAIStartError("Для локального режима список моделей не требуется.")
+        resolved_key = resolve_api_key(provider_enum, api_key)
+        if not resolved_key:
+            raise LocalAIStartError(_missing_key_message(provider_enum))
+        status = self.runtime.availability(provider_enum, retrieval_mode="lexical")
+        if not status.available:
+            raise LocalAIStartError(status.message)
+        try:
+            request = ModelsRequest(
+                id=request_id,
+                provider=provider_enum,
+                api_key=SecretStr(resolved_key),
+            )
+        except ValueError as exc:
+            raise LocalAIStartError(f"Некорректный запрос списка моделей: {exc}") from exc
         tmp_dir = self._make_tmp_dir()
         payload = self._payload_bytes(request, resolved_key)
         self._start_process(request_id, payload, tmp_dir)
@@ -510,6 +551,10 @@ class LocalAIWorkerProcess(QObject):
         elif isinstance(message, ProviderCheckMessage):
             self._terminal_received = True
             self.provider_check.emit(message)
+            self._close_stdin_gracefully()
+        elif isinstance(message, ModelsMessage):
+            self._terminal_received = True
+            self.models_listed.emit(message)
             self._close_stdin_gracefully()
 
     def _protocol_error(self, text: str) -> None:

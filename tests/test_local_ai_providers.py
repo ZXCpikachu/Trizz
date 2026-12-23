@@ -35,6 +35,9 @@ from triz_dss.application.local_ai import (
     ClarificationMessage,
     LLMProvider,
     LocalAIResult,
+    ModelInfo,
+    ModelsMessage,
+    ModelsRequest,
     ProviderCheckMessage,
     ProviderCheckRequest,
     ResultMessage,
@@ -743,3 +746,206 @@ def triz_dss_env_keys() -> dict[LLMProvider, str]:
     from triz_dss.application.local_ai import PROVIDER_ENV_KEYS
 
     return dict(PROVIDER_ENV_KEYS)
+
+
+def test_runner_lists_only_chat_models_from_own_provider_endpoint() -> None:
+    go_payload = {
+        "object": "list",
+        "data": [
+            {"id": "deepseek-v4.1-flash", "type": "chat", "name": "DeepSeek V4.1 Flash 1214"},
+            {"id": "glm-5.3", "type": "chat", "name": "GLM-5.3"},
+            {"id": "jev-1.14", "type": "decision", "name": "Decision"},
+            {"id": "bad id", "type": "chat", "name": "Bad"},
+        ],
+    }
+    opener = FakeOpener(go_payload)
+    runner = triz_api_runner.ApiChatRunner(
+        "opencode_go", "go-list-key", timeout=5, opener=opener, session_id="models-1"
+    )
+    listed = runner.list_models()
+    assert [item["id"] for item in listed] == ["deepseek-v4.1-flash", "glm-5.3"]
+    assert listed[0]["name"] == "DeepSeek V4.1 Flash 1214"
+    call = opener.calls[0]
+    assert call["request"].full_url == "https://opencode.ai/inference/go/v1/models"
+    assert call["request"].get_method() == "GET"
+    assert call["body"] is None
+    assert _header(call["headers"], "Authorization") == "Bearer go-list-key"
+    assert _header(call["headers"], "x-opencode-session") == runner.session_id
+    assert runner.calls == []
+
+    ds_payload = {
+        "object": "list",
+        "data": [
+            {"id": "deepseek-flash", "object": "model", "name": "DeepSeek Flash"},
+            {"id": "deepseek-v4-pro", "object": "model"},
+        ],
+    }
+    ds_opener = FakeOpener(ds_payload)
+    ds_runner = triz_api_runner.ApiChatRunner(
+        "deepseek", "ds-list-key", opener=ds_opener, session_id="models-2"
+    )
+    ds_listed = ds_runner.list_models()
+    assert [item["id"] for item in ds_listed] == ["deepseek-flash", "deepseek-v4-pro"]
+    ds_call = ds_opener.calls[0]
+    assert ds_call["request"].full_url == "https://api.deepseek.com/models"
+    assert ds_call["request"].get_method() == "GET"
+    assert _header(ds_call["headers"], "Authorization") == "Bearer ds-list-key"
+    assert _header(ds_call["headers"], "x-opencode-session") is None
+
+
+def test_runner_selected_model_is_validated_and_sent() -> None:
+    opener = FakeOpener(_ok_payload())
+    runner = triz_api_runner.ApiChatRunner(
+        "opencode_go", "go-model-key", model="glm-5.3", opener=opener
+    )
+    assert runner.model == "glm-5.3"
+    runner(prompt="Верни JSON /no_think", stage="analysis", attempt=1)
+    assert opener.calls[0]["body"]["model"] == "glm-5.3"
+    assert opener.calls[0]["body"]["thinking"] == {"type": "disabled"}
+    with pytest.raises(ValueError, match="модел"):
+        triz_api_runner.ApiChatRunner("deepseek", "key", model="bad model\n")
+    with pytest.raises(ValueError, match="модел"):
+        triz_api_runner.ApiChatRunner("deepseek", "key", model="-bad")
+
+    opener_bad = FakeOpener({"object": "list", "data": []})
+    empty_runner = triz_api_runner.ApiChatRunner("deepseek", "key", opener=opener_bad)
+    with pytest.raises(triz_pipeline.LLMError, match="моделей"):
+        empty_runner.list_models()
+
+
+def test_models_request_and_message_contract() -> None:
+    secret = "SECRET_MODELS_KEY"
+    request = ModelsRequest(
+        id="models-1", provider=LLMProvider.opencode_go, api_key=secret
+    )
+    assert secret not in request.model_dump_json()
+    assert secret not in repr(request)
+    assert "api_key" not in request.model_dump()
+    with pytest.raises(ValidationError):
+        ModelsRequest(id="models-1", provider="local", api_key="x")
+    with pytest.raises(ValidationError):
+        ModelsRequest(id="models-1", provider="deepseek")
+
+    message = ModelsMessage(
+        id="models-1",
+        provider=LLMProvider.opencode_go,
+        ok=True,
+        message="Доступно моделей: 1.",
+        models=[ModelInfo(id="glm-5.3", name="GLM 5.3")],
+    )
+    parsed = parse_worker_message(message.model_dump_json())
+    assert isinstance(parsed, ModelsMessage)
+    assert parsed.models[0].id == "glm-5.3"
+    with pytest.raises(ValidationError):
+        ModelInfo(id="bad model id", name="x")
+
+
+def test_model_list_session_success_error_and_cancel(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    secret = "SECRET_MODEL_SESSION_KEY"
+    messages: list[Any] = []
+    monkeypatch.setattr(triz_gui_worker, "emit_model", messages.append)
+
+    class GoodRunner:
+        def cancel(self) -> None:
+            pass
+
+        def list_models(self) -> list[dict[str, str]]:
+            return [
+                {"id": "deepseek-v4.1-flash", "name": "DeepSeek V4.1 Flash 1214"},
+                {"id": "glm-5.3", "name": "GLM-5.3"},
+            ]
+
+    seen: list[tuple[str, str, threading.Event]] = []
+
+    def factory(provider: str, key: str, event: threading.Event) -> GoodRunner:
+        seen.append((provider, key, event))
+        return GoodRunner()
+
+    request = ModelsRequest(
+        id="models-ok",
+        provider=LLMProvider.opencode_go,
+        api_key=secret,
+    )
+    session = triz_gui_worker.ModelListSession(request, runner_factory=factory)
+    session.run()
+    assert session.finished.is_set()
+    assert seen == [("opencode_go", secret, session.cancel_event)]
+    message = messages[0]
+    assert isinstance(message, ModelsMessage)
+    assert message.ok is True
+    assert [item.id for item in message.models] == ["deepseek-v4.1-flash", "glm-5.3"]
+    assert secret not in message.model_dump_json()
+
+    messages.clear()
+
+    class ErrorRunner:
+        def cancel(self) -> None:
+            pass
+
+        def list_models(self) -> list[dict[str, str]]:
+            raise triz_pipeline.LLMError("DeepSeek API: ошибка авторизации (HTTP 401).")
+
+    error_request = ModelsRequest(
+        id="models-err", provider=LLMProvider.deepseek, api_key=secret
+    )
+    error_session = triz_gui_worker.ModelListSession(
+        error_request, runner_factory=lambda _p, _k, _e: ErrorRunner()
+    )
+    error_session.run()
+    error_message = messages[0]
+    assert isinstance(error_message, ModelsMessage)
+    assert error_message.ok is False and error_message.models == []
+    assert "HTTP 401" in error_message.message
+    assert secret not in error_message.model_dump_json()
+
+    messages.clear()
+    cancel_event_holder: dict[str, threading.Event] = {}
+
+    class BlockingRunner:
+        def __init__(self, event: threading.Event) -> None:
+            self.event = event
+
+        def cancel(self) -> None:
+            self.event.set()
+
+        def list_models(self) -> list[dict[str, str]]:
+            while not self.event.wait(0.05):
+                pass
+            raise triz_pipeline.PipelineCancelled("Загрузка моделей отменена пользователем")
+
+    def blocking_factory(_p: str, _k: str, event: threading.Event) -> BlockingRunner:
+        cancel_event_holder["event"] = event
+        return BlockingRunner(event)
+
+    cancel_request = ModelsRequest(
+        id="models-cancel", provider=LLMProvider.opencode_go, api_key=secret
+    )
+    cancel_session = triz_gui_worker.ModelListSession(
+        cancel_request, runner_factory=blocking_factory
+    )
+    thread = threading.Thread(target=cancel_session.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while "event" not in cancel_event_holder and time.monotonic() < deadline:
+        time.sleep(0.01)
+    cancel_session.cancel()
+    thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert any(isinstance(m, CancelledMessage) and m.id == "models-cancel" for m in messages)
+
+
+def test_worker_default_runner_uses_selected_model(tmp_path: Path) -> None:
+    request = AnalyzeRequest(
+        id="req-model",
+        task=TASK,
+        tmp_dir=str(tmp_path / "job"),
+        provider=LLMProvider.opencode_go,
+        api_key="secret-model-key",
+        model="glm-5.3",
+    )
+    session = triz_gui_worker.WorkerSession(request)
+    runner = session._default_runner(tmp_path / "job")
+    assert isinstance(runner, triz_api_runner.ApiChatRunner)
+    assert runner.model == "glm-5.3"

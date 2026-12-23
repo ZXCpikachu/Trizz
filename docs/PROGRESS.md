@@ -2,6 +2,16 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Загрузка доступных моделей провайдера и выбор конкретной модели
+
+- `src/triz_dss/application/local_ai.py`: добавлены `ModelInfo`, `ModelsMessage`, `ModelsRequest` в протокол worker, `MODEL_ID_RE`, `PROVIDER_DEFAULT_MODELS`, необязательное проверяемое поле `model` в `AnalyzeRequest`/`ProviderCheckRequest`; секрет по-прежнему только `SecretStr` в stdin-payload.
+- `tools/triz_api_runner.py`: `ApiChatRunner(model=...)` с проверкой ID модели; `list_models()` делает `GET` только на `https://opencode.ai/inference/go/v1/models` (Go, с `x-opencode-session`) или `https://api.deepseek.com/models` (DeepSeek), фильтрует `type=chat`/`model`, исключает decision/embedding и некорректные ID, ошибки безопасны без ключа/тела.
+- `src/triz_dss/infrastructure/local_ai.py`, `tools/triz_gui_worker.py`: `start_models`/`ModelListSession`, сигнал `models_listed`, `parse_client_message(type="models")`, передача выбранной модели в `ApiChatRunner` для анализа и проверки подключения; ключ только через stdin, tmp очищается, параллельные запросы и отмена сохранены.
+- `src/triz_dss/infrastructure/credentials.py`: в `credentials.json` добавлено хранение выбранной модели по провайдерам (`models`) с валидацией ID; ключи/режим/модели читаются атомарно, поддерживается прежний формат.
+- `src/triz_dss/ui/local_ai.py`: в облачной панели добавлены список «Модель:» и кнопка «Загрузить модели»; выбор сохраняется для провайдера; после «Сохранить ключ» и при восстановлении облачного режима с ключом список запрашивается автоматически; выбранная модель передаётся в запуск анализа и проверку подключения; ошибки списка показываются в `model_hint` без ключа, стандартная модель остаётся рабочей; отмена загрузки списка поддержана.
+- Тесты: добавлены проверки раннера/списка моделей/контракта/сессии worker в `tests/test_local_ai_providers.py`, GUI-загрузки/выбора/сохранения/передачи модели и ошибок без утечки ключа в `tests/test_local_ai_cloud_infra_gui.py`, хранения модели в `tests/test_local_ai_credentials.py`. Целевые `pytest tests/test_local_ai_providers.py tests/test_local_ai_cloud_infra_gui.py tests/test_local_ai_credentials.py -q` — 46 passed; полный `pytest tests/test_local_ai_*.py tests/test_ui.py -q` (offscreen) — 165 passed, 2 skipped; `py_compile` изменённых модулей успешно.
+- Документация: `AGENTS.md`, `README.md`, `DEVELOPMENT_PLAN.md`, `docs/SPECIFICATION.md`, `docs/ACCEPTANCE.md`, `docs/LOCAL_AI.md`, `docs/ARCHITECTURE_DECISIONS.md` (ADR-027). Живая загрузка с реальным ключом не выполнялась; публичный список Go проверен без ключа (41 модель, 25 chat), DeepSeek `/models` без ключа — 401.
+
 ## 23.12.2026 — Сохранение ключей облачных провайдеров и автоподстановка
 
 - `src/triz_dss/infrastructure/credentials.py` (`CredentialStore`, `credentials_path`): ключи `opencode_go`/`deepseek` и последний выбранный режим в пользовательском `data_directory()/credentials.json` (Windows `%LOCALAPPDATA%\triz-dss`, Linux `~/.local/share/triz-dss` или `$XDG_DATA_HOME/triz-dss`), атомарная запись через временный файл и `os.replace`, права `0600`, повреждённый/отсутствующий файл читается как пустой, поддерживается прежний плоский формат ключей.
