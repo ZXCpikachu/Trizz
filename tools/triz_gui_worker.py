@@ -37,6 +37,11 @@ import triz_pipeline
 import triz_search
 from pydantic import BaseModel, ValidationError
 
+from triz_dss.application.clarification import (
+    ClarificationState,
+    is_design_detail,
+)
+from triz_dss.application.context_manager import ContextManager
 from triz_dss.application.feasibility import FeasibilityAudit, heat_permission
 from triz_dss.application.local_ai import (
     CRITERIA,
@@ -89,6 +94,8 @@ EMBED_MODEL_DIR = triz_search.DEFAULT_MODEL_DIR
 CACHE_DIR = triz_search.DEFAULT_CACHE_DIR
 MAX_ANSWERS_TOTAL = 8000
 MAX_ERROR_CHARS = 3000
+_MAX_PROMPT_TASK_CHARS = 6000
+_CONTEXT_MANAGER = ContextManager()
 
 _OUTPUT_LOCK = threading.Lock()
 
@@ -307,6 +314,7 @@ class WorkerSession:
         self._edits: TaskContextEdits | None = request.user_edits
         self._all_answer_groups: list[AnswerGroup] = []
         self._asked_questions: set[str] = set()
+        self._clarification_state = ClarificationState(task_key=task_digest(self.request.task))
         self._pending_questions: list[ClarificationMethod] = []
         self.runner: Any = None
         self.finished = threading.Event()
@@ -610,6 +618,13 @@ class WorkerSession:
     def _question_key(self, question: str) -> str:
         return question_key(question, task=self.request.task)
 
+    def _clarification(self) -> ClarificationState:
+        state = getattr(self, "_clarification_state", None)
+        if state is None:
+            state = ClarificationState(task_key="")
+            self._clarification_state = state
+        return state
+
     def _question_methods(
         self,
         selection: dict[str, Any],
@@ -632,6 +647,8 @@ class WorkerSession:
                 question = str(raw_question).strip()
                 key = self._question_key(question)
                 if not key or key in excluded:
+                    continue
+                if is_design_detail(question) or self._clarification().should_skip(question):
                     continue
                 if index == 0:
                     owners.setdefault(key, set()).add(str(item["id"]))
@@ -667,10 +684,12 @@ class WorkerSession:
             item = {**card, "reason": card.get("summary") or card["name"]}
             if permission and (
                 "нагрев" not in permission.casefold() or heat_permission(task) is None
-            ):
+            ) and not is_design_detail(permission) and not self._clarification().should_skip(permission):
                 priority.append(self._clarification_method(item, permission))
             if card["id"] in selected:
                 for q in record.get("check_questions", []):
+                    if is_design_detail(q) or self._clarification().should_skip(q):
+                        continue
                     checks.append(self._clarification_method(item, q))
         seen = set(self._asked_questions)
         ordered = []
@@ -699,17 +718,41 @@ class WorkerSession:
         ]
         self._pending_questions = [*fresh, *kept]
 
-    def _take_question_batch(self) -> list[ClarificationMethod]:
-        """Взять сразу все ожидающие вопросы, сгруппированные по методам.
+    def _take_question_batch(self, round_no: int | None = None) -> list[ClarificationMethod]:
+        """Взять ограниченный пакет вопросов раунда, сгруппированный по методам.
 
-        В одном сообщении допускается до 6 методов и до 5 вопросов на метод;
-        остальное остаётся в очереди на следующий раунд.
+        Первый раунд — не более 5 вопросов, второй — не более 2; параметры
+        дедуплицируются по каноническому ключу, проектные детали не задаются.
+        Остаток сохраняется только до исчерпания двух автоматических раундов.
         """
+        state = self._clarification()
+        current_round = state.round_no + 1 if round_no is None else round_no
+        limit = state.round_limit(current_round)
+        if limit <= 0:
+            return []
         grouped: dict[str, ClarificationMethod] = {}
         order: list[str] = []
         remaining: list[ClarificationMethod] = []
+        used_parameters: set[str] = set()
+        used_keys: set[str] = set(self._asked_questions)
+        total_questions = 0
         for candidate in self._pending_questions:
+            if not candidate.questions:
+                continue
             question = candidate.questions[0]
+            key = self._question_key(question)
+            parameter = state.parameter_for(question)
+            if (
+                not key
+                or is_design_detail(question)
+                or state.should_skip(question)
+                or key in used_keys
+                or (parameter and parameter in used_parameters)
+            ):
+                continue
+            if total_questions >= limit:
+                remaining.append(candidate)
+                continue
             method_id = candidate.id
             if method_id in grouped:
                 target = grouped[method_id]
@@ -717,12 +760,18 @@ class WorkerSession:
                     target.questions.append(question)
                 else:
                     remaining.append(candidate)
-                continue
-            if len(order) >= 6:
+                    continue
+            elif len(order) >= 6:
                 remaining.append(candidate)
                 continue
-            grouped[method_id] = candidate.model_copy(update={"questions": [question]})
-            order.append(method_id)
+            else:
+                grouped[method_id] = candidate.model_copy(update={"questions": [question]})
+                order.append(method_id)
+            total_questions += 1
+            if key:
+                used_keys.add(key)
+            if parameter:
+                used_parameters.add(parameter)
         self._pending_questions = remaining
         return [grouped[method_id] for method_id in order]
 
@@ -839,7 +888,9 @@ class WorkerSession:
         edits_signature = edits.model_dump_json() if edits is not None else ""
 
         def build_effective_task(
-            answers_text: str, edits_value: TaskContextEdits | None
+            answers_text: str,
+            edits_value: TaskContextEdits | None,
+            task_card_value: TaskCard | None = None,
         ) -> str:
             parts = [task]
             if answers_text:
@@ -850,7 +901,27 @@ class WorkerSession:
             edits_text = edits_prompt_text(edits_value)
             if edits_text:
                 parts.append(edits_text)
-            return "\n\n".join(parts)
+            combined = "\n\n".join(parts)
+            if len(combined) <= _MAX_PROMPT_TASK_CHARS:
+                return combined
+            # При переполнении истории передаём только актуальное
+            # структурированное состояние, а не весь накопленный текст.
+            answer_pairs = [
+                (item.question, item.answer)
+                for group in self._all_answer_groups
+                for item in group.answers
+            ]
+            compact, _diag = _CONTEXT_MANAGER.build_task_text(
+                original_task=task,
+                task_card=task_card_value.model_dump()
+                if task_card_value is not None
+                else None,
+                answers=answer_pairs,
+                edits=edits_value.values if edits_value is not None else {},
+                clarification_round=self._clarification_state.round_no,
+                max_chars=_MAX_PROMPT_TASK_CHARS,
+            )
+            return compact
 
         effective_task = build_effective_task("", edits)
         analysis, meta_analysis = analysis_stage(effective_task, "Разбор задачи моделью")
@@ -954,7 +1025,7 @@ class WorkerSession:
                         "Уточнений больше не требуется: анализ продолжается",
                     )
                 break
-            clarification_methods = self._take_question_batch()
+            clarification_methods = self._take_question_batch(round_no)
             if not clarification_methods:
                 self._emit_progress(
                     "clarification",
@@ -983,14 +1054,21 @@ class WorkerSession:
                     sufficient=False,
                 )
             )
+            self._clarification_state.round_no = round_no
             for method in clarification_methods:
                 for question in method.questions:
                     key = self._question_key(question)
                     if key:
                         self._asked_questions.add(key)
+                    self._clarification_state.mark_asked(question, round_no)
             groups, finish, pending_edits = self._await_answers()
             if groups:
                 self._all_answer_groups.extend(groups)
+                self._clarification_state.apply_answers(
+                    (item.question, item.answer)
+                    for group in groups
+                    for item in group.answers
+                )
             edits_changed = False
             if pending_edits is not None:
                 new_signature = pending_edits.model_dump_json()
@@ -1030,7 +1108,7 @@ class WorkerSession:
                 # следующий уже известный уникальный вопрос.
                 continue
 
-            effective_task = build_effective_task(answers_text, edits)
+            effective_task = build_effective_task(answers_text, edits, task_card)
             analysis, meta_analysis = analysis_stage(
                 effective_task, "Повторный разбор с уточнениями и правками"
             )
@@ -1119,7 +1197,7 @@ class WorkerSession:
         )
         # Даже если последний ответ был «Неизвестно» и повторный подбор не
         # запускался, актуальные накопленные ответы/правки доходят до стадий.
-        effective_task = build_effective_task(final_answers_text, edits)
+        effective_task = build_effective_task(final_answers_text, edits, task_card)
         alternatives_status = ""
         max_methods = method_limit
         target_variants = min(triz_pipeline.TARGET_ALTERNATIVE_PRINCIPLES, max_methods)

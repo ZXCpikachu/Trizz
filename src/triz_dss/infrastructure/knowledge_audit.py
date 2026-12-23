@@ -8,18 +8,29 @@ from importlib.resources import files
 from pathlib import Path
 from typing import Any
 
+from triz_dss.engine import standards
 from triz_dss.infrastructure import (
     engineering_functions,
     knowledge_catalog,
     knowledge_dedup,
     knowledge_pack,
+    knowledge_quality,
     knowledge_sources,
 )
 
 EXPECTED_EVAL_DOMAINS = frozenset(
     {
-        "механика", "гидравлика", "термодинамика", "электротехника", "акустика",
-        "оптика", "материаловедение", "метрология", "производство", "автоматизация",
+        "механика", "гидравлика", "пневматика", "термодинамика", "электротехника",
+        "электроника", "акустика", "оптика", "химия", "материаловедение",
+        "метрология", "производство", "автоматизация",
+    }
+)
+KNOWN_EVAL_TOOLS = frozenset(
+    {
+        "functional_search", "cause_effect_analysis", "contradiction_matrix",
+        "physical_contradiction", "effects_guide", "su_field_analysis",
+        "inventive_standards", "functional_trimming", "resource_ikr",
+        "multi_criteria_ranking",
     }
 )
 
@@ -61,8 +72,17 @@ def load_independent_eval_tasks(path: Path | None = None) -> dict[str, Any]:
         for key in ("allowed_functions", "allowed_method_ids", "required_clarifications"):
             if not isinstance(task.get(key), list):
                 raise EvalSetError(f"{where}: {key} должен быть списком")
-        if not task["allowed_method_ids"]:
-            raise EvalSetError(f"{where}: нужен хотя бы один допустимый метод")
+        expected_tools = task.get("expected_tools")
+        if expected_tools is not None and (
+            not isinstance(expected_tools, list)
+            or not expected_tools
+            or any(str(item) not in KNOWN_EVAL_TOOLS for item in expected_tools)
+        ):
+            raise EvalSetError(f"{where}: expected_tools содержит неизвестный инструмент")
+        if not task["allowed_method_ids"] and not expected_tools:
+            raise EvalSetError(
+                f"{where}: нужен хотя бы один допустимый метод или expected_tools"
+            )
         forbidden = set(task.get("forbidden_method_ids") or [])
         if forbidden & set(task["allowed_method_ids"]):
             raise EvalSetError(f"{where}: метод не может быть одновременно разрешён и запрещён")
@@ -80,11 +100,14 @@ def audit_eval_set(path: Path | None = None) -> dict[str, Any]:
     data = load_independent_eval_tasks(path)
     domains = Counter(str(task["domain"]) for task in data["tasks"])
     statuses = Counter(str(task["expert_review_status"]) for task in data["tasks"])
+    task_types = Counter(str(task.get("task_type") or "unspecified") for task in data["tasks"])
     return {
         "version": data.get("version", ""),
         "tasks": len(data["tasks"]),
         "domains": dict(sorted(domains.items())),
         "statuses": dict(statuses),
+        "task_types": dict(sorted(task_types.items())),
+        "with_expected_tools": sum(1 for task in data["tasks"] if task.get("expected_tools")),
         "expert_verified": statuses.get("independently_reviewed", 0),
         "notice": data.get("notice", ""),
     }
@@ -128,6 +151,10 @@ def audit_knowledge(db_path: Path | None = None) -> dict[str, Any]:
         archive = knowledge_sources.source_summary()
     except knowledge_sources.SourceArchiveError as exc:
         archive = {"ok": False, "error": str(exc), "sources_total": 0, "sources": []}
+    try:
+        standards_structure = standards.load_standards_structure().summary()
+    except (OSError, ValueError) as exc:
+        standards_structure = {"error": str(exc)}
     return {
         "snapshot": snapshot.stats(),
         "cards_by_kind": dict(sorted(kinds.items())),
@@ -150,6 +177,8 @@ def audit_knowledge(db_path: Path | None = None) -> dict[str, Any]:
             "items": [finding.to_dict() for finding in dedup_report.findings[:100]],
             "truncated": len(dedup_report.findings) > 100,
         },
+        "maturity": knowledge_quality.maturity_summary(cards),
+        "standards_structure": standards_structure,
         "packages": pack_summary,
         "source_archive": archive,
         "independent_eval": audit_eval_set(),
@@ -182,6 +211,12 @@ def render_audit_markdown(audit: dict[str, Any]) -> str:
         f"- Справочных эффектов reference_only: {audit['effects_quality']['reference_only_effects']}; полных карточек эффектов: {audit['effects_quality']['complete_effects']}",
         f"- Инженерных функций в таксономии: {audit['builtin_files']['engineering_functions']}; покрыто карточками: {len(coverage['covered'])}; не покрыто: {len(coverage['uncovered'])}",
         f"- Дедупликация: найдено {dedup['findings']} пар ({dedup['by_classification']}); ручной проверки требуют {dedup['manual_review']}",
+        f"- Уровни зрелости знаний: {audit.get('maturity', {}).get('levels', {})}",
+        (
+            f"- Стандарты WUMM: узлов {audit.get('standards_structure', {}).get('nodes_total', '—')}; "
+            f"самостоятельных стандартов {audit.get('standards_structure', {}).get('standalone_standards', '—')}; "
+            f"классов/подразделов {audit.get('standards_structure', {}).get('class_and_section_nodes', '—')}"
+        ),
         "",
         "## Пакеты знаний",
         "",
@@ -202,6 +237,10 @@ def render_audit_markdown(audit: dict[str, Any]) -> str:
                 f"- Записей источников: {archive.get('sources_total', 0)}; "
                 f"файлов проверено: {archive.get('checked_files', 0)}; "
                 f"SHA-256 манифеста: {'OK' if archive.get('ok') else 'ОШИБКА'}"
+            ),
+            (
+                f"- Классы распространения: "
+                f"{archive.get('license_policy', {}).get('counts', {})}"
             ),
         ]
     )

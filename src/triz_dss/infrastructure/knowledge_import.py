@@ -598,6 +598,10 @@ def knowledge_statistics(session: Session) -> dict[str, Any]:
         session.query(SolutionTemplate).filter(SolutionTemplate.enabled.is_(True)).count()
     )
     sources = [row.title for row in session.scalars(select(KnowledgeSource))]
+    package_versions = {
+        str(row.package_id): str(row.version)
+        for row in session.scalars(select(KnowledgePackage))
+    }
     return {
         "base_cards": len(base_cards),
         "knowledge_entries_total": len(db_entries),
@@ -605,6 +609,7 @@ def knowledge_statistics(session: Session) -> dict[str, Any]:
         "knowledge_entries_disabled": len(db_entries) - len(enabled_entries),
         "overrides": len(overrides),
         "packages": session.query(KnowledgePackage).count(),
+        "package_versions": package_versions,
         "production_rules_enabled": rules_enabled,
         "solution_templates_enabled": templates_enabled,
         "principles": session.query(Principle).count(),

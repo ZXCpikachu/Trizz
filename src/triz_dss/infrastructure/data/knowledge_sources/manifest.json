@@ -10,7 +10,9 @@
       "local_path": "effects_database.json",
       "license": "Personal non-commercial use per site terms; no explicit open licence found",
       "status": "collected",
-      "notes": "972 unique records via 256 POST queries; 33 exact duplicates with base effects excluded from pack; descriptions/notes preserved; 727 enwiki titles mapped to Wikidata labels where available."
+      "notes": "972 unique records via 256 POST queries; 33 exact duplicates with base effects excluded from pack; descriptions/notes preserved; 727 enwiki titles mapped to Wikidata labels where available.",
+      "license_class": "personal_only",
+      "distribution_note": "Effects Database (Oxford TRIZ / Andrew Martin): site terms permit personal non-commercial use; no explicit open licence. Не распространять вместе с приложением; для публичной сборки заменить на данные с подтверждённой лицензией."
     },
     {
       "id": "wikidata",
@@ -19,7 +21,9 @@
       "local_path": "wikidata_effects.json",
       "license": "CC0 1.0",
       "status": "collected_targeted",
-      "notes": "Targeted lookup only for EDB-linked enwiki titles; no dumps imported."
+      "notes": "Targeted lookup only for EDB-linked enwiki titles; no dumps imported.",
+      "license_class": "redistributable_cc0",
+      "distribution_note": "Wikidata labels/aliases: CC0 1.0; целевой запрос меток, без дампа."
     },
     {
       "id": "triz-bytes",
@@ -28,7 +32,9 @@
       "local_path": "triz_bytes.json",
       "license": "CC BY-NC 4.0",
       "status": "collected",
-      "notes": "40 principle cards, 4 techniques, template; 4 techniques imported as pack; 40 principles used for enrichment only."
+      "notes": "40 principle cards, 4 techniques, template; 4 techniques imported as pack; 40 principles used for enrichment only.",
+      "license_class": "noncommercial",
+      "distribution_note": "TRIZ-bytes: CC BY-NC 4.0 (Dzmitryi Kharlanau); личное некоммерческое использование с атрибуцией; в коммерческую сборку не включать."
     },
     {
       "id": "wumm",
@@ -37,7 +43,9 @@
       "local_path": "wumm/",
       "license": "Apache-2.0 (repo LICENSE); StandardSolutions.ttl RDF header contains malformed CC0 URL",
       "status": "collected",
-      "notes": "Principles.ttl, Parameters.ttl, StandardSolutions.ttl, SeparationPrinciples.ttl, FlowDevelopmentPattern.ttl; direct site wumm.uni-leipzig.de still unreachable; classic.php read via Wayback snapshot."
+      "notes": "Principles.ttl, Parameters.ttl, StandardSolutions.ttl, SeparationPrinciples.ttl, FlowDevelopmentPattern.ttl; direct site wumm.uni-leipzig.de still unreachable; classic.php read via Wayback snapshot.",
+      "license_class": "unconfirmed",
+      "distribution_note": "WUMM/RDFData: в репозитории Apache-2.0 LICENSE, но в заголовке StandardSolutions.ttl указан некорректный URL CC0 (…/zero/10/). До уточнения не считать подтверждённым для публичного распространения; хранить как справочный архив для личного использования."
     },
     {
       "id": "zenodo-13328258",
@@ -46,7 +54,9 @@
       "local_path": "zenodo_13328258.json",
       "license": "CC BY 4.0",
       "status": "metadata_and_small_extracts",
-      "notes": "609,957,002-byte ZIP was not downloaded; metadata, 159-entry ZIP manifest and summaries of two small dataframes (hierarchy syntaxes 165 rows; motifs for 33,881 patents) collected."
+      "notes": "609,957,002-byte ZIP was not downloaded; metadata, 159-entry ZIP manifest and summaries of two small dataframes (hierarchy syntaxes 165 rows; motifs for 33,881 patents) collected.",
+      "license_class": "redistributable_cc_by_4",
+      "distribution_note": "Zenodo 13328258: CC BY 4.0; сохранены метаданные/манифест/краткие сводки с указанием DOI и автора; 610-МБ ZIP не скачивался."
     },
     {
       "id": "nasa-ntrs",
@@ -55,7 +65,9 @@
       "local_path": "nasa_ntrs_triz.json",
       "license": "Public NASA metadata; per-record copyright flags preserved; no full texts downloaded",
       "status": "metadata_collected",
-      "notes": "5 search hits recorded; 2 duplicate/preprint entries and 3 other TRIZ-related reports; not imported as knowledge cards."
+      "notes": "5 search hits recorded; 2 duplicate/preprint entries and 3 other TRIZ-related reports; not imported as knowledge cards.",
+      "license_class": "metadata_public",
+      "distribution_note": "NASA NTRS: только публичные метаданные/аннотации; per-record copyright flags сохранены; полные тексты не скачивались."
     },
     {
       "id": "uspto-research-datasets",
@@ -64,7 +76,9 @@
       "local_path": "uspto_research_datasets.json",
       "license": "Not explicitly stated on collected page; metadata/link list only",
       "status": "metadata_collected",
-      "notes": "10 patent/trademark dataset cards recorded; no patent arrays downloaded or imported."
+      "notes": "10 patent/trademark dataset cards recorded; no patent arrays downloaded or imported.",
+      "license_class": "metadata_unconfirmed",
+      "distribution_note": "USPTO Research datasets: на собранной странице явная лицензия не указана; сохранён только список названий/ссылок/кратких описаний, патентные массивы не скачивались."
     },
     {
       "id": "wikimedia-dumps",
@@ -73,10 +87,17 @@
       "local_path": null,
       "license": "various (CC BY-SA for Wikipedia text)",
       "status": "not_downloaded",
-      "notes": "General encyclopedia dumps rejected without selected topics; targeted Wikidata lookup above used instead; EDB links to Wikipedia stored as URLs only."
+      "notes": "General encyclopedia dumps rejected without selected topics; targeted Wikidata lookup above used instead; EDB links to Wikipedia stored as URLs only.",
+      "license_class": "not_collected",
+      "distribution_note": "Wikimedia dumps: не скачивались; общие энциклопедические дампы без отбора отклонены."
     }
   ],
   "files": [
+    {
+      "path": "effect_enrichments.json",
+      "size": 15733,
+      "sha256": "169d989ce3a85a39c6a0ebe933c62acd8635633c1b8033ecedb317d9f263bd36"
+    },
     {
       "path": "effects_database.json",
       "size": 2240216,
@@ -147,5 +168,27 @@
       "size": 67159,
       "sha256": "d07d60b92f260d0db806b5ccdae090cc9e381cefbfae017a1cf2b0b7bfcff6bc"
     }
-  ]
+  ],
+  "license_policy": {
+    "reviewed_at": "2026-12-24",
+    "classes": {
+      "redistributable_cc0": "Распространимый материал (CC0/CC BY) с сохранением атрибуции.",
+      "redistributable_cc_by_4": "Распространимый материал с обязательной атрибуцией.",
+      "noncommercial": "Только некоммерческое использование (CC BY-NC).",
+      "personal_only": "Только личное использование по условиям сайта; не распространять.",
+      "unconfirmed": "Права не подтверждены из-за расхождения источников; не распространять до уточнения.",
+      "metadata_public": "Только общедоступные метаданные; проверять флаги конкретных записей.",
+      "metadata_unconfirmed": "Метаданные без явной лицензии; только ссылки/описание.",
+      "not_collected": "Источник не загружался."
+    },
+    "distribution_plan": [
+      "Текущее личное использование некоммерческое; исходники и архивы сохранены без переписывания истории Git.",
+      "Перед любой публичной/коммерческой сборкой исключить effects_database.json, пакет effects-database, triz_bytes.json/пакет triz-bytes-techniques и неподтверждённый WUMM из дистрибутива (или получить явные разрешения).",
+      "Оставить в распространяемой части лицензированные effects.json (MIT/Open Effects Catalog) с LICENSE/NOTICE, а также CC0/CC BY метаданные с атрибуцией.",
+      "Для WUMM запросить/проверить лицензию StandardSolutions.ttl (Apache-2.0 репозитория против malformed CC0 URL) до включения в публичную сборку."
+    ]
+  },
+  "derived_files": {
+    "effect_enrichments.json": "Структурированные справочные поля для 12 записей Effects Database на основе их описаний/примечаний/ссылок (не экспертная проверка)."
+  }
 }

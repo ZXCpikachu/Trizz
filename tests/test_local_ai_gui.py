@@ -295,7 +295,7 @@ def test_local_ai_scenario_clarification_facts_constraints_and_rating(qtbot: Any
     assert "определить направление потока" in tab.clarification_analysis.text()
     assert tab.question_label.text() == "Вопросы модели:"
     assert "Вопросов: 3" in tab.question_progress.text()
-    assert "раунд 1 из 5" in tab.question_progress.text()
+    assert "раунд 1 из 2" in tab.question_progress.text()
     assert "Модель считает фактами" in tab.clarification_analysis.text()
     assert "Текущая структурированная карточка задачи" in tab.clarification_analysis.text()
     assert tab.continue_button.isEnabled() and tab.finish_button.isEnabled()
@@ -825,7 +825,7 @@ def test_gui_ignores_duplicate_and_late_rounds_and_accumulates_answers(qtbot: An
         "Допустим ли локальный нагрев?",
     ]
     assert "Вопросов: 3" in tab.question_progress.text()
-    assert "раунд 1 из 5" in tab.question_progress.text()
+    assert "раунд 1 из 2" in tab.question_progress.text()
     assert tab.user_text.text() == TASK
     assert tab._answer_history == []
     assert tab._last_clarification_round == 1

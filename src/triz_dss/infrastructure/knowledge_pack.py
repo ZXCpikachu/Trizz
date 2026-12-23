@@ -263,22 +263,29 @@ def entry_to_card(entry: dict[str, Any], package: LoadedPackage | None = None) -
         source = f"knowledge_entries#{entry['id']}"
     from triz_dss.infrastructure import engineering_functions
 
-    function_keys = list(record.get("function_keys") or [])
-    for key in engineering_functions.keys_for_actions(entry.get("functions", [])):
+    available = set(engineering_functions.function_keys())
+    function_keys = [
+        key for key in (record.get("function_keys") or []) if key in available
+    ]
+    explicit_functions = list(entry.get("functions") or [])
+    for key in engineering_functions.keys_for_tags(explicit_functions):
         if key not in function_keys:
             function_keys.append(key)
-    classification_text = " ".join(
-        [
-            entry["name"],
-            entry["summary"],
-            " ".join(entry.get("aliases", [])),
-            " ".join(entry.get("notes", [])),
-            " ".join(entry.get("source_queries", [])),
-        ]
-    )
-    for key in engineering_functions.classify_text(classification_text):
-        if key not in function_keys:
-            function_keys.append(key)
+    # Для reference_only и карточек с явными тегами текстовые совпадения
+    # не добавляются: описание/примечания источника не задают инженерную функцию.
+    if not explicit_functions and not entry.get("reference_only", False):
+        classification_text = " ".join(
+            [
+                entry["name"],
+                entry["summary"],
+                " ".join(entry.get("aliases", [])),
+                " ".join(entry.get("notes", [])),
+                " ".join(entry.get("source_queries", [])),
+            ]
+        )
+        for key in engineering_functions.classify_text(classification_text):
+            if key not in function_keys:
+                function_keys.append(key)
     record["function_keys"] = function_keys
     function_text = engineering_functions.function_search_text(function_keys)
     alias_text = " ".join(entry.get("aliases", []))

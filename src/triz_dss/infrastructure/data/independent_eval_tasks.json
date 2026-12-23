@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "title": "Независимый контрольный набор инженерных задач (черновая компиляция по публичным источникам)",
-  "notice": "Этот набор не является подтверждённым экспертным эталоном: статус каждой задачи pending_independent_expert. Ответы не программируются в приложении; набор используется для внешней проверки полноты и ограничений.",
+  "notice": "Этот набор не является подтверждённым экспертным эталоном: статус каждой задачи pending_independent_expert. Ответы не программируются в приложении; набор используется для внешней проверки полноты, ограничений, маршрутизации инструментов и допустимых методов. Покрыты 13 предметных областей, несколько типов постановки, неполные данные и перефразировки.",
   "tasks": [
     {
       "id": "EVAL-MECH-01",
@@ -16,6 +16,7 @@
         "monitor_state"
       ],
       "allowed_method_ids": [
+        "EDB-a14",
         "M-009",
         "M-010",
         "M-011",
@@ -34,7 +35,12 @@
           "url": "https://en.wikipedia.org/wiki/Ultrasonic_testing"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "multi_solution",
+      "variant": "few_solutions",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-HYD-01",
@@ -71,7 +77,13 @@
           "url": "https://en.wikipedia.org/wiki/Flow_measurement"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "multi_solution",
+      "expected_tools": [
+        "effects_guide"
+      ],
+      "paraphrase_group": "flow_direction_hyd"
     },
     {
       "id": "EVAL-THERMO-01",
@@ -104,7 +116,13 @@
           "url": "https://en.wikipedia.org/wiki/Thermography"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "constraints",
+      "expected_tools": [
+        "effects_guide",
+        "su_field_analysis"
+      ]
     },
     {
       "id": "EVAL-ELEC-01",
@@ -135,7 +153,12 @@
           "url": "https://en.wikipedia.org/wiki/Time-domain_reflectometry"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "multi_solution",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-ACOUST-01",
@@ -166,7 +189,12 @@
           "url": "https://en.wikipedia.org/wiki/Flow_measurement"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "constraints",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-OPTICS-01",
@@ -197,7 +225,12 @@
           "url": "https://en.wikipedia.org/wiki/3D_scanning"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "constraints",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-MAT-01",
@@ -227,7 +260,12 @@
           "url": "https://en.wikipedia.org/wiki/Photoelasticity"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "constraints",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-METRO-01",
@@ -257,7 +295,12 @@
           "url": "https://en.wikipedia.org/wiki/Resistance_thermometer"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "measurement",
+      "variant": "incomplete_data",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-MFG-01",
@@ -288,7 +331,12 @@
           "url": "https://en.wikipedia.org/wiki/Eddy-current_testing"
         }
       ],
-      "expert_review_status": "pending_independent_expert"
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "detection",
+      "variant": "multi_solution",
+      "expected_tools": [
+        "effects_guide"
+      ]
     },
     {
       "id": "EVAL-AUTO-01",
@@ -304,10 +352,11 @@
         "detect_defect"
       ],
       "allowed_method_ids": [
+        "EDB-a14",
+        "FX-003",
         "M-011",
         "M-013",
-        "M-016",
-        "FX-003"
+        "M-016"
       ],
       "forbidden_method_ids": [],
       "required_clarifications": [
@@ -319,6 +368,262 @@
         {
           "title": "Acoustic emission — Wikipedia",
           "url": "https://en.wikipedia.org/wiki/Acoustic_emission"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert",
+      "task_type": "detection",
+      "variant": "multi_solution",
+      "expected_tools": [
+        "effects_guide"
+      ]
+    },
+    {
+      "id": "EVAL-PNEU-01",
+      "domain": "пневматика",
+      "task_type": "detection",
+      "variant": "constraints",
+      "task": "Определить утечку сжатого воздуха в пневмолинии без остановки работы и без установки расходомера в разрыв.",
+      "constraints": [
+        "Не останавливать пневмолинию",
+        "Не врезаться в трубопровод",
+        "Не устанавливать расходомер в разрыв"
+      ],
+      "allowed_functions": [
+        "detect",
+        "seal",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "M-011",
+        "M-012",
+        "EDB-a14"
+      ],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "effects_guide",
+        "su_field_analysis"
+      ],
+      "required_clarifications": [
+        "Давление в пневмолинии",
+        "Доступ к соединениям",
+        "Уровень фонового шума"
+      ],
+      "reference_sources": [
+        {
+          "title": "Ultrasonic leak detection — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Acoustic_emission"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-ELECTRON-01",
+      "domain": "электроника",
+      "task_type": "detection",
+      "variant": "constraints",
+      "task": "Обнаружить локальный перегрев микросхемы на плате под нагрузкой без контакта с выводами.",
+      "constraints": [
+        "Без контакта с выводами микросхемы",
+        "Не останавливать работу платы"
+      ],
+      "allowed_functions": [
+        "detect",
+        "heat",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "M-012",
+        "FX-006"
+      ],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "effects_guide",
+        "su_field_analysis"
+      ],
+      "required_clarifications": [
+        "Коэффициент излучения поверхности",
+        "Доступ к плате",
+        "Режим нагрузки"
+      ],
+      "reference_sources": [
+        {
+          "title": "Thermography — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Thermography"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-CHEM-01",
+      "domain": "химия",
+      "task_type": "measurement",
+      "variant": "reference_only_required",
+      "task": "Определить концентрацию растворённого кислорода в воде без отбора пробы и без контакта с жидкостью.",
+      "constraints": [
+        "Не отбирать пробу",
+        "Не контактировать с жидкостью"
+      ],
+      "allowed_functions": [
+        "measure",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "EDB-a8"
+      ],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "effects_guide"
+      ],
+      "required_clarifications": [
+        "Наличие оптического доступа",
+        "Диапазон концентраций",
+        "Толщина и материал окна"
+      ],
+      "reference_sources": [
+        {
+          "title": "Absorption spectroscopy — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Absorption_spectroscopy"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-CONTR-TECH-01",
+      "domain": "механика",
+      "task_type": "technical_contradiction",
+      "variant": "contradiction",
+      "task": "Снизить массу кронштейна при сохранении его жёсткости без увеличения стоимости.",
+      "constraints": [
+        "Сохранить жёсткость",
+        "Не увеличивать стоимость"
+      ],
+      "allowed_functions": [
+        "hold",
+        "increase_strength"
+      ],
+      "allowed_method_ids": [],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "contradiction_matrix",
+        "resource_ikr"
+      ],
+      "required_clarifications": [
+        "Рабочая нагрузка",
+        "Технология изготовления",
+        "Ограничения по габаритам"
+      ],
+      "reference_sources": [
+        {
+          "title": "TRIZ — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/TRIZ"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-CONTR-PHYS-01",
+      "domain": "механика",
+      "task_type": "physical_contradiction",
+      "variant": "contradiction",
+      "task": "Обеспечить жёсткость конструкции при работе и гибкость при транспортировке.",
+      "constraints": [
+        "Работа при нагрузке",
+        "Транспортировка без повреждений"
+      ],
+      "allowed_functions": [
+        "hold"
+      ],
+      "allowed_method_ids": [],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "physical_contradiction"
+      ],
+      "required_clarifications": [
+        "Условия нагрузки",
+        "Габариты при транспортировке",
+        "Допустимый прогиб"
+      ],
+      "reference_sources": [
+        {
+          "title": "TRIZ — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/TRIZ"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-INCOMPLETE-01",
+      "domain": "производство",
+      "task_type": "insufficient_data",
+      "variant": "no_ready_solution",
+      "task": "Устранить шум в узле без данных о причине и доступных ресурсах.",
+      "constraints": [
+        "Нет данных о причине",
+        "Ресурсы неизвестны"
+      ],
+      "allowed_functions": [
+        "reduce_friction",
+        "vibrate",
+        "compensate_impact"
+      ],
+      "allowed_method_ids": [],
+      "forbidden_method_ids": [],
+      "expected_tools": [
+        "cause_effect_analysis",
+        "su_field_analysis",
+        "resource_ikr"
+      ],
+      "required_clarifications": [
+        "Источник шума",
+        "Спектр и уровень шума",
+        "Доступные ресурсы"
+      ],
+      "reference_sources": [
+        {
+          "title": "Root cause analysis — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Root_cause_analysis"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-PARAPHRASE-01",
+      "domain": "гидравлика",
+      "task_type": "measurement",
+      "variant": "paraphrase",
+      "task": "Как узнать, куда движется вода в герметичной трубе?",
+      "constraints": [
+        "Герметичная труба",
+        "Не вскрывать трубу",
+        "Не вводить трассер"
+      ],
+      "allowed_functions": [
+        "determine_direction"
+      ],
+      "allowed_method_ids": [
+        "PH-001",
+        "PH-003",
+        "PH-004",
+        "PH-006",
+        "M-016"
+      ],
+      "forbidden_method_ids": [
+        "PH-002",
+        "PH-007"
+      ],
+      "expected_tools": [
+        "effects_guide"
+      ],
+      "paraphrase_group": "flow_direction_hyd",
+      "required_clarifications": [
+        "Доступ к наружной поверхности",
+        "Материал трубы",
+        "Допустимость локального нагрева"
+      ],
+      "reference_sources": [
+        {
+          "title": "Flow measurement — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Flow_measurement"
         }
       ],
       "expert_review_status": "pending_independent_expert"

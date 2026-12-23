@@ -242,7 +242,7 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
             )
         ],
         round=1,
-        max_rounds=5,
+        max_rounds=2,
     )
     window.show()
     window.tabs.setCurrentIndex(3)
@@ -254,7 +254,7 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
     assert not window.local_ai.clarification_analysis.isVisible()
     assert not window.local_ai.clarification_box.isHidden()
     assert "Труба стальная?" in _labels_text(window.local_ai.clarification_methods)
-    assert "раунд 1 из 5" in window.local_ai.question_progress.text()
+    assert "раунд 1 из 2" in window.local_ai.question_progress.text()
 
     # Пользователь правит поле во время уточнений; ручная правка не затирается карточкой.
     window.overrides["goal"].setText("моя цель из GUI")
@@ -290,7 +290,7 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
                     )
                 ],
                 round=2,
-                max_rounds=5,
+                max_rounds=2,
             )
             QTimer.singleShot(0, lambda: fake.clarification.emit(round2))
         else:
@@ -306,7 +306,7 @@ def test_main_window_dynamic_rounds_during_clarification_and_manual_edit_not_ove
         in _labels_text(window.local_ai.clarification_methods),
         timeout=5000,
     )
-    assert "раунд 2 из 5" in window.local_ai.question_progress.text()
+    assert "раунд 2 из 2" in window.local_ai.question_progress.text()
     assert "Ответьте на вопрос" in window.notice.text()
     assert "анализ продолжается" not in window.notice.text()
     assert window.local_ai.question_label.isVisible()
@@ -917,25 +917,25 @@ def test_worker_dynamic_rounds_dedupe_max_five_and_prior_answers(
     assert not thread.is_alive()
     assert not any(isinstance(m, triz_gui_worker.ErrorMessage) for m in messages)
     clarifications = [m for m in messages if isinstance(m, ClarificationMessage)]
-    assert [c.round for c in clarifications] == [1, 2, 3, 4, 5]
-    assert all(c.max_rounds == 5 for c in clarifications)
+    assert [c.round for c in clarifications] == [1, 2]
+    assert all(c.max_rounds == 2 for c in clarifications)
     first_questions = [c.methods[0].questions for c in clarifications]
     # Вопрос 1 не повторяется во втором раунде, хотя модель вернула его снова.
     assert first_questions[0] == ["Труба стальная?"]
     assert first_questions[1] == ["Есть доступ к поверхности?"]
-    assert len({tuple(q) for q in first_questions}) == 5
+    assert len({tuple(q) for q in first_questions}) == 2
     result = next(m for m in messages if isinstance(m, ResultMessage)).result
     assert result.answers_used is True
     assert result.selection_fallback is False
     assert result.clarification_skipped is False
-    # Повторный выбор получил все накопленные ответы пользователя.
+    # Повторный выбор получил накопленные ответы; после двух автоматических
+    # раундов цикл уточнений завершён.
     selection_prompts = [
         prompt for stage, prompt in runner.prompts if stage == "selection"
     ]
-    assert len(selection_prompts) >= 6  # первичный + 5 повторных после каждого раунда
+    assert len(selection_prompts) >= 3  # первичный + 2 повторных после каждого раунда
     assert "Труба стальная?: Да — пользователь подтвердил это условие" in selection_prompts[-1]
     assert "Есть доступ к поверхности?: Нет — пользователь опроверг это условие" in selection_prompts[-1]
-    assert "Труба заполнена жидкостью?: Да — пользователь подтвердил это условие" in selection_prompts[-1]
     assert any(
         isinstance(m, ProgressMessage)
         and m.stage.value == "clarification"

@@ -58,6 +58,11 @@ from triz_context_budget import (
 )
 from triz_context_budget import ContextOverflowError as _BudgetContextOverflowError
 
+from triz_dss.application.context_manager import (
+    ContextManager,
+    ContextOperation,
+    select_compact_cards,
+)
 from triz_dss.application.feasibility import (
     EvidenceSource,
     FeasibilityContext,
@@ -2111,10 +2116,20 @@ def build_selection_prompt(
     *,
     answers_text: str | None = None,
     repeated: bool = False,
+    compact_cards: bool = True,
 ) -> str:
-    cards_text = "\n\n".join(
-        triz_catalog.card_prompt_text(card, max_chars=600) for card in issued_cards
-    )
+    if compact_cards:
+        compact_prompts, _context_diag = select_compact_cards(
+            issued_cards,
+            operation=ContextOperation.METHOD_MATCHING,
+            manager=ContextManager(),
+            card_limit=240,
+        )
+        cards_text = "\n\n".join(compact_prompts)
+    else:
+        cards_text = "\n\n".join(
+            triz_catalog.card_prompt_text(card, max_chars=600) for card in issued_cards
+        )
     allowed_ids = ", ".join(card["id"] for card in issued_cards)
     if issued_cards:
         cards_block = f"""Карточки каталога (используй только реальные ID; названия и источники подставит программа):

@@ -5,6 +5,7 @@
 сохраняются с баллами и методом сопоставления.
 """
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -134,8 +135,25 @@ def classify_domains(
             found = find_term(text, keyword, fuzzy_threshold)
             if found is None or found.method == "точное совпадение":
                 continue
-            if found.method == "нечёткое совпадение" and len(normalized) < 4:
-                continue
+            if found.method == "нечёткое совпадение":
+                if len(normalized) < 4:
+                    continue
+                # «направление» не должно ложно совпадать с «управление»:
+                # ключевое слово, являющееся суффиксом другого слова с
+                # добавочным префиксом, не считается нечётким совпадением.
+                words = re.findall(r"[а-яёa-z0-9]+", text.casefold().replace("ё", "е"))
+                prefix = normalized[:2]
+                if not any(
+                    word.startswith(prefix) and abs(len(word) - len(normalized)) <= 2
+                    for word in words
+                ):
+                    continue
+                if any(
+                    word.endswith(normalized)
+                    and len(word) - len(normalized) >= 2
+                    for word in words
+                ):
+                    continue
             matched.append(keyword)
             methods.add(found.method)
             score += _METHOD_WEIGHT.get(found.method, 0.6)

@@ -470,7 +470,7 @@ def test_independent_eval_tasks_are_honest_and_audit_reports_scope(tmp_path: Pat
     data = load_independent_eval_tasks()
     info = audit_eval_set()
     assert info["tasks"] == len(data["tasks"]) >= 10
-    assert len(info["domains"]) == 10
+    assert len(info["domains"]) == 13
     assert info["expert_verified"] == 0
     assert info["statuses"] == {"pending_independent_expert": len(data["tasks"])}
     with pytest.raises(EvalSetError):
@@ -516,9 +516,17 @@ def test_deterministic_mode_and_knowledge_dialog_use_database(
     text = window.output.toPlainText()
     assert "Кандидаты из единого каталога знаний" in text
     assert "Ультразвуковой неразрушающий контроль" in text
+    assert "экспертно подтверждённые 0" in window.knowledge_stats_label.text()
     dialog = KnowledgeManagerDialog(engine, window)
     qtbot.addWidget(dialog)
     dialog.show()
+    assert "WUMM: 76 стандартов и 24 классов/подразделов" in dialog.stats_label.text()
+    assert "экспертно проверенные 0" in dialog.stats_label.text()
+    assert "База SQLite" in dialog.stats_label.text()
+    qtbot.waitUntil(
+        lambda: "потенциальных дубликатов:" in dialog.stats_label.text(), timeout=15000
+    )
+    assert "проверяются в фоне" not in dialog.stats_label.text()
     assert dialog.table.rowCount() == 1396
     dialog.search_edit.setText("M-009")
     assert dialog.table.rowCount() == 1

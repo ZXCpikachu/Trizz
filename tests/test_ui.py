@@ -522,3 +522,54 @@ def test_server_one_at_a_time_skip_back_and_auto_finish(qtbot):
     assert window.current_question == "precomputation_possible"
     window.input.setPlainText("Новая задача")
     assert not window.history and not window.question_card.isVisible()
+
+
+def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.input.setPlainText(
+        "Как определить направление потока воды внутри трубы, не вскрывая её?"
+    )
+    window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert list(window.custom_answers) == [
+        "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
+    ]
+    assert window.current_question == "eng_external_access"
+    assert "Вопрос 1 из 3" in window.question_header.text()
+    analysis_text = window.output.toPlainText()
+    assert "Объект: труба" in analysis_text and "Среда: вода" in analysis_text
+    assert "определить направление потока" in analysis_text
+    assert "Указатель физических эффектов" in analysis_text
+    assert "Неизвестно: материал трубы" in analysis_text
+
+    # Доступ снаружи — Да; материал — стальная; локальный нагрев — Да.
+    access = window.custom_answers["eng_external_access"]
+    access.setCurrentIndex(access.findData(True))
+    window.next_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert window.current_question == "eng_pipe_material"
+    material = window.custom_answers["eng_pipe_material"]
+    material.mode.setCurrentIndex(material.mode.findData(True))
+    material.entry.setText("стальная")
+    window.next_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert window.current_question == "eng_heat_allowed"
+    heat = window.custom_answers["eng_heat_allowed"]
+    heat.setCurrentIndex(heat.findData(True))
+    window.next_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+
+    text = window.output.toPlainText()
+    assert "Краткие инженерные решения" in text
+    assert "Кандидаты из единого каталога знаний" in text
+    assert "Тепловая метка" in text
+    assert "Направленное время прохождения ультразвука" in text
+    assert "Условно применимо" in text
+    assert "не заменяют проверку применимости" in text
+    assert "Ответьте на вопрос слева" not in text
+    assert window.current_question is None
+    assert set(window.asked_clarification_parameters) == {
+        "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
+    }
+    assert window.clarification_round == 2

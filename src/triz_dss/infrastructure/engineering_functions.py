@@ -14,7 +14,14 @@ from typing import Any
 
 _TOKEN_RE = re.compile(r"[a-zа-я0-9]+")
 _IGNORED = frozenset(
-    {"и", "в", "во", "на", "по", "для", "с", "со", "к", "из", "от", "до", "не", "без", "или", "the", "a", "an", "of", "to", "in", "on", "for", "and", "or"}
+    {
+        "и", "в", "во", "на", "по", "под", "над", "при", "про", "для", "с", "со",
+        "к", "из", "от", "до", "не", "ни", "без", "или", "либо", "что", "как",
+        "это", "этот", "эта", "эти", "его", "ее", "их", "она", "они", "оно",
+        "уже", "еще", "только", "через", "после", "перед", "между", "если",
+        "чем", "так", "же", "бы", "ли", "the", "a", "an", "of", "to", "in",
+        "on", "for", "and", "or",
+    }
 )
 _ENDINGS = tuple(
     sorted(
@@ -61,7 +68,9 @@ def _tokens_match(left: str, right: str) -> bool:
     if left == right:
         return True
     shortest = min(len(left), len(right))
-    return shortest >= 3 and (left.startswith(right) or right.startswith(left))
+    # Префиксное совпадение только для достаточно длинных токенов:
+    # иначе короткие слова («под», «про») дают ложные функции («подать»).
+    return shortest >= 4 and (left.startswith(right) or right.startswith(left))
 
 
 @lru_cache(maxsize=1)
@@ -118,6 +127,28 @@ def keys_for_actions(actions: list[str] | tuple[str, ...]) -> list[str]:
     result: list[str] = []
     for action in actions:
         result.extend(mapping.get(str(action).strip(), ()))
+    return list(dict.fromkeys(result))
+
+
+def keys_for_tags(tags: list[str] | tuple[str, ...]) -> list[str]:
+    """Нормализовать теги карточек без расширения канонического ключа.
+
+    Теги вида ``move|liquid`` берут действие до ``|``. Если основа уже
+    является каноническим ключом функции, она сохраняется как есть; иначе
+    выполняется обычное сопоставление действий. Это не даёт ``measure``
+    автоматически превращаться в ``determine_direction``/``determine_speed``.
+    """
+    available = set(function_keys())
+    mapping = _action_map()
+    result: list[str] = []
+    for raw in tags:
+        base = str(raw or "").strip().split("|", 1)[0].strip()
+        if not base:
+            continue
+        if base in available:
+            result.append(base)
+        else:
+            result.extend(mapping.get(base, ()))
     return list(dict.fromkeys(result))
 
 

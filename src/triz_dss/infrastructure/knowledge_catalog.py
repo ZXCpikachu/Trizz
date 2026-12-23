@@ -95,13 +95,95 @@ def _supplement_text(item: dict[str, Any]) -> str:
 
 
 def _add_function_metadata(card: dict[str, Any], text: str) -> None:
+    """Определить инженерные функции карточки без догадок из описаний.
+
+    Явные теги ``functions``/``function_keys`` имеют приоритет. Для справочных
+    записей и общих методик ТРИЗ (домен «ТРИЗ») текстовые совпадения не
+    превращаются в инженерные функции: они шумят в ранжировании решений.
+    """
     raw_record = card.get("record")
     record: dict[str, Any] = raw_record if isinstance(raw_record, dict) else {}
-    keys = engineering_functions.keys_for_actions(_as_text_list(record.get("functions")))
+    explicit_functions = _as_text_list(record.get("functions"))
+    available = set(engineering_functions.function_keys())
+    keys = engineering_functions.keys_for_tags(explicit_functions)
+    for raw_key in _as_text_list(record.get("function_keys")):
+        if raw_key in available and raw_key not in keys:
+            keys.append(raw_key)
+    kind = str(card.get("kind") or "")
+    domain = _clean(record.get("domain")).casefold().replace("ё", "е")
+    if (
+        kind in {"method", "mechanism", "effect"}
+        and (
+            explicit_functions
+            or bool(card.get("reference_only"))
+            or domain == "триз"
+        )
+    ):
+        card["function_keys"] = list(dict.fromkeys(keys))
+        return
     for key in engineering_functions.classify_text(text):
         if key not in keys:
             keys.append(key)
     card["function_keys"] = list(dict.fromkeys(keys))
+
+
+def _apply_effect_enrichments(
+    cards: list[dict[str, Any]], data_dir: Path
+) -> None:
+    """Применить выборочное структурирование справочных эффектов.
+
+    Поля берутся из сохранённого архива Effects Database; условия, шаги и
+    проверки не досочиняются, статус source_checked и reference_only остаются.
+    """
+    path = data_dir / "knowledge_sources" / "effect_enrichments.json"
+    if not path.is_file():
+        return
+    try:
+        data = _load_json(path)
+    except (OSError, ValueError):
+        return
+    entries = data.get("entries") if isinstance(data, dict) else None
+    if not isinstance(entries, dict):
+        return
+    for card in cards:
+        card_id = str(card.get("id") or "")
+        item = entries.get(card_id)
+        if not isinstance(item, dict):
+            continue
+        record = card.get("record")
+        if not isinstance(record, dict):
+            continue
+        if record.get("effect_enrichment_applied") is True:
+            continue
+        maturity = _clean(item.get("maturity"))
+        if maturity:
+            record["maturity"] = maturity
+        functions = [
+            _clean(value)
+            for value in item.get("functions", []) or []
+            if _clean(value)
+        ]
+        if functions:
+            record["functions"] = functions
+            available_keys = set(engineering_functions.function_keys())
+            key_list = [key for key in functions if key in available_keys]
+            if not key_list:
+                key_list = engineering_functions.keys_for_tags(functions)
+            card["function_keys"] = key_list
+            function_text = engineering_functions.function_search_text(key_list)
+            if function_text:
+                card["fields"] = [
+                    *card.get("fields", []),
+                    (function_text, 3),
+                ]
+                card["text"] = (str(card.get("text", "")) + " " + function_text).strip()
+        record["enrichment_basis"] = _clean(item.get("basis"))
+        record["source_evidence"] = [
+            dict(item_)
+            for item_ in item.get("source_evidence", [])
+            if isinstance(item_, dict)
+        ]
+        record["effect_enrichment_applied"] = True
 
 
 def _apply_principle_enrichments(
@@ -351,6 +433,7 @@ def _build_static_cards_impl(
                     continue
                 for entry in package.entries:
                     cards.append(knowledge_pack.entry_to_card(entry, package))
+    _apply_effect_enrichments(cards, data_dir)
     return cards
 
 
@@ -840,6 +923,13 @@ def load_catalog_snapshot(
                 bundled_ids = set()
             # При выключенных встроенных паках базовые карточки совпадают со static.
             cards, db_entries, packages = _apply_db_overlay(cards, path, bundled_ids)
+            # Применить справочные обогащения и к карточкам, прочитанным из SQLite.
+            data_dir = (
+                Path(project_root) / "src" / "triz_dss" / "infrastructure" / "data"
+                if project_root is not None
+                else DATA_DIR
+            )
+            _apply_effect_enrichments(cards, data_dir)
             source = "sqlite"
             db_used = str(path)
     elif include_bundled_packs is False:

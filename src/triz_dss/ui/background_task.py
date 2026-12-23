@@ -19,12 +19,18 @@ class _Runnable(QRunnable):
         self.signals = _Signals()
 
     def run(self) -> None:
+        value: Any = None
+        error: Exception | None = None
         try:
             value = self.work()
         except Exception as exc:  # noqa: BLE001 — граница потока, ошибка передаётся в GUI
-            self.signals.finished.emit(None, exc)
-        else:
-            self.signals.finished.emit(value, None)
+            error = exc
+        try:
+            self.signals.finished.emit(value, error)
+        except RuntimeError:
+            # Окно/диалог закрыт и QObject-приёмник уже удалён: результат
+            # фоновой проверки больше не нужен, а поток не должен падать.
+            pass
 
 
 class BackgroundTask(QObject):

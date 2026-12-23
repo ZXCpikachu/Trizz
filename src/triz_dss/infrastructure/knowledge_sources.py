@@ -77,6 +77,35 @@ def verify_manifest(directory: Path | None = None) -> dict[str, Any]:
         "mismatches": mismatches,
         "sources": len(manifest["sources"]),
         "collected_at": manifest.get("collected_at", ""),
+        "license_classes": license_policy_summary(manifest=manifest)["counts"],
+    }
+
+
+def license_policy_summary(manifest: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Сводка классов распространения и план разделения материалов."""
+    data = manifest if manifest is not None else load_manifest()
+    counts: dict[str, int] = {}
+    items: list[dict[str, Any]] = []
+    for raw in data.get("sources", []):
+        if not isinstance(raw, dict):
+            continue
+        cls = str(raw.get("license_class") or "unconfirmed")
+        counts[cls] = counts.get(cls, 0) + 1
+        items.append(
+            {
+                "id": str(raw.get("id") or ""),
+                "license_class": cls,
+                "license": str(raw.get("license") or ""),
+                "distribution_note": str(raw.get("distribution_note") or ""),
+            }
+        )
+    raw_policy = data.get("license_policy")
+    policy: dict[str, Any] = raw_policy if isinstance(raw_policy, dict) else {}
+    return {
+        "reviewed_at": str(policy.get("reviewed_at") or ""),
+        "counts": dict(sorted(counts.items())),
+        "items": items,
+        "distribution_plan": list(policy.get("distribution_plan") or []),
     }
 
 
@@ -88,6 +117,8 @@ def source_summary() -> dict[str, Any]:
             "title": str(item.get("title") or ""),
             "url": str(item.get("url") or ""),
             "license": str(item.get("license") or ""),
+            "license_class": str(item.get("license_class") or "unconfirmed"),
+            "distribution_note": str(item.get("distribution_note") or ""),
             "status": str(item.get("status") or ""),
             "local_path": item.get("local_path"),
         }
@@ -100,4 +131,5 @@ def source_summary() -> dict[str, Any]:
         "checked_files": verification["checked_files"],
         "sources_total": len(sources),
         "sources": sources,
+        "license_policy": license_policy_summary(manifest=manifest),
     }

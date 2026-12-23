@@ -47,6 +47,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
+from triz_dss.application import deterministic_solver
 from triz_dss.application.knowledge_search import search_knowledge
 from triz_dss.application.local_ai import LLMProvider, TaskCard, TaskContextEdits
 from triz_dss.application.mode_policy import (
@@ -68,10 +69,15 @@ from triz_dss.engine.normalization import normalized_fact
 from triz_dss.engine.questions import missing_questions
 from triz_dss.engine.ranking import DEFAULT_WEIGHTS, MINIMIZED
 from triz_dss.engine.selection import DEFAULT_THRESHOLD
+from triz_dss.engine.task_model import (
+    TaskModel,
+    build_task_model,
+    summarize_task_model,
+)
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import WorkflowResult, reassess, reweight, solve
 from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
-from triz_dss.infrastructure import knowledge_catalog
+from triz_dss.infrastructure import knowledge_catalog, knowledge_quality
 from triz_dss.infrastructure.construction_repository import load_constructions
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
@@ -161,6 +167,10 @@ class MainWindow(QMainWindow):
         self._hardware_task.succeeded.connect(self._apply_hardware_report)
         self._hardware_task.failed.connect(self._hardware_failed)
         self.last_result: WorkflowResult | None = None
+        self.last_task_model: TaskModel | None = None
+        self.last_deterministic_analysis: deterministic_solver.DeterministicAnalysis | None = None
+        self.clarification_round = 0
+        self.asked_clarification_parameters: list[str] = []
         self.scores: dict[str, dict[str, float | str]] = {}
         self.effects: dict[str, tuple[float, float, float]] = {}
         self.confirmations: dict[str, dict[str, bool]] = {}
@@ -1368,6 +1378,65 @@ class MainWindow(QMainWindow):
         if self._ai_ui_active():
             self.notice.setText("")
 
+    def _known_clarification_facts(self) -> dict[str, object]:
+        """Факты, полученные из компактных инженерных уточнений GUI."""
+        result: dict[str, object] = {}
+        if not hasattr(self, "custom_answers"):
+            return result
+        access = self.custom_answers.get("eng_external_access")
+        if access is not None:
+            value = access.currentData()
+            if isinstance(value, bool):
+                result["external_access"] = value
+        material = self.custom_answers.get("eng_pipe_material")
+        if material is not None:
+            value = material.currentData()
+            if isinstance(value, str) and value.strip() and value not in {"Не применимо"}:
+                result["pipe_material"] = value.strip()
+        heat = self.custom_answers.get("eng_heat_allowed")
+        if heat is not None:
+            value = heat.currentData()
+            if isinstance(value, bool):
+                result["heat_allowed"] = value
+        return result
+
+    def _engineering_questions(self) -> list[tuple[str, str, dict[str, Any] | None]]:
+        """Сформировать единый пакет инженерных уточнений для текущей модели."""
+        model = self.last_task_model
+        previous = {
+            key: widget.currentData()
+            for key, widget in self.custom_answers.items()
+        }
+        if model is None:
+            return []
+        result: list[tuple[str, str, dict[str, Any] | None]] = []
+        if model.object in {"труба", "трубопровод"}:
+            facts = {
+                item.key
+                for item in model.facts
+                if item.status.value in {"confirmed", "assumption"}
+            }
+            if "external_access" not in facts or "eng_external_access" in previous:
+                result.append(("eng_external_access", "Есть ли доступ к наружной поверхности трубы?", None))
+            if "pipe_material" not in facts or "eng_pipe_material" in previous:
+                result.append(("eng_pipe_material", "Из какого материала изготовлена труба?", {"kind": "text"}))
+            if "heat_allowed" not in facts or "eng_heat_allowed" in previous:
+                result.append(("eng_heat_allowed", "Допустимо ли локальное тепловое воздействие?", None))
+        return result
+
+    def _catalog_cards(self) -> list[dict[str, Any]]:
+        try:
+            db_path = (
+                Path(self.engine.url.database)
+                if self.engine is not None
+                and self.engine.url.database
+                and Path(self.engine.url.database).is_file()
+                else None
+            )
+            return knowledge_catalog.build_cards(db_path=db_path)
+        except Exception:  # noqa: BLE001 — подсказки каталога не должны ломать расчёт
+            return []
+
     def _refresh_knowledge_stats(self) -> None:
         if self.engine is None:
             self.knowledge_stats_label.setText(
@@ -1380,12 +1449,27 @@ class MainWindow(QMainWindow):
         except SQLAlchemyError:
             self.knowledge_stats_label.setText("Статистика базы знаний недоступна.")
             return
+        maturity_text = ""
+        try:
+            snapshot = knowledge_catalog.load_catalog_snapshot(
+                db_path=Path(self.engine.url.database)
+                if self.engine is not None and self.engine.url.database
+                else None
+            )
+            levels = knowledge_quality.maturity_summary(snapshot.cards)["levels"]
+            maturity_text = (
+                f" · справочные {levels['reference_only']} · структурированные {levels['structured']}"
+                f" · пригодные к проверке {levels['rule_ready']} · экспертно подтверждённые {levels['expert_verified']}"
+            )
+        except Exception:  # noqa: BLE001 — статистика зрелости не должна скрывать основные числа
+            maturity_text = ""
         self.knowledge_stats_label.setText(
             f"Актуальные знания: карточек {stats['base_cards'] + stats['knowledge_entries_enabled']} · "
             f"пакетов {stats['packages']} · правил {stats['production_rules_enabled']} · "
             f"шаблонов {stats['solution_templates_enabled']} · приёмов {stats['principles']} · "
             f"параметров {stats['parameters']} · ячеек матрицы {stats['matrix_cells']} · "
             f"лексика {stats['domain_keywords'] + stats['lexical_aliases'] + stats['knowledge_aliases']}"
+            f"{maturity_text}"
         )
 
     def open_knowledge_manager(self) -> None:
@@ -1464,6 +1548,10 @@ class MainWindow(QMainWindow):
         self._invalidate_results()
         self.suppressed_facts.clear()
         self.last_analysis_facts.clear()
+        self.last_task_model = None
+        self.last_deterministic_analysis = None
+        self.clarification_round = 0
+        self.asked_clarification_parameters = []
         self.ai_edited_fields.clear()
         self.ai_suggested_fields.clear()
         for field in self.overrides.values():
@@ -1632,6 +1720,29 @@ class MainWindow(QMainWindow):
             )
             questions.extend(extra)
             specs.update(formats)
+        model = self.last_task_model
+        if model is not None and model.object and model.goal and model.classifications:
+            raw_domain_candidates = facts.get("domain_candidates")
+            ambiguous_domains = (
+                isinstance(raw_domain_candidates, tuple)
+                and len(raw_domain_candidates) > 1
+            )
+            gaps = [
+                gap for gap in gaps
+                if gap.fact != "resources"
+                and not (gap.fact == "domain" and (facts.get("domain") or not ambiguous_domains))
+            ]
+            if not any(k.startswith("basic_") for k in previous):
+                basic = []
+                for gap in gaps:
+                    key = "basic_" + gap.fact
+                    specs.setdefault(key, {"kind": "text"})
+                    basic.append((key, gap.text))
+                questions = basic + [item for item in questions if not item[0].startswith("basic_")]
+        for key, question, spec in self._engineering_questions():
+            questions.append((key, question))
+            if spec is not None:
+                specs[key] = spec
         self.server_keys = keys
         for name, box in self.answers.items():
             if name not in self.server_keys:
@@ -1685,6 +1796,12 @@ class MainWindow(QMainWindow):
         self._show_question()
 
     def _question_meta(self, key: str) -> tuple[str, str]:
+        if key == "eng_pipe_material":
+            return ("Материал трубы", "Влияет на допустимость акустического, теплового и электромагнитного методов.")
+        if key == "eng_external_access":
+            return ("Доступ к поверхности", "Нужен для установки накладных датчиков без вскрытия.")
+        if key == "eng_heat_allowed":
+            return ("Тепловое воздействие", "Определяет допустимость методов с локальным нагревом.")
         if key.startswith("basic_"):
             fact = key.removeprefix("basic_")
             return {
@@ -1768,6 +1885,12 @@ class MainWindow(QMainWindow):
             return
         if self.current_question is None or not self._valid_answers():
             return
+        if (
+            self.current_question.startswith("eng_")
+            and self.current_question not in self.asked_clarification_parameters
+        ):
+            self.asked_clarification_parameters.append(self.current_question)
+            self.clarification_round = min(2, self.clarification_round + 1)
         if not self.background.busy:
             self._start_analysis(advance=True)
 
@@ -1899,6 +2022,23 @@ class MainWindow(QMainWindow):
             return
         self.last_analysis_facts = dict(session.facts)
         facts = self._facts_for(session.facts)
+        known_clarifications = self._known_clarification_facts()
+        model = build_task_model(
+            self.input.toPlainText(),
+            session,
+            fact_overrides=facts,
+            known_facts=known_clarifications,
+            asked_parameters=self.asked_clarification_parameters,
+            clarification_round=self.clarification_round,
+        )
+        self.last_task_model = model
+        if model.object and not facts.get("object"):
+            facts["object"] = model.object
+        if model.goal and not facts.get("goal"):
+            facts["goal"] = model.goal
+        if model.constraints and not facts.get("limits"):
+            facts["limits"] = "; ".join(model.constraints)
+            self.last_analysis_facts.setdefault("limits", "; ".join(model.constraints))
         self.requirements = task_requirements(session, self.overrides["limits"].text())
         answered = self.current_question if advance else None
         try:
@@ -1968,7 +2108,12 @@ class MainWindow(QMainWindow):
         lines.extend(f"Числовая величина: {item.original} (граница: {item.bound.value})"
                      for item in session.facts["quantities"])
         if not inferred_limits:
-            lines.extend(f"Ограничение: {item.description}" for item in session.constraints)
+            model_constraints = self.last_task_model.constraints if self.last_task_model else ()
+            lines.extend(
+                f"Ограничение: {item.description}"
+                for item in session.constraints
+                if not any(item.description.casefold() in text.casefold() for text in model_constraints)
+            )
         for item in session.contradictions:
             separation = (f"; разделение: {', '.join(item.separation)}"
                           if item.separation else "")
@@ -1976,8 +2121,12 @@ class MainWindow(QMainWindow):
                          f"{item.worsening}{separation}")
         questions = missing_questions(facts, {k.removeprefix("basic_") for k in self.custom_answers
                                              if k.startswith("basic_")})
+        if self.last_task_model is not None and self.last_task_model.object in {"труба", "трубопровод"}:
+            questions = [q for q in questions if q.fact not in {"domain", "resources"}]
         if questions:
             lines.append("\nМожно дополнить поля «" + "», «".join(names[q.fact] for q in questions) + "».")
+        if self.last_task_model is not None:
+            lines.extend(["", *summarize_task_model(self.last_task_model)])
         self.tabs.setCurrentIndex(0)
         if self.current_question:
             self.notice.setText("Укажите ответ слева и нажмите «Далее». Можно пропустить вопрос, "
@@ -2156,6 +2305,23 @@ class MainWindow(QMainWindow):
             self._set_status("Ошибка расчёта")
             return
         self.numeric_requirements = numeric
+        known_clarifications = self._known_clarification_facts()
+        cards = self._catalog_cards()
+        try:
+            analysis = deterministic_solver.build_deterministic_analysis(
+                self.input.toPlainText(),
+                session=session,
+                cards=cards,
+                fact_overrides=facts,
+                known_facts=known_clarifications,
+                workflow_result=result,
+                asked_parameters=self.asked_clarification_parameters,
+                clarification_round=self.clarification_round,
+            )
+            self.last_deterministic_analysis = analysis
+            self.last_task_model = analysis.task_model
+        except Exception:  # noqa: BLE001 — банк кандидатов не должен ломать основной расчёт
+            self.last_deterministic_analysis = None
         titles = result.titles
         self.excluded_solution_messages = [
             f"Исключено: {titles[key]} — {reason}" for key, reason in result.exclusions.items()
@@ -2172,7 +2338,17 @@ class MainWindow(QMainWindow):
         if matrix:
             self.last_matrix_message += " " + ", ".join(f"№ {i} {self.principle_names[i]}" for i in matrix)
         self.skipped_labels = [labels.get(key, key) for key in sorted(skipped)]
-        self.unknown_context = [labels[q.fact] for q in missing_questions(facts, set()) if q.required]
+        if (
+            self.last_task_model is not None
+            and self.last_task_model.object
+            and self.last_task_model.goal
+            and self.last_task_model.classifications
+        ):
+            self.unknown_context = list(self.last_task_model.unknowns)
+        else:
+            self.unknown_context = [
+                labels[q.fact] for q in missing_questions(facts, set()) if q.required
+            ]
         self._update_fact_statuses()
         if self._ai_ui_active():
             return
@@ -2310,6 +2486,13 @@ class MainWindow(QMainWindow):
                          '<tr><td>')
             if self.excluded_solution_messages:
                 parts.append("<h3>Для выдачи решений нужны уточнения или другие условия</h3>")
+            elif self.last_deterministic_analysis is not None and self.last_deterministic_analysis.candidates:
+                parts.append(
+                    "<h3>Недостаточно данных для однозначного выбора по правилам</h3>"
+                    "<p>Ниже показаны концептуальные кандидаты из каталога и стандартов; "
+                    "проверьте условия и ограничения. Можно уточнить сведения слева или "
+                    "сформировать решения сразу.</p>"
+                )
             elif self.current_question:
                 parts.append("<h3>Недостаточно данных для выбора решения</h3>"
                              "<p>Ответьте на вопрос слева и нажмите «Далее».</p>")
@@ -2469,10 +2652,80 @@ class MainWindow(QMainWindow):
             parts.append(f"<p>{escape(self.last_matrix_message)}</p>")
         if result.recommendations:
             parts.append("<p>Рекомендации требуют проверки специалистом. Рейтинг не показывает вероятность успеха.</p>")
-        candidates_html = self._knowledge_candidates_html()
+        candidates_html = self._candidate_bank_html()
+        if not candidates_html:
+            candidates_html = self._knowledge_candidates_html()
         if candidates_html:
             parts.append(candidates_html)
         self.output.setHtml("".join(parts))
+
+    def _candidate_bank_html(self) -> str:
+        """Компактные карточки детерминированного банка кандидатов и маршрута."""
+        analysis = self.last_deterministic_analysis
+        if analysis is None or not analysis.candidates:
+            return ""
+        c = COLORS
+        rows: list[str] = []
+        for position, candidate in enumerate(analysis.candidates, 1):
+            status_color = {
+                "applicable": "#e7f6f3",
+                "conditional": "#fef3c7",
+                "hypothesis": "#eef2ff",
+                "reference_only": "#f1f5f9",
+            }.get(candidate.status, "#f1f5f9")
+            details: list[str] = []
+            if candidate.summary:
+                details.append(escape(candidate.summary[:500]))
+            if candidate.conditions:
+                details.append("<b>Условия:</b> " + escape("; ".join(candidate.conditions)[:500]))
+            if candidate.limitations:
+                details.append("<b>Ограничения:</b> " + escape("; ".join(candidate.limitations)[:500]))
+            if candidate.verification:
+                details.append("<b>Проверка:</b> " + escape("; ".join(candidate.verification)[:400]))
+            if candidate.source:
+                details.append("<b>Источник:</b> " + escape(candidate.source[:300]))
+            if candidate.maturity:
+                details.append("<b>Зрелость:</b> " + escape(str(candidate.maturity)))
+            rows.append(
+                "<tr><td style=\"padding:8px; border-top:1px solid #dce5ef; vertical-align:top;\">"
+                f"<b>{position}. {escape(candidate.name)}</b> "
+                f"<span style=\"background:{status_color}; padding:2px 6px; color:#12263a;\">"
+                f"{escape(candidate.status_label)}</span><br>"
+                + "<br>".join(details)
+                + "</td></tr>"
+            )
+        model = analysis.task_model
+        model_lines: list[str] = []
+        if model.classifications:
+            from triz_dss.engine.task_model import classification_labels
+            model_lines.append(
+                "<b>Классификация:</b> "
+                + escape("; ".join(classification_labels(model.classifications)))
+            )
+        if model.tools:
+            model_lines.append(
+                "<b>Маршрут инструментов ТРИЗ:</b> "
+                + escape("; ".join(f"{item.title} — {item.reason}" for item in model.tools))
+            )
+        if model.ideal_result:
+            model_lines.append("<b>" + escape(model.ideal_result) + "</b>")
+        if model.unknowns:
+            model_lines.append("<b>Неизвестные условия:</b> " + escape("; ".join(model.unknowns)))
+        return (
+            f'<table width="100%" cellspacing="0" cellpadding="10" '
+            f'style="margin:14px 0 8px 0; background-color:{c["surface_alt"]}; '
+            f'border:1px solid {c["border"]};">'
+            "<tr><td><b>Краткие инженерные решения (детерминированный режим)</b><br>"
+            f'<span style="color:{c["text_secondary"]}"><b>Кандидаты из единого каталога '
+            "знаний</b> и изобретательских стандартов; не заменяют проверку применимости "
+            "специалистом.</span><br>"
+            + "<br>".join(model_lines)
+            + "</td></tr></table>"
+            + '<table width="100%" cellspacing="0" cellpadding="8" '
+            + f'style="margin:0 0 12px 0; background-color:#ffffff; border:1px solid {c["border"]};">'
+            + "".join(rows)
+            + "</table>"
+        )
 
     def _knowledge_candidates_html(self) -> str:
         """Кандидаты единого каталога для режима «Без ИИ» (без влияния на рейтинг)."""

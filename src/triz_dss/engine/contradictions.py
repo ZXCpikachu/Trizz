@@ -9,15 +9,23 @@ from triz_dss.engine.negation import negated_after, negated_tail
 
 _PAIRS = (
     ("жесткий", "гибкий"),
+    ("жесткость", "гибкость"),
     ("горячий", "холодный"),
     ("большой", "маленький"),
     ("прочный", "хрупкий"),
+    ("прочность", "хрупкость"),
     ("твердый", "мягкий"),
+    ("твердость", "мягкость"),
     ("легкий", "тяжелый"),
     ("упругий", "пластичный"),
+    ("упругость", "пластичность"),
     ("открытый", "закрытый"),
 )
 _MODAL = re.compile(r"(?<!не )\bдолж\w*\s+быть\b", re.IGNORECASE)
+_REQUIREMENT = re.compile(
+    r"\b(?:обеспеч\w*|сохран\w*|требу\w*|нужн\w*|необходим\w*)\b",
+    re.IGNORECASE,
+)
 _VERB = (r"(?:повысить|увеличить|улучшить|снизить|уменьшить|сократить|"
          r"устранить|убрать|исключить|сохранить|обеспечить)")
 _TARGET = r"(?P<target>[^,.!?;]{1,120}?)"
@@ -103,7 +111,15 @@ def detect_physical(text: str, lemmatize: Callable[[str], Iterable[str]]) -> lis
     results: list[Contradiction] = []
     for part in re.split(r"[.!?;]+", text):
         part = part.strip()
-        if not part or _MODAL.search(part) is None:
+        if not part:
+            continue
+        # Противоположные свойства признаются только при явной модальности
+        # («должен быть») или явном требовании обеспечить/сохранить оба.
+        explicit_requirement = (
+            _REQUIREMENT.search(part) is not None
+            and re.search(r"\bи\b|\bодновременно\b", part, re.IGNORECASE) is not None
+        )
+        if _MODAL.search(part) is None and not explicit_requirement:
             continue
         lemmas = {lemma.casefold().replace("ё", "е") for lemma in lemmatize(part)}
         if _NEGATION.intersection(lemmas):

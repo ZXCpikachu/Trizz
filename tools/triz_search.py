@@ -213,59 +213,139 @@ def _dot(left: Sequence[float], right: Sequence[float]) -> float:
     return sum(a * b for a, b in zip(left, right, strict=True))
 
 
+_LEXICAL_INDEX_CACHE: dict[str, dict[str, Any]] = {}
+_LEXICAL_CACHE_ORDER: list[str] = []
+_LEXICAL_CACHE_LIMIT = 4
+
+
+def _lexical_fingerprint(cards: list[dict[str, Any]]) -> str:
+    digest = hashlib.sha256()
+    for card in cards:
+        digest.update(str(card.get("id", "")).encode("utf-8"))
+        digest.update(b"\x1f")
+        for item in card.get("fields", []) or []:
+            if not isinstance(item, (list, tuple)) or len(item) < 2:
+                continue
+            digest.update(str(item[0]).encode("utf-8"))
+            digest.update(b"\x1e")
+            digest.update(str(item[1]).encode("utf-8"))
+            digest.update(b"\x1d")
+        digest.update(b"\x1c")
+    return digest.hexdigest()
+
+
+def _prepared_lexical_index(cards: list[dict[str, Any]]) -> dict[str, Any]:
+    """Инвертированный индекс полей один раз на версию каталога."""
+    key = _lexical_fingerprint(cards)
+    cached = _LEXICAL_INDEX_CACHE.get(key)
+    if cached is not None:
+        return cached
+    postings: dict[str, list[tuple[int, int, int]]] = {}
+    field_weights: list[list[int]] = []
+    function_keys: list[frozenset[str]] = []
+    card_ids: list[str] = []
+    for card_index, card in enumerate(cards):
+        weights: list[int] = []
+        for text, weight in card.get("fields", []) or []:
+            tokens = triz_context.tokenize(str(text))
+            if not tokens:
+                continue
+            field_index = len(weights)
+            numeric_weight = int(weight)
+            weights.append(numeric_weight)
+            for token in set(tokens):
+                postings.setdefault(token, []).append(
+                    (card_index, field_index, numeric_weight)
+                )
+        field_weights.append(weights)
+        function_keys.append(
+            frozenset(str(key) for key in card.get("function_keys", []) or [])
+        )
+        card_ids.append(str(card.get("id", "")))
+    index = {
+        "tokens": tuple(sorted(postings)),
+        "postings": {token: tuple(rows) for token, rows in postings.items()},
+        "field_weights": field_weights,
+        "function_keys": function_keys,
+        "card_ids": card_ids,
+    }
+    if len(_LEXICAL_CACHE_ORDER) >= _LEXICAL_CACHE_LIMIT:
+        old = _LEXICAL_CACHE_ORDER.pop(0)
+        _LEXICAL_INDEX_CACHE.pop(old, None)
+    _LEXICAL_INDEX_CACHE[key] = index
+    _LEXICAL_CACHE_ORDER.append(key)
+    return index
+
+
 def lexical_ranking(query: str, cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Лексическое ранжирование по полям карточек с IDF и функциями."""
+    """Лексическое ранжирование по полям карточек с IDF и функциями.
+
+    Инвертированный индекс токенов кэшируется по отпечатку содержимого;
+    запрос не перебирает все слова всех полей базы.
+    """
     terms = triz_context.query_terms(query)
     if not terms or not cards:
         return []
     query_functions = set(engineering_functions.classify_text(query))
-    prepared: list[tuple[dict[str, Any], list[tuple[list[str], int]]]] = []
-    for card in cards:
-        fields: list[tuple[list[str], int]] = []
-        for text, weight in card.get("fields", []):
-            tokens = triz_context.tokenize(str(text))
-            if tokens:
-                fields.append((tokens, int(weight)))
-        prepared.append((card, fields))
-    idf: dict[str, float] = {}
+    index = _prepared_lexical_index(cards)
+    unique_tokens: tuple[str, ...] = index["tokens"]
+    postings: dict[str, tuple[tuple[int, int, int], ...]] = index["postings"]
+    term_hits: list[tuple[str, dict[int, set[int]]]] = []
     for term in terms:
-        document_frequency = sum(
-            1
-            for _card, fields in prepared
-            if any(
-                any(triz_context.tokens_match(term, token) for token in tokens)
-                for tokens, _weight in fields
-            )
-        )
-        idf[term] = math.log((len(prepared) + 1) / (document_frequency + 1)) + 1.0
+        by_card: dict[int, set[int]] = {}
+        for token in unique_tokens:
+            if not triz_context.tokens_match(term, token):
+                continue
+            for card_index, field_index, _weight in postings.get(token, ()):
+                by_card.setdefault(card_index, set()).add(field_index)
+        term_hits.append((term, by_card))
+    idf: dict[str, float] = {}
+    for term, by_card in term_hits:
+        document_frequency = len(by_card)
+        idf[term] = math.log(
+            (len(cards) + 1) / (document_frequency + 1)
+        ) + 1.0
+    scores: dict[int, float] = {}
+    matched_fields: dict[int, set[int]] = {}
+    first_field: dict[int, dict[int, int]] = {}
+    weights_by_card = index["field_weights"]
+    for term_index, (term, by_card) in enumerate(term_hits):
+        term_idf = idf[term]
+        for card_index, field_indexes in by_card.items():
+            weights = weights_by_card[card_index]
+            score = scores.get(card_index, 0.0)
+            for field_index in field_indexes:
+                score += weights[field_index] * term_idf
+            scores[card_index] = score
+            matched_fields.setdefault(card_index, set()).update(field_indexes)
+            first_field.setdefault(card_index, {})[term_index] = min(field_indexes)
+    function_keys = index["function_keys"]
     ranked: list[dict[str, Any]] = []
-    for card, fields in prepared:
-        score = 0.0
-        matched: list[str] = []
-        for tokens, weight in fields:
-            for term in terms:
-                if any(triz_context.tokens_match(term, token) for token in tokens):
-                    score += weight * idf[term]
-                    if term not in matched:
-                        matched.append(term)
-        card_functions = {str(key) for key in card.get("function_keys", [])}
+    for card_index, card in enumerate(cards):
+        score = scores.get(card_index, 0.0)
+        card_functions = function_keys[card_index]
         matched_functions = sorted(query_functions & card_functions)
         if matched_functions:
             score += 2.5 * len(matched_functions)
         if score > 0.0:
+            order = first_field.get(card_index, {})
+            matched = [
+                terms[term_index]
+                for term_index in sorted(order, key=lambda i: (order[i], i))
+            ]
             ranked.append(
                 {
-                    "id": card["id"],
+                    "id": index["card_ids"][card_index],
                     "score": round(score, 6),
                     "matched_terms": matched,
                     "matched_functions": matched_functions,
+                    "matched_fields": len(matched_fields.get(card_index, set())),
                 }
             )
     ranked.sort(key=lambda item: (-item["score"], item["id"]))
     for rank, item in enumerate(ranked, start=1):
         item["rank"] = rank
     return ranked
-
 
 def rrf_fuse(
     rankings: dict[str, Sequence[dict[str, Any]]],

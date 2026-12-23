@@ -35,7 +35,7 @@ MAX_WORKER_LINE = 2_000_000
 MODEL_IDEA_SOURCE = "Идея модели"
 MODEL_IDEA_ID_RE = re.compile(r"^IDEA-\d{3}$")
 MODEL_IDEA_KIND = "idea"
-MAX_AI_ROUNDS = 5
+MAX_AI_ROUNDS = 2
 
 
 class LLMProvider(str, Enum):

@@ -23,7 +23,13 @@ from PySide6.QtWidgets import (
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from triz_dss.infrastructure import knowledge_catalog, knowledge_dedup, knowledge_pack
+from triz_dss.engine import standards
+from triz_dss.infrastructure import (
+    knowledge_catalog,
+    knowledge_dedup,
+    knowledge_pack,
+    knowledge_quality,
+)
 from triz_dss.infrastructure.knowledge_import import (
     apply_package,
     backup_database,
@@ -34,6 +40,7 @@ from triz_dss.infrastructure.knowledge_import import (
     set_card_enabled,
 )
 from triz_dss.infrastructure.models import KnowledgeEntry, KnowledgeHistory
+from triz_dss.ui.background_task import BackgroundTask
 
 
 class KnowledgeManagerDialog(QDialog):
@@ -122,6 +129,11 @@ class KnowledgeManagerDialog(QDialog):
         layout.addLayout(actions)
         self.cards: list[dict[str, Any]] = []
         self._visible_rows: list[dict[str, Any]] = []
+        self._stats_base_text = ""
+        self._duplicates_count: int | None = None
+        self._cards_signature = ""
+        self._duplicates_task = BackgroundTask(self)
+        self._duplicates_task.succeeded.connect(self._duplicates_ready)
         self._refresh()
         if self.db_path is None or not self.db_path.is_file():
             self.import_button.setEnabled(False)
@@ -136,17 +148,72 @@ class KnowledgeManagerDialog(QDialog):
 
     def _refresh(self) -> None:
         self.cards = knowledge_catalog.build_cards(db_path=self.db_path)
+        cards_signature = knowledge_catalog.cards_digest(self.cards)
+        if cards_signature != self._cards_signature:
+            self._cards_signature = cards_signature
+            self._duplicates_count = None
         with Session(self.engine) as session:
             stats = knowledge_statistics(session)
-        self.stats_label.setText(
-            f"Карточек в актуальном каталоге: {len(self.cards)} · "
-            f"записей БД: {stats['knowledge_entries_enabled']} "
-            f"(отключено {stats['knowledge_entries_disabled']}, overrides {stats['overrides']}) · "
-            f"пакетов: {stats['packages']} · правил: {stats['production_rules_enabled']} · "
-            f"шаблонов: {stats['solution_templates_enabled']} · "
-            f"источников: {len(stats['sources'])} · дубликаты: кнопка «Проверить дубликаты»"
+        catalog_stats = knowledge_quality.catalog_statistics(self.cards)
+        levels = catalog_stats["maturity"]
+        wumm = standards.load_standards_structure().summary()
+        db_size_text = "—"
+        if self.db_path is not None and self.db_path.is_file():
+            size_bytes = self.db_path.stat().st_size
+            db_size_text = (
+                f"{size_bytes / (1024 * 1024):.2f} МБ"
+                if size_bytes >= 1024 * 1024
+                else f"{size_bytes / 1024:.1f} КБ"
+            )
+        package_versions = stats.get("package_versions", {})
+        package_versions_text = ", ".join(
+            f"{name} v{version}" for name, version in sorted(package_versions.items())
+        ) or "нет"
+        duplicates_text = (
+            f"потенциальных дубликатов: {self._duplicates_count}"
+            if self._duplicates_count is not None
+            else "потенциальные дубликаты: проверяются в фоне…"
         )
+        self._stats_base_text = (
+            f"Уникальных знаний: {catalog_stats['total']} · "
+            f"методов и механизмов: {catalog_stats['methods_and_mechanisms']} · "
+            f"эффектов: {catalog_stats['kinds'].get('effect', 0)} "
+            f"(справочных: {catalog_stats['reference_effects']}, "
+            f"структурированных: {catalog_stats['structured_effects']}) · "
+            f"WUMM: {wumm['standalone_standards']} стандартов и "
+            f"{wumm['class_and_section_nodes']} классов/подразделов. "
+            f"Зрелость: справочные {levels['reference_only']} · "
+            f"структурированные {levels['structured']} · "
+            f"пригодные к проверке условий {levels['rule_ready']} · "
+            f"экспертно проверенные {levels['expert_verified']}. "
+            f"База SQLite {db_size_text} (схема 0013), пакетов: {stats['packages']} "
+            f"[{package_versions_text}], записей БД: {stats['knowledge_entries_enabled']} "
+            f"(отключено {stats['knowledge_entries_disabled']}, overrides {stats['overrides']}), "
+            f"правил: {stats['production_rules_enabled']}, шаблонов: {stats['solution_templates_enabled']}, "
+            f"источников: {len(stats['sources'])}, {duplicates_text}."
+        )
+        self.stats_label.setText(self._stats_base_text)
         self.refresh_table()
+        if self.db_path is not None and self._duplicates_count is None:
+            cards_snapshot = list(self.cards)
+            self._duplicates_task.start(
+                lambda: len(knowledge_dedup.find_duplicates(cards_snapshot).findings)
+            )
+
+    def _duplicates_ready(self, value: object) -> None:
+        if isinstance(value, int):
+            self._duplicates_count = value
+            if self._stats_base_text:
+                updated = self._stats_base_text.replace(
+                    "потенциальные дубликаты: проверяются в фоне…",
+                    f"потенциальных дубликатов: {value}",
+                )
+                self._stats_base_text = updated
+                self.stats_label.setText(updated)
+
+    def closeEvent(self, event: Any) -> None:
+        self._duplicates_task.cancel()
+        super().closeEvent(event)
 
     def refresh_table(self, *_args: object) -> None:
         query = self.search_edit.text().strip().casefold()
@@ -229,6 +296,10 @@ class KnowledgeManagerDialog(QDialog):
         queries_text = "; ".join(str(item) for item in queries_list[:6])
         lines = [
             f"{card.get('id')} · {card.get('name')} · {card.get('status')}",
+            (
+                f"Зрелость: {knowledge_quality.card_maturity(card)} "
+                f"({knowledge_quality.MATURITY_LABELS[knowledge_quality.card_maturity(card)]})"
+            ),
             f"Источник: {card.get('source')}",
         ]
         summary = str(card.get("summary") or "").strip()
@@ -315,7 +386,10 @@ class KnowledgeManagerDialog(QDialog):
         self._refresh()
 
     def check_duplicates(self) -> None:
+        self._duplicates_task.cancel()
         report = knowledge_dedup.find_duplicates(self.cards)
+        self._duplicates_count = len(report.findings)
+        self._duplicates_ready(self._duplicates_count)
         lines = [
             f"{item.classification}: {item.id_a} ↔ {item.id_b} "
             f"({item.confidence:.2f}) — {'; '.join(item.reasons)}"

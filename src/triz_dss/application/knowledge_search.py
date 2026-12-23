@@ -1,34 +1,64 @@
 """Детерминированный функциональный поиск по знаниям без GPU и интернета.
 
 Использует нормализацию/стемминг, BM25-подобное ранжирование по полям карточки,
-классификацию инженерных функций и (при наличии в сборке SQLite) FTS5 как
-необязательный предфильтр. Результат — кандидаты для проверки, а не
-подтверждение применимости.
+инвертированный индекс (кэшируется по отпечатку содержимого каталога) и
+классификацию инженерных функций. При наличии SQLite FTS5 остаётся доступным
+как отдельная проверка совместимости, но на горячем пути не перестраивается.
+Результат — кандидаты для проверки, а не подтверждение применимости.
 """
 
 from __future__ import annotations
 
+import bisect
+import hashlib
 import math
 import re
 import sqlite3
-from collections import Counter
+from collections import Counter, OrderedDict
 from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 from triz_dss.infrastructure import engineering_functions, knowledge_dedup
 
 _TOKEN_RE = re.compile(r"[A-Za-zА-Яа-яЁё0-9]+")
 
+_FUNCTION_MATCH_BASE = 12.0
+_FUNCTION_COVERAGE_BONUS = 8.0
+
+
+# Служебные и общие глаголы формулировки задачи не несут технического
+# признака: функцию определяют классификатор функций и тип задачи, а поиск
+# должен опираться на объект, параметр, физический процесс и ограничение.
+_SEARCH_STOP_STEMS = frozenset(
+    {
+        "под", "над", "при", "про", "определ", "най", "измер", "замер",
+        "обнаруж", "выяв", "провер", "оцен", "обеспеч", "создат", "сниз",
+        "повыс", "увелич", "уменьш", "устран", "локализ", "диагност",
+        "контролир", "работ", "ограничен", "услови", "задач", "необходим",
+        "требу", "возмож", "должен", "нужно", "использ", "примен", "позвол",
+        "случа", "котор", "этот", "эта", "эти", "его", "ее", "их", "она",
+        "они", "оно", "только", "также", "еще", "уже", "после", "перед",
+        "через", "между", "если", "чем", "когда", "чтобы", "свой", "свои",
+    }
+)
+
 
 def _terms(text: str) -> list[str]:
-    return list(knowledge_dedup.stem_words(text))
+    return [
+        term
+        for term in knowledge_dedup.stem_words(text)
+        if term not in _SEARCH_STOP_STEMS
+    ]
 
 
 def _match(left: str, right: str) -> bool:
     if left == right:
         return True
     shortest = min(len(left), len(right))
-    return shortest >= 3 and (left.startswith(right) or right.startswith(left))
+    # Префиксное совпадение только для достаточно длинных основ: короткая
+    # основа «зон» не должна совпадать с «зонд» (ложное сходство).
+    return shortest >= 4 and (left.startswith(right) or right.startswith(left))
 
 
 def fts5_available() -> bool:
@@ -41,7 +71,11 @@ def fts5_available() -> bool:
 
 
 def _fts5_ids(query: str, cards: Sequence[Mapping[str, Any]]) -> set[str] | None:
-    """Вернуть ID-кандидаты через FTS5 или None, если FTS5 недоступен."""
+    """Вернуть ID-кандидаты через FTS5 или None, если FTS5 недоступен.
+
+    Вспомогательная функция для диагностики/совместимости; основной поиск
+    использует кэшированный инвертированный индекс.
+    """
     query_terms = _terms(query)
     if not query_terms:
         return set()
@@ -80,8 +114,36 @@ def _fts5_ids(query: str, cards: Sequence[Mapping[str, Any]]) -> set[str] | None
         connection.close()
 
 
-def _card_field_tokens(card: Mapping[str, Any]) -> list[tuple[list[str], float]]:
-    fields: list[tuple[list[str], float]] = []
+_FIELD_TOKEN_CACHE: dict[str, tuple[str, tuple[tuple[tuple[str, ...], float], ...]]] = {}
+
+
+def _card_field_signature(card: Mapping[str, Any]) -> str:
+    digest = hashlib.sha256()
+    fields = card.get("fields", []) or []
+    if fields:
+        for item in fields:
+            if isinstance(item, (list, tuple)) and len(item) >= 2:
+                digest.update(str(item[0]).encode("utf-8"))
+                digest.update(b"\x1f")
+                digest.update(str(item[1]).encode("utf-8"))
+                digest.update(b"\x1e")
+    else:
+        for key in ("name", "summary", "text"):
+            digest.update(str(card.get(key) or "").encode("utf-8"))
+            digest.update(b"\x1f")
+    return digest.hexdigest()
+
+
+def _card_field_tokens(
+    card: Mapping[str, Any],
+) -> tuple[tuple[tuple[str, ...], float], ...]:
+    cache_key = str(card.get("id") or "")
+    signature = _card_field_signature(card)
+    if cache_key:
+        cached = _FIELD_TOKEN_CACHE.get(cache_key)
+        if cached is not None and cached[0] == signature:
+            return cached[1]
+    fields: list[tuple[tuple[str, ...], float]] = []
     for item in card.get("fields", []) or []:
         if isinstance(item, (list, tuple)) and len(item) >= 2:
             text, weight = item[0], item[1]
@@ -89,18 +151,133 @@ def _card_field_tokens(card: Mapping[str, Any]) -> list[tuple[list[str], float]]
                 numeric_weight = float(weight)
             except (TypeError, ValueError):
                 numeric_weight = 1.0
-            tokens = _terms(str(text))
+            tokens = tuple(_terms(str(text)))
             if tokens:
                 fields.append((tokens, max(0.1, numeric_weight)))
     if not fields:
-        tokens = _terms(
-            " ".join(
-                str(card.get(key) or "")
-                for key in ("name", "summary", "text")
+        tokens = tuple(
+            _terms(
+                " ".join(
+                    str(card.get(key) or "")
+                    for key in ("name", "summary", "text")
+                )
             )
         )
         fields = [(tokens, 1.0)] if tokens else []
-    return fields
+    frozen = tuple(fields)
+    if cache_key:
+        if len(_FIELD_TOKEN_CACHE) >= 8192:
+            _FIELD_TOKEN_CACHE.clear()
+        _FIELD_TOKEN_CACHE[cache_key] = (signature, frozen)
+    return frozen
+
+
+def _catalog_fingerprint(cards: Sequence[Mapping[str, Any]]) -> str:
+    digest = hashlib.sha256()
+    for card in cards:
+        digest.update(str(card.get("id") or "").encode("utf-8"))
+        digest.update(b"\x1f")
+        digest.update(str(card.get("kind") or "").encode("utf-8"))
+        digest.update(b"\x1f")
+        digest.update(str(card.get("name") or "").encode("utf-8"))
+        digest.update(b"\x1f")
+        for key in card.get("function_keys", []) or []:
+            digest.update(str(key).encode("utf-8"))
+            digest.update(b",")
+        digest.update(b"\x1e")
+        for text, weight in _card_field_tokens(card):
+            digest.update(str(weight).encode("utf-8"))
+            digest.update(b":")
+            digest.update(" ".join(text).encode("utf-8"))
+            digest.update(b"\x1d")
+        digest.update(b"\x1c")
+    return digest.hexdigest()
+
+
+@dataclass(frozen=True)
+class _CatalogIndex:
+    fingerprint: str
+    cards: tuple[Mapping[str, Any], ...]
+    fields: tuple[tuple[tuple[tuple[str, ...], float], ...], ...]
+    function_keys: tuple[frozenset[str], ...]
+    postings: Mapping[str, frozenset[int]]
+    sorted_tokens: tuple[str, ...]
+
+    def candidates_for(self, terms: Sequence[str]) -> set[int]:
+        matched: set[int] = set()
+        tokens = self.sorted_tokens
+        for term in terms:
+            if not term:
+                continue
+            if term in self.postings:
+                matched.update(self.postings[term])
+            if len(term) < 4:
+                continue
+            start = bisect.bisect_left(tokens, term)
+            index = start
+            while index < len(tokens) and tokens[index].startswith(term):
+                matched.update(self.postings[tokens[index]])
+                index += 1
+            # Обратное префиксное совпадение: токен карточки короче запроса.
+            for length in range(4, len(term)):
+                if term[:length] in self.postings:
+                    matched.update(self.postings[term[:length]])
+        return matched
+
+
+_INDEX_CACHE: OrderedDict[str, _CatalogIndex] = OrderedDict()
+_INDEX_CACHE_LIMIT = 4
+
+
+def clear_search_caches() -> None:
+    """Сбросить кэши (для тестов и явной реиндексации после импорта)."""
+    _FIELD_TOKEN_CACHE.clear()
+    _INDEX_CACHE.clear()
+
+
+def _build_index(cards: Sequence[Mapping[str, Any]]) -> _CatalogIndex:
+    fields: list[tuple[tuple[tuple[str, ...], float], ...]] = []
+    function_keys: list[frozenset[str]] = []
+    postings_sets: dict[str, set[int]] = {}
+    for index, card in enumerate(cards):
+        card_fields = _card_field_tokens(card)
+        fields.append(card_fields)
+        function_keys.append(
+            frozenset(str(key) for key in card.get("function_keys", []) or [])
+        )
+        for tokens, _weight in card_fields:
+            for token in set(tokens):
+                postings_sets.setdefault(token, set()).add(index)
+    return _CatalogIndex(
+        fingerprint="",
+        cards=tuple(cards),
+        fields=tuple(fields),
+        function_keys=tuple(function_keys),
+        postings={token: frozenset(ids) for token, ids in postings_sets.items()},
+        sorted_tokens=tuple(sorted(postings_sets)),
+    )
+
+
+def _index_for_cards(cards: Sequence[Mapping[str, Any]]) -> tuple[_CatalogIndex, bool]:
+    fingerprint = _catalog_fingerprint(cards)
+    cached = _INDEX_CACHE.get(fingerprint)
+    if cached is not None:
+        _INDEX_CACHE.move_to_end(fingerprint)
+        return cached, True
+    index = _build_index(cards)
+    index = _CatalogIndex(
+        fingerprint=fingerprint,
+        cards=index.cards,
+        fields=index.fields,
+        function_keys=index.function_keys,
+        postings=index.postings,
+        sorted_tokens=index.sorted_tokens,
+    )
+    _INDEX_CACHE[fingerprint] = index
+    _INDEX_CACHE.move_to_end(fingerprint)
+    while len(_INDEX_CACHE) > _INDEX_CACHE_LIMIT:
+        _INDEX_CACHE.popitem(last=False)
+    return index, False
 
 
 def search_knowledge(
@@ -111,65 +288,98 @@ def search_knowledge(
     kinds: Iterable[str] | None = None,
     use_fts5_prefilter: bool = True,
 ) -> dict[str, Any]:
-    """Найти и ранжировать кандидатов знаний по BM25 и инженерным функциям."""
+    """Найти и ранжировать кандидатов знаний по BM25 и инженерным функциям.
+
+    Индекс строится один раз на отпечаток содержимого каталога; при изменении
+    карточек (импорт, отключение, правка алиасов) отпечаток меняется и индекс
+    перестраивается. Полный перебор базы на каждый запрос не выполняется.
+    """
     query = " ".join(str(query or "").split())
     if not query or limit < 1:
         return {
             "query": query,
             "results": [],
             "query_functions": [],
-            "meta": {"fts5_used": False, "candidates": 0},
-        }
-    kind_filter = set(kinds) if kinds is not None else None
-    filtered = [
-        card
-        for card in cards
-        if card.get("id")
-        and (kind_filter is None or str(card.get("kind")) in kind_filter)
-    ]
-    if not filtered:
-        return {
-            "query": query,
-            "results": [],
-            "query_functions": engineering_functions.classify_text(query),
-            "meta": {"fts5_used": False, "candidates": 0},
+            "meta": {"fts5_used": False, "candidates": 0, "prefilter": "none"},
         }
     query_functions = engineering_functions.classify_text(query)
     query_terms = list(dict.fromkeys(_terms(query)))
-    fts_ids: set[str] | None = None
+    if not query_terms:
+        return {
+            "query": query,
+            "results": [],
+            "query_functions": query_functions,
+            "meta": {"fts5_used": False, "candidates": 0, "prefilter": "inverted_index"},
+        }
+    index, cache_hit = _index_for_cards(cards)
+    kind_filter = set(kinds) if kinds is not None else None
+    allowed_indices = {
+        position
+        for position, card in enumerate(index.cards)
+        if card.get("id")
+        and (kind_filter is None or str(card.get("kind")) in kind_filter)
+    }
+    if not allowed_indices:
+        return {
+            "query": query,
+            "results": [],
+            "query_functions": query_functions,
+            "meta": {
+                "fts5_used": False,
+                "candidates": 0,
+                "prefilter": "inverted_index",
+                "index_cache_hit": cache_hit,
+            },
+        }
     if use_fts5_prefilter:
-        fts_ids = _fts5_ids(query, filtered)
-    pool = (
-        [card for card in filtered if str(card["id"]) in fts_ids]
-        if fts_ids is not None
-        else list(filtered)
+        candidate_indices = index.candidates_for(query_terms) & allowed_indices
+        prefilter = "inverted_index"
+    else:
+        candidate_indices = allowed_indices
+        prefilter = "none"
+    if not candidate_indices:
+        return {
+            "query": query,
+            "results": [],
+            "query_functions": query_functions,
+            "meta": {
+                "fts5_used": False,
+                "fts5_available": fts5_available(),
+                "prefilter": prefilter,
+                "candidates": 0,
+                "query_terms": query_terms,
+                "index_cache_hit": cache_hit,
+                "note": "Совпадений по лексическим признакам нет.",
+            },
+        }
+    pool = sorted(
+        candidate_indices,
+        key=lambda position: str(index.cards[position].get("id") or ""),
     )
-    if not pool:
-        pool = list(filtered)
-
-    prepared: list[tuple[Mapping[str, Any], list[tuple[list[str], float]]]] = [
-        (card, _card_field_tokens(card)) for card in pool
-    ]
-    doc_count = len(prepared)
+    doc_count = len(pool)
     average_len = sum(
-        sum(len(tokens) for tokens, _ in fields) for _, fields in prepared
+        sum(len(tokens) for tokens, _ in index.fields[position])
+        for position in pool
     ) / max(1, doc_count)
     if average_len <= 0:
         average_len = 1.0
 
+    # df считается только по кандидатам, прошедшим предфильтр.
     idf: dict[str, float] = {}
     for term in query_terms:
         df = 0
-        for _card, fields in prepared:
+        for position in pool:
             if any(
                 any(_match(term, token) for token in tokens)
-                for tokens, _weight in fields
+                for tokens, _weight in index.fields[position]
             ):
                 df += 1
         idf[term] = math.log(1.0 + (doc_count - df + 0.5) / (df + 0.5))
 
     ranked: list[dict[str, Any]] = []
-    for card, fields in prepared:
+    for position in pool:
+        card = index.cards[position]
+        fields = index.fields[position]
         score = 0.0
         matched_terms: list[str] = []
         matched_fields = 0
@@ -180,22 +390,25 @@ def search_knowledge(
                 if any(_match(term, token) for token in tokens):
                     tf = sum(1 for token in tokens if _match(term, token))
                     field_matches += 1
-                    # BM25-подобный вклад с насыщением по частоте и длине поля.
                     denominator = tf + 1.2 * (0.25 + 0.75 * doc_length / average_len)
-                    score += weight * idf.get(term, 0.0) * (tf * 2.2 / max(denominator, 0.1))
+                    score += (
+                        weight
+                        * idf.get(term, 0.0)
+                        * (tf * 2.2 / max(denominator, 0.1))
+                    )
                     if term not in matched_terms:
                         matched_terms.append(term)
             if field_matches:
                 matched_fields += 1
-        card_functions = {str(key) for key in card.get("function_keys", [])}
+        card_functions = index.function_keys[position]
         matched_functions = [
             key for key in query_functions if key in card_functions
         ]
         if matched_functions:
-            score += 2.5 * len(matched_functions)
-            score += 0.4 * len(
-                matched_functions
-            )  # приоритет прямого совпадения функции
+            score += _FUNCTION_MATCH_BASE * len(matched_functions)
+            score += _FUNCTION_COVERAGE_BONUS * (
+                len(matched_functions) / max(1, len(query_functions))
+            )
         if score <= 0.0:
             continue
         ranked.append(
@@ -213,7 +426,6 @@ def search_knowledge(
             }
         )
     ranked.sort(key=lambda item: (-item["score"], item["id"]))
-    # Не допускать несколько почти одинаковых названий в верхней выдаче.
     unique: list[dict[str, Any]] = []
     seen_names: set[str] = set()
     for item in ranked:
@@ -229,10 +441,12 @@ def search_knowledge(
         "query_functions": query_functions,
         "results": unique,
         "meta": {
-            "fts5_used": fts_ids is not None,
+            "fts5_used": False,
             "fts5_available": fts5_available() if use_fts5_prefilter else None,
+            "prefilter": prefilter,
             "candidates": len(pool),
             "query_terms": query_terms,
+            "index_cache_hit": cache_hit,
             "note": "Кандидаты требуют проверки применимости и ограничений пользователем.",
         },
     }
@@ -245,8 +459,11 @@ def search_function_coverage(cards: Sequence[Mapping[str, Any]]) -> dict[str, An
         for key in card.get("function_keys", []) or []:
             counts[str(key)] += 1
     all_keys = engineering_functions.function_keys()
+    missing = sorted(set(all_keys) - set(counts))
     return {
         "functions": dict(sorted(counts.items())),
-        "covered": [key for key in all_keys if counts.get(key, 0) > 0],
-        "uncovered": [key for key in all_keys if counts.get(key, 0) == 0],
+        "covered": sorted(counts),
+        "missing": missing,
+        "uncovered": missing,
+        "cards": len(cards),
     }

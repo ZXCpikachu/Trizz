@@ -79,12 +79,16 @@ def _entry_from_card(card: Mapping[str, Any]) -> dict[str, Any]:
     functions = _as_list(record.get("functions") or card.get("functions"))
     function_keys = list(card.get("function_keys") or [])
     if not function_keys:
-        function_keys = engineering_functions.keys_for_actions(functions)
-        for key in engineering_functions.classify_text(
-            " ".join([name, str(record.get("purpose") or ""), str(record.get("summary") or "")])
-        ):
-            if key not in function_keys:
-                function_keys.append(key)
+        function_keys = engineering_functions.keys_for_tags(functions)
+        # Для reference_only текстовые совпадения не создают инженерные
+        # функции: иначе десятки справочных эффектов получают общие «move»/
+        # «separate» и порождают ложные пары «родственных» дубликатов.
+        if not card.get("reference_only") and not record.get("reference_only"):
+            for key in engineering_functions.classify_text(
+                " ".join([name, str(record.get("purpose") or ""), str(record.get("summary") or "")])
+            ):
+                if key not in function_keys:
+                    function_keys.append(key)
     conditions = _as_list(record.get("conditions"))
     if not conditions and original:
         conditions = _as_list(original.get("conditions"))
@@ -475,6 +479,52 @@ def find_duplicates(
                     add(
                         left["id"], right["id"], "related_or_partial", function_overlap,
                         "совпадают функции и область, но названия различаются",
+                    )
+
+    # Одинаковое описание при разных названиях — кандидат в синонимы/варианты
+    # (например, Electrodeposition/Electroplating). Не объединяется автоматически.
+    by_summary: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for entry in normalized:
+        summary_text = normalize_text(entry.get("summary") or "")
+        if len(summary_text) >= 30 and entry.get("kind") != "principle":
+            by_summary[(str(entry.get("kind") or ""), summary_text)].append(entry)
+    for group in by_summary.values():
+        if len(group) < 2:
+            continue
+        for index, left in enumerate(group):
+            for right in group[index + 1 :]:
+                add(
+                    left["id"], right["id"], "possible_synonym", 0.85,
+                    "одинаковое описание при разных названиях; проверить синоним/вариант вручную",
+                )
+
+    # Близкие по префиксу описания с разными названиями: кандидат в синонимы
+    # (например, Electrodeposition/Electroplating), только ручная проверка.
+    by_summary_prefix: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    for entry in normalized:
+        summary_text = normalize_text(entry.get("summary") or "")
+        if len(summary_text) >= 40 and entry.get("kind") != "principle":
+            by_summary_prefix[
+                (str(entry.get("kind") or ""), summary_text[:60])
+            ].append(entry)
+    for group in by_summary_prefix.values():
+        if len(group) < 2:
+            continue
+        for index, left in enumerate(group):
+            for right in group[index + 1 :]:
+                key = tuple(sorted((left["id"], right["id"])))
+                if key in seen_pairs:
+                    continue
+                summary_sim = _ratio(
+                    normalize_text(left.get("summary") or ""),
+                    normalize_text(right.get("summary") or ""),
+                    fast=True,
+                )
+                if summary_sim >= 0.82:
+                    add(
+                        left["id"], right["id"], "possible_synonym", summary_sim,
+                        f"описания совпадают на {summary_sim:.2f} при разных названиях; "
+                        "проверить синоним/вариант вручную",
                     )
 
     # Родственные сущности разных типов: совпадение имён/алиасов, но не дубль.
