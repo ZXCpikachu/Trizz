@@ -58,10 +58,10 @@ PROVIDER_KEY_ENV: dict[str, str] = {
 # Запас на JSON-ответ стадии для облака: локальный лимит рассчитан на Qwen,
 # а DeepSeek без отключённого thinking может потратить весь лимит на рассуждение.
 CLOUD_MIN_MAX_TOKENS: dict[str, int] = {
-    "analysis": 1400,
-    "selection": 1600,
-    "application": 3600,
-    "critique": 5200,
+    "analysis": 3000,
+    "selection": 3000,
+    "application": 5000,
+    "critique": 8000,
 }
 USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
@@ -229,6 +229,9 @@ class ApiChatRunner:
             "max_tokens": max_tokens,
             "temperature": self.temperature,
             "stream": False,
+            # JSON-режим OpenAI-совместимого API: сервис обязан вернуть
+            # валидный JSON-объект, а не поясняющий текст вокруг него.
+            "response_format": {"type": "json_object"},
             # DeepSeek V4.1 Flash по умолчанию может тратить весь max_tokens на
             # reasoning_content и возвращать пустой content с finish_reason=length.
             # Для структурированного JSON-ответа рассуждение отключается.
@@ -342,11 +345,26 @@ class ApiChatRunner:
                 if isinstance(part, dict) and isinstance(part.get("text"), str)
             ]
             content = "\n".join(parts)
+        if first.get("finish_reason") == "length":
+            raise triz_pipeline.LLMError(f"{label}: ответ обрезан по лимиту токенов.")
         if not isinstance(content, str) or not content.strip():
-            if first.get("finish_reason") == "length":
-                raise triz_pipeline.LLMError(f"{label}: ответ обрезан по лимиту токенов.")
             raise triz_pipeline.LLMError(f"{label}: сервис вернул пустой ответ.")
         return content.strip()
+
+    def _request_chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Отправить chat-запрос; при отказе сервиса от response_format повторить без него."""
+        try:
+            return self._request_json(body)
+        except triz_pipeline.LLMError as exc:
+            text = str(exc)
+            if "response_format" in body and (
+                "HTTP 400" in text or "HTTP 422" in text
+            ):
+                fallback = {
+                    key: value for key, value in body.items() if key != "response_format"
+                }
+                return self._request_json(fallback)
+            raise
 
     def __call__(self, prompt: str, stage: str, attempt: int) -> str:
         if self.cancel_event.is_set():
@@ -354,7 +372,7 @@ class ApiChatRunner:
         max_tokens = self._max_tokens_for(stage)
         body = self._body(prompt, max_tokens)
         started = time.monotonic()
-        payload = self._request_json(body)
+        payload = self._request_chat(body)
         answer = self._extract_content(payload, self.label)
         elapsed = round(time.monotonic() - started, 3)
         self.calls.append(

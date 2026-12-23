@@ -232,6 +232,7 @@ def test_go_runner_endpoint_headers_model_prompt_and_stable_session(
         assert call["body"]["model"] == "deepseek-v4.1-flash"
         assert call["body"]["stream"] is False
         assert call["body"]["thinking"] == {"type": "disabled"}
+        assert call["body"]["response_format"] == {"type": "json_object"}
         content = call["body"]["messages"][0]["content"]
         assert "/no_think" not in content
         assert "JSON" in content
@@ -263,6 +264,7 @@ def test_deepseek_runner_uses_own_endpoint_key_and_model() -> None:
     assert call["request"].full_url == "https://api.deepseek.com/chat/completions"
     assert call["body"]["model"] == "deepseek-flash"
     assert call["body"]["thinking"] == {"type": "disabled"}
+    assert call["body"]["response_format"] == {"type": "json_object"}
     assert _header(call["headers"], "Authorization") == "Bearer ds-key-456"
     assert _header(call["headers"], "User-Agent") == triz_api_runner.USER_AGENT
     assert _header(call["headers"], "x-opencode-session") is None
@@ -946,3 +948,46 @@ def test_worker_default_runner_uses_selected_model(tmp_path: Path) -> None:
     runner = session._default_runner(tmp_path / "job")
     assert isinstance(runner, triz_api_runner.ApiChatRunner)
     assert runner.model == "glm-5.3"
+
+
+def test_runner_requests_json_mode_and_falls_back_if_unsupported() -> None:
+    # Если шлюз не принимает response_format (HTTP 400), делается одна попытка без него.
+    calls: list[dict[str, Any]] = []
+
+    def outcome(request: urllib.request.Request, _timeout: float | None) -> FakeResponse:
+        body = json.loads(request.data.decode("utf-8"))
+        calls.append(body)
+        if "response_format" in body:
+            raise _http_error(request.full_url, 400, b"unsupported response_format")
+        return FakeResponse(_ok_payload('{"ok": true}'))
+
+    opener = FakeOpener(outcome)
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "go-key", opener=opener)
+    assert runner(prompt="Верни JSON /no_think", stage="analysis", attempt=1) == '{"ok": true}'
+    assert len(calls) == 2
+    assert calls[0]["response_format"] == {"type": "json_object"}
+    assert "response_format" not in calls[1]
+    assert calls[1]["thinking"] == {"type": "disabled"}
+
+    # Обрезанный даже непустой ответ — явная ошибка лимита, а не «нет JSON».
+    partial = FakeOpener(
+        {
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": '{"facts": ["вода"'},
+                    "finish_reason": "length",
+                }
+            ]
+        }
+    )
+    partial_runner = triz_api_runner.ApiChatRunner("deepseek", "key", opener=partial)
+    with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
+        partial_runner(prompt="x", stage="analysis", attempt=1)
+
+    # Если и повтор без response_format вернул 400, ошибка безопасна и без третьей попытки.
+    bad = FakeOpener(_http_error(triz_api_runner.PROVIDER_ENDPOINTS["deepseek"], 400))
+    bad_runner = triz_api_runner.ApiChatRunner("deepseek", "key", opener=bad)
+    with pytest.raises(triz_pipeline.LLMError, match="HTTP 400"):
+        bad_runner(prompt="x", stage="analysis", attempt=1)
+    assert len(bad.calls) == 2
+    assert "response_format" not in bad.calls[1]["body"]
