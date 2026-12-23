@@ -123,3 +123,97 @@ class LanguageConstruction(Base):
     kind: Mapped[str] = mapped_column(String(32), nullable=False, default="обобщённое")
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+
+
+class KnowledgePackage(Base):
+    """Версионируемый пакет знаний (встроенный или импортированный)."""
+
+    __tablename__ = "knowledge_packages"
+    package_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    title: Mapped[str] = mapped_column(String(300), nullable=False)
+    version: Mapped[str] = mapped_column(String(64), nullable=False)
+    license: Mapped[str] = mapped_column(String(200), nullable=False)
+    source: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    meta: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    imported_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class KnowledgeEntry(Base):
+    """Дополнительная/импортированная карточка знания в актуальном SQLite."""
+
+    __tablename__ = "knowledge_entries"
+    id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(String(300), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    domain: Mapped[str] = mapped_column(String(160), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(40), nullable=False, default="hypothesis")
+    provenance: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    license: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    content_hash: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    origin: Mapped[str] = mapped_column(String(32), nullable=False, default="imported")
+    package_id: Mapped[str | None] = mapped_column(
+        ForeignKey("knowledge_packages.package_id"), nullable=True, index=True
+    )
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class KnowledgeAlias(Base):
+    """Альтернативные названия карточки (включая базовые карточки)."""
+
+    __tablename__ = "knowledge_aliases"
+    __table_args__ = (UniqueConstraint("card_id", "normalized_alias"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    card_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    alias: Mapped[str] = mapped_column(String(300), nullable=False)
+    normalized_alias: Mapped[str] = mapped_column(String(300), nullable=False, index=True)
+    language: Mapped[str] = mapped_column(String(8), nullable=False, default="ru")
+
+
+class KnowledgeLink(Base):
+    """Семантическая связь между карточками (например, method -> mechanism)."""
+
+    __tablename__ = "knowledge_links"
+    __table_args__ = (UniqueConstraint("from_id", "to_id", "relation"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    from_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    to_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    relation: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class KnowledgeHistory(Base):
+    """История импорта, объединения и ручных изменений знаний."""
+
+    __tablename__ = "knowledge_history"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class KnowledgeOverride(Base):
+    """Отключение/правка базовой карточки без изменения исходного JSON."""
+
+    __tablename__ = "knowledge_overrides"
+    card_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    status: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+
+
+class ImportRun(Base):
+    """Журнал предпросмотров и применений импорта пакетов."""
+
+    __tablename__ = "import_runs"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    package_id: Mapped[str] = mapped_column(String(100), nullable=False)
+    checksum: Mapped[str] = mapped_column(String(64), nullable=False)
+    applied: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    summary: Mapped[dict[str, Any]] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)

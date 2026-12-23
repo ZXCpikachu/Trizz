@@ -32,6 +32,13 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT_DIR = PROJECT_ROOT / ".local-ai" / "train" / "dataset"
 WORKBOOK_REL = "src/triz_dss/infrastructure/data/workbook_knowledge.json"
 SEED_REL = "src/triz_dss/infrastructure/seed.py"
+DATASET_VERSION = "2026.12.1"
+DATASET_FORMAT = "messages-jsonl-v1"
+EVAL_SPLIT_POLICY = "task_group_hash_v1"
+# Явное версионируемое исключение контрольного кейса, а не запрет по слову «труба».
+EXPLICIT_RULE_EXCLUSIONS: dict[str, str] = {
+    "R-067": "independent_test_task_control",
+}
 
 SYSTEM_PROMPT = (
     "Ты — помощник по ТРИЗ. По фактам и условию задачи определи номер и точное "
@@ -62,8 +69,9 @@ ANSWER_OR_SOLUTION_FIELDS: tuple[str, ...] = (
     "criterion",
 )
 
-# Тестовая задача про трубу не должна попадать ни в train, ни в eval.
-PIPE_TASK_RE = re.compile(r"труб", re.IGNORECASE)
+# Совместимость имени: регулярное выражение больше не используется для исключения
+# задач. Оставлено пустым, чтобы старые импорты не падали.
+PIPE_TASK_RE = re.compile(r"(?!x)x")
 
 _TRIZ_CONTEXT: Any = None
 
@@ -91,6 +99,17 @@ def _norm_key(text: str) -> str:
 
 def task_group_key(rule: dict[str, Any]) -> str:
     return _norm_key(_clean(rule.get("object")) + " | " + _clean(rule.get("goal")))
+
+
+def semantic_prompt_key(rule: dict[str, Any]) -> str:
+    """Смысловой ключ условия без ID правила, фактов и пути источника."""
+    lines = []
+    for line in format_user_prompt(rule).splitlines():
+        if line.startswith(("Карточка правила:", "Источник:")):
+            continue
+        line = re.sub(r"\b[GF]-\d{3}\b", "", line)
+        lines.append(re.sub(r"[^\w]+", " ", line.casefold().replace("ё", "е")).strip())
+    return " | ".join(" ".join(line.split()) for line in lines if line)
 
 
 def format_user_prompt(rule: dict[str, Any]) -> str:
@@ -147,6 +166,8 @@ def build_examples(
     excluded_invalid: list[str] = []
     duplicates_removed: list[str] = []
     seen_messages: dict[str, str] = {}
+    semantic_seen: dict[str, str] = {}
+    semantic_duplicates: list[str] = []
 
     for rule in sorted(rules, key=lambda item: _clean(item.get("id"))):
         if not isinstance(rule, dict):
@@ -164,7 +185,7 @@ def build_examples(
             continue
 
         task_text = _clean(rule.get("object")) + " " + _clean(rule.get("goal"))
-        if PIPE_TASK_RE.search(task_text):
+        if rule_id in EXPLICIT_RULE_EXCLUSIONS or PIPE_TASK_RE.search(task_text):
             excluded_pipe.append(rule_id)
             continue
 
@@ -188,6 +209,12 @@ def build_examples(
             duplicates_removed.append(rule_id)
             continue
         seen_messages[dedupe_key] = rule_id
+        semantic_key = f"{semantic_prompt_key(rule)} | answer:P-{number:02d}"
+        if semantic_key in semantic_seen:
+            duplicates_removed.append(rule_id)
+            semantic_duplicates.append(rule_id)
+            continue
+        semantic_seen[semantic_key] = rule_id
 
         examples.append(
             {
@@ -209,11 +236,134 @@ def build_examples(
         "rules_total": len(rules),
         "examples": len(examples),
         "excluded_pipe_ids": sorted(excluded_pipe),
+        "excluded_explicit_ids": sorted(excluded_pipe),
+        "exclusion_policy": {
+            "explicit_rule_ids": dict(EXPLICIT_RULE_EXCLUSIONS),
+            "regex_exclusion_used": False,
+            "user_knowledge_included": False,
+            "draft_scores_used": False,
+        },
         "excluded_leakage": sorted(excluded_leakage, key=lambda item: item["id"]),
         "excluded_invalid_ids": sorted(excluded_invalid),
         "duplicates_removed_ids": sorted(duplicates_removed),
+        "semantic_duplicates_removed_ids": sorted(semantic_duplicates),
     }
     return examples, stats
+
+
+def build_auxiliary_examples(
+    catalog: list[dict[str, Any]] | None = None,
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Дополнительные категории примеров из проверенных карточек (не пользовательских)."""
+    if catalog is None:
+        src = str(PROJECT_ROOT / "src")
+        if src not in sys.path:
+            sys.path.insert(0, src)
+        from triz_dss.infrastructure import knowledge_catalog
+
+        catalog = knowledge_catalog.build_static_cards(include_bundled_packs=True)
+    allowed_statuses = {"reviewed", "verified", "curated_public", "source_checked"}
+    by_id = {str(card["id"]): card for card in catalog}
+    records: list[dict[str, Any]] = []
+    counts = {"function_recognition": 0, "effect_matching": 0, "applicability_conditions": 0}
+    seen_messages: set[str] = set()
+
+    def add(category: str, card: dict[str, Any], user: str, answer: str, expected: dict[str, Any]) -> None:
+        messages = [
+            {"role": "system", "content": (
+                "Ты — инженерный помощник TRIZ. Используй только переданные сведения "
+                "каталога, отвечай кратким JSON без выдуманных фактов."
+            )},
+            {"role": "user", "content": user},
+            {"role": "assistant", "content": answer},
+        ]
+        key = "\n".join(
+            f"{m['role']}:{_norm_key(m['content'])}" for m in messages
+        )
+        if key in seen_messages:
+            return
+        seen_messages.add(key)
+        record_id = f"AUX-{category.upper()}-{card['id']}"
+        records.append(
+            {
+                "id": record_id,
+                "rule_id": record_id,
+                "category": category,
+                "task_group": f"aux|{category}|{card['id']}",
+                "source": str(card.get("source") or ""),
+                "expected": expected,
+                "messages": messages,
+            }
+        )
+        counts[category] = counts.get(category, 0) + 1
+
+    for card in catalog:
+        if str(card.get("status") or "") not in allowed_statuses:
+            continue
+        kind = str(card.get("kind") or "")
+        if kind not in {"effect", "method", "mechanism"}:
+            continue
+        record = card.get("record") if isinstance(card.get("record"), dict) else {}
+        function_keys = [str(key) for key in card.get("function_keys", [])]
+        if function_keys:
+            from triz_dss.infrastructure import engineering_functions
+
+            labels = [engineering_functions.function_label(key) for key in function_keys]
+            answer = json.dumps(
+                {"functions": [{"key": k, "label": l} for k, l in zip(function_keys, labels, strict=True)]},
+                ensure_ascii=False, sort_keys=True,
+            )
+            user = (
+                "Определи нормализованные инженерные функции по описанию карточки.\n"
+                f"Название: {card.get('name')}\nОписание: {card.get('summary')}\n"
+                "Верни JSON вида {\"functions\":[{\"key\":\"...\",\"label\":\"...\"}]}."
+            )
+            add("function_recognition", card, user, answer,
+                {"function_keys": function_keys})
+
+        if kind == "method":
+            conditions = [str(item) for item in record.get("conditions", []) if str(item).strip()]
+            contraindications = [
+                str(item) for item in record.get("contraindications", []) if str(item).strip()
+            ]
+            if conditions or contraindications:
+                answer = json.dumps(
+                    {"conditions": conditions, "contraindications": contraindications},
+                    ensure_ascii=False, sort_keys=True,
+                )
+                user = (
+                    "Перечисли условия применимости и противопоказания метода строго по каталогу.\n"
+                    f"Метод: {card.get('name')}\nНазначение: {card.get('summary')}\n"
+                    "Верни JSON с ключами conditions и contraindications."
+                )
+                add("applicability_conditions", card, user, answer,
+                    {"conditions": conditions, "contraindications": contraindications})
+            for link in record.get("links", []) or []:
+                if not isinstance(link, dict) or link.get("relation") not in {"uses_effect", "related_effect"}:
+                    continue
+                target = by_id.get(str(link.get("to")))
+                if target is None or target.get("kind") != "effect":
+                    continue
+                if str(target.get("status") or "") not in allowed_statuses:
+                    continue
+                effect_id_ok = str(target.get("id") or "")
+                if not effect_id_ok:
+                    continue
+                effect_name = str(target.get("name") or "")
+                if not effect_name or effect_name.casefold() in str(card.get("summary") or "").casefold():
+                    continue
+                answer = json.dumps(
+                    {"effect_id": effect_id_ok, "effect_name": effect_name},
+                    ensure_ascii=False, sort_keys=True,
+                )
+                user = (
+                    "Какой физический эффект указан в проверенной связи метода?\n"
+                    f"Метод: {card.get('name')}\nНазначение: {card.get('summary')}\n"
+                    "Верни JSON с effect_id и effect_name."
+                )
+                add("effect_matching", card, user, answer,
+                    {"effect_id": effect_id_ok, "effect_name": effect_name})
+    return records, {"counts": counts, "included": bool(records)}
 
 
 def split_by_task(
@@ -249,10 +399,18 @@ def build_dataset(
     knowledge: dict[str, Any] | None = None,
     eval_ratio: float = 0.2,
     seed: int = 42,
+    *,
+    include_auxiliary: bool = False,
+    catalog: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if knowledge is None:
         knowledge = _load_triz_context().load_knowledge()
     examples, base_stats = build_examples(knowledge)
+    auxiliary_stats: dict[str, Any] = {"enabled": bool(include_auxiliary), "included": False, "counts": {}}
+    if include_auxiliary:
+        auxiliary, auxiliary_stats = build_auxiliary_examples(catalog)
+        auxiliary_stats = {"enabled": True, **auxiliary_stats}
+        examples = [*examples, *auxiliary]
     train, evaluation = split_by_task(examples, eval_ratio=eval_ratio, seed=seed)
     train_groups = {record["task_group"] for record in train}
     eval_groups = {record["task_group"] for record in evaluation}
@@ -260,14 +418,46 @@ def build_dataset(
         raise AssertionError("Task groups must not be shared between train and eval")
 
     def _principles(records: list[dict[str, Any]]) -> list[int]:
-        return sorted({int(record["expected"]["principle_number"]) for record in records})
+        return sorted(
+            {
+                int(record["expected"]["principle_number"])
+                for record in records
+                if isinstance(record.get("expected"), dict)
+                and isinstance(record["expected"].get("principle_number"), int)
+            }
+        )
 
+    def _hash_json(value: Any) -> str:
+        return hashlib.sha256(
+            json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+        ).hexdigest()
+
+    eval_ids = sorted(str(record["rule_id"]) for record in evaluation)
+    eval_group_keys = sorted(str(record["task_group"]) for record in evaluation)
+    eval_manifest = {
+        "policy": EVAL_SPLIT_POLICY,
+        "seed": seed,
+        "eval_ratio": eval_ratio,
+        "eval_groups": eval_group_keys,
+        "eval_record_ids": eval_ids,
+        "eval_sha256": _hash_json(
+            [[record["rule_id"], record["messages"]] for record in evaluation]
+        ),
+    }
     stats: dict[str, Any] = {
         **base_stats,
+        "dataset_version": DATASET_VERSION,
+        "dataset_format": DATASET_FORMAT,
         "source": WORKBOOK_REL,
         "principles_source": SEED_REL,
+        "user_knowledge_included": False,
         "split_seed": seed,
         "eval_ratio": eval_ratio,
+        "eval_split_policy": EVAL_SPLIT_POLICY,
+        "eval_groups_sha256": _hash_json(eval_group_keys),
+        "eval_records_sha256": _hash_json(eval_ids),
+        "eval_manifest": eval_manifest,
+        "auxiliary": auxiliary_stats,
         "train": len(train),
         "eval": len(evaluation),
         "total": len(train) + len(evaluation),
@@ -296,18 +486,50 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", default=str(DEFAULT_OUT_DIR))
     parser.add_argument("--eval-ratio", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--include-auxiliary", action="store_true")
     args = parser.parse_args(argv)
 
-    dataset = build_dataset(eval_ratio=args.eval_ratio, seed=args.seed)
+    dataset = build_dataset(
+        eval_ratio=args.eval_ratio,
+        seed=args.seed,
+        include_auxiliary=args.include_auxiliary,
+    )
     out_dir = Path(args.out_dir)
     train_path = out_dir / "train.jsonl"
     eval_path = out_dir / "eval.jsonl"
     stats_path = out_dir / "stats.json"
+    manifest_path = out_dir / "manifest.json"
     stats = dict(dataset["stats"])
     stats["train_file"] = str(train_path)
     stats["train_sha256"] = write_jsonl(train_path, dataset["train"])
     stats["eval_file"] = str(eval_path)
     stats["eval_sha256"] = write_jsonl(eval_path, dataset["eval"])
+    stats["manifest_file"] = str(manifest_path)
+    manifest = {
+        "dataset_version": stats["dataset_version"],
+        "format": stats["dataset_format"],
+        "source": stats["source"],
+        "principles_source": stats["principles_source"],
+        "user_knowledge_included": False,
+        "draft_scores_used": False,
+        "exclusion_policy": stats["exclusion_policy"],
+        "auxiliary": stats["auxiliary"],
+        "counts": {
+            "train": stats["train"],
+            "eval": stats["eval"],
+            "total": stats["total"],
+        },
+        "hashes": {
+            "train_sha256": stats["train_sha256"],
+            "eval_sha256": stats["eval_sha256"],
+        },
+        "eval_manifest": stats["eval_manifest"],
+    }
+    manifest_path.write_text(
+        json.dumps(manifest, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
     stats_path.write_text(
         json.dumps(stats, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",

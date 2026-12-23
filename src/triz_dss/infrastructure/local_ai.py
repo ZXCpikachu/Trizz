@@ -357,6 +357,7 @@ class LocalAIWorkerProcess(QObject):
         model: str | None = None,
         user_edits: TaskContextEdits | None = None,
         cpu_only: bool = False,
+        knowledge_db: str | None = None,
     ) -> None:
         """Запустить worker с задачей через stdin; при занятости или сбое — исключение."""
         if self._process is not None:
@@ -392,6 +393,7 @@ class LocalAIWorkerProcess(QObject):
                 model=model,
                 user_edits=user_edits,
                 cpu_only=bool(cpu_only) if provider_enum is LLMProvider.local else False,
+                knowledge_db=knowledge_db,
             )
         except ValueError as exc:
             shutil.rmtree(tmp_dir, ignore_errors=True)

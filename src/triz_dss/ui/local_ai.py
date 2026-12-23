@@ -346,11 +346,13 @@ class LocalAITab(QWidget):
         task_card_handler: Callable[[TaskCard], None] | None = None,
         notice_label: QLabel | None = None,
         key_store: CredentialStore | None = None,
+        database_path: str | None = None,
     ) -> None:
         super().__init__(parent)
         self.task_provider = task_provider
         self.edits_provider = edits_provider
         self.task_card_handler = task_card_handler
+        self.database_path = database_path
         self.backend: Any = backend if backend is not None else LocalAIWorkerProcess(parent=self)
         self._key_store = key_store if key_store is not None else CredentialStore()
         self._key_provider = LLMProvider.local
@@ -1495,6 +1497,8 @@ class LocalAITab(QWidget):
                 and not self._hardware_report.cuda_available
             ):
                 kwargs["cpu_only"] = True
+            if self.database_path:
+                kwargs["knowledge_db"] = self.database_path
             if edits is not None:
                 kwargs["user_edits"] = edits
             try:
@@ -1502,7 +1506,7 @@ class LocalAITab(QWidget):
             except TypeError:
                 legacy_kwargs = {
                     key: value for key, value in kwargs.items()
-                    if key not in {"user_edits", "cpu_only"}
+                    if key not in {"user_edits", "cpu_only", "knowledge_db"}
                 }
                 self.backend.start_analysis(request_id, task, **legacy_kwargs)
         except Exception as exc:  # noqa: BLE001 — ошибка запуска показывается понятно

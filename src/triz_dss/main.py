@@ -6,6 +6,7 @@ from copy import deepcopy
 from decimal import Decimal, InvalidOperation
 from functools import partial
 from html import escape
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, Qt, QThreadPool, QUrl
@@ -46,6 +47,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
+from triz_dss.application.knowledge_search import search_knowledge
 from triz_dss.application.local_ai import LLMProvider, TaskCard, TaskContextEdits
 from triz_dss.application.mode_policy import (
     MODE_AI,
@@ -69,10 +71,12 @@ from triz_dss.engine.selection import DEFAULT_THRESHOLD
 from triz_dss.engine.text import analyze
 from triz_dss.engine.workflow import WorkflowResult, reassess, reweight, solve
 from triz_dss.evaluation_dialog import DETAIL_FIELDS, EvaluationDialog
+from triz_dss.infrastructure import knowledge_catalog
 from triz_dss.infrastructure.construction_repository import load_constructions
 from triz_dss.infrastructure.domain_repository import load_domain_terms
 from triz_dss.infrastructure.expert_knowledge import load_expert_knowledge
 from triz_dss.infrastructure.hardware import HardwareReport
+from triz_dss.infrastructure.knowledge_import import knowledge_statistics
 from triz_dss.infrastructure.local_ai import resolve_api_key
 from triz_dss.infrastructure.matrix import lookup_matrix
 from triz_dss.infrastructure.models import Principle
@@ -672,6 +676,11 @@ class MainWindow(QMainWindow):
             edits_provider=self._ai_edits,
             task_card_handler=self._apply_ai_task_card,
             notice_label=self.notice,
+            database_path=(
+                str(self.engine.url.database)
+                if self.engine is not None and self.engine.url.database
+                else None
+            ),
         )
         self.ai_progress_holder.addWidget(self.local_ai.progress_widget)
         self.ai_results_holder.addWidget(self.local_ai.results_widget)
@@ -695,6 +704,20 @@ class MainWindow(QMainWindow):
         knowledge_hint.setObjectName("hint")
         knowledge_hint.setWordWrap(True)
         catalog_layout.addWidget(knowledge_hint)
+        self.knowledge_stats_label = QLabel("")
+        self.knowledge_stats_label.setObjectName("hint")
+        self.knowledge_stats_label.setWordWrap(True)
+        catalog_layout.addWidget(self.knowledge_stats_label)
+        knowledge_tools = QHBoxLayout()
+        knowledge_tools.setSpacing(8)
+        self.knowledge_manage_button = QPushButton("Управление знаниями")
+        self.knowledge_manage_button.setToolTip(
+            "Статистика, поиск, импорт пакетов, дубликаты, резервные копии и история знаний"
+        )
+        self.knowledge_manage_button.clicked.connect(self.open_knowledge_manager)
+        knowledge_tools.addWidget(self.knowledge_manage_button)
+        knowledge_tools.addStretch(1)
+        catalog_layout.addLayout(knowledge_tools)
         constructions_button = QPushButton("Языковые конструкции")
         constructions_button.setEnabled(self.engine is not None)
         constructions_button.clicked.connect(self.edit_constructions)
@@ -794,6 +817,7 @@ class MainWindow(QMainWindow):
         self._install_shortcuts()
         self._apply_mode_ui(True)
         self._update_weights_sum()
+        self._refresh_knowledge_stats()
 
     def _set_status(self, message: str) -> None:
         bar = self.statusBar()
@@ -1336,12 +1360,47 @@ class MainWindow(QMainWindow):
 
     def _dictionary_changed(self) -> None:
         self._refresh_domains()
+        self._refresh_knowledge_stats()
         self._invalidate_results()
         self._clear_custom_questions()
         self._hide_server_questions()
         self.output.clear()
         if self._ai_ui_active():
             self.notice.setText("")
+
+    def _refresh_knowledge_stats(self) -> None:
+        if self.engine is None:
+            self.knowledge_stats_label.setText(
+                "Демо-режим: база данных не подключена; доступны встроенные знания."
+            )
+            return
+        try:
+            with Session(self.engine) as session:
+                stats = knowledge_statistics(session)
+        except SQLAlchemyError:
+            self.knowledge_stats_label.setText("Статистика базы знаний недоступна.")
+            return
+        self.knowledge_stats_label.setText(
+            f"Актуальные знания: карточек {stats['base_cards'] + stats['knowledge_entries_enabled']} · "
+            f"пакетов {stats['packages']} · правил {stats['production_rules_enabled']} · "
+            f"шаблонов {stats['solution_templates_enabled']} · приёмов {stats['principles']} · "
+            f"параметров {stats['parameters']} · ячеек матрицы {stats['matrix_cells']} · "
+            f"лексика {stats['domain_keywords'] + stats['lexical_aliases'] + stats['knowledge_aliases']}"
+        )
+
+    def open_knowledge_manager(self) -> None:
+        if self.engine is None:
+            QMessageBox.information(
+                self, "База знаний",
+                "Управление знаниями доступно при запуске с локальной базой данных.",
+            )
+            return
+        from triz_dss.ui.knowledge_dialog import KnowledgeManagerDialog
+
+        dialog = KnowledgeManagerDialog(self.engine, self)
+        dialog.exec()
+        self._refresh_domains()
+        self._refresh_knowledge_stats()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if not self.import_button.isEnabled() and self.engine is not None:
@@ -2410,7 +2469,65 @@ class MainWindow(QMainWindow):
             parts.append(f"<p>{escape(self.last_matrix_message)}</p>")
         if result.recommendations:
             parts.append("<p>Рекомендации требуют проверки специалистом. Рейтинг не показывает вероятность успеха.</p>")
+        candidates_html = self._knowledge_candidates_html()
+        if candidates_html:
+            parts.append(candidates_html)
         self.output.setHtml("".join(parts))
+
+    def _knowledge_candidates_html(self) -> str:
+        """Кандидаты единого каталога для режима «Без ИИ» (без влияния на рейтинг)."""
+        query = " ".join(
+            [self.input.toPlainText(), self.conflicts, self.overrides["limits"].text()]
+        ).strip()
+        if not query:
+            return ""
+        try:
+            db_path = (
+                Path(self.engine.url.database)
+                if self.engine is not None
+                and self.engine.url.database
+                and Path(self.engine.url.database).is_file()
+                else None
+            )
+            cards = knowledge_catalog.build_cards(db_path=db_path)
+            result = search_knowledge(
+                query, cards, limit=3, kinds=("effect", "method", "mechanism")
+            )
+        except Exception:  # noqa: BLE001 — подсказки каталога не должны ломать расчёт
+            return ""
+        if not result["results"]:
+            return ""
+        kind_labels = {
+            "effect": "физический эффект",
+            "method": "инженерный метод",
+            "mechanism": "физический механизм",
+        }
+        rows: list[str] = []
+        for item in result["results"]:
+            matched_functions = ", ".join(item.get("matched_functions") or []) or "—"
+            matched_terms = ", ".join(item.get("matched_terms") or []) or "—"
+            rows.append(
+                "<tr><td>"
+                f"<b>{escape(item['name'])}</b> "
+                f"<span style=\"color:{COLORS['text_muted']}\">"
+                f"({escape(kind_labels.get(item['kind'], item['kind']))}; "
+                f"статус: {escape(item.get('status') or 'не указан')})</span><br>"
+                f"<span style=\"color:{COLORS['text_secondary']}\">Функции: "
+                f"{escape(matched_functions)}; совпавшие термины: {escape(matched_terms)}. "
+                f"Источник: {escape(item.get('source') or '—')}</span>"
+                "</td></tr>"
+            )
+        return (
+            f'<table width="100%" cellspacing="0" cellpadding="10" '
+            f'style="margin:14px 0 8px 0; background-color:{COLORS["surface_alt"]}; '
+            f'border:1px solid {COLORS["border"]};">'
+            "<tr><td><b>Кандидаты из единого каталога знаний</b> "
+            f'<span style="color:{COLORS["text_secondary"]}">— эвристический '
+            "лексико-функциональный поиск; не входят в рейтинг и требуют ручной проверки "
+            "условий и ограничений.</span></td></tr>"
+            + "".join(rows)
+            + "</table>"
+        )
 
 
 
@@ -2419,6 +2536,7 @@ def initialize_knowledge(engine: Engine) -> None:
     from triz_dss.infrastructure.database import migrate
     from triz_dss.infrastructure.domain_repository import seed_domains
     from triz_dss.infrastructure.expert_knowledge import seed_expert_knowledge
+    from triz_dss.infrastructure.knowledge_import import seed_bundled_knowledge
     from triz_dss.infrastructure.matrix_review import seed_classical_matrix
     from triz_dss.infrastructure.principle_reference import seed_principle_references
     from triz_dss.infrastructure.seed import seed_parameters, seed_principles
@@ -2431,6 +2549,7 @@ def initialize_knowledge(engine: Engine) -> None:
         seed_domains(session)
         seed_classical_matrix(session)
         seed_expert_knowledge(session)
+        seed_bundled_knowledge(session)
         session.commit()
 
 

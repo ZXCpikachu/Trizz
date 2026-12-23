@@ -717,6 +717,7 @@ class AnalyzeRequest(ContractModel):
     model: str | None = Field(default=None, max_length=200)
     user_edits: TaskContextEdits | None = None
     cpu_only: bool = False
+    knowledge_db: str | None = Field(default=None, max_length=1000)
 
     @field_validator("model")
     @classmethod

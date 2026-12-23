@@ -132,7 +132,14 @@ def test_catalog_audit_counts_and_markdown() -> None:
     assert audit["supplement"]["methods"] == 8
     assert audit["supplement"]["mechanisms"] == 8
     assert audit["supplement"]["id_collisions_with_base"] == []
-    assert audit["cards_total"] == 317
+    assert audit["packages"]["entries"] >= 1
+    assert audit["packages"]["id_collisions_with_base"] == []
+    assert audit["cards_total"] == (
+        workbook["count"] + effects["count"] + audit["principles"]["count"]
+        + audit["supplement"]["methods"] + audit["supplement"]["mechanisms"]
+        + audit["packages"]["entries"]
+    )
+    assert audit["cards_total"] >= 335
     markdown = triz_catalog.render_audit_markdown(audit)
     assert "1247" in markdown and "273" in markdown and "(26, 28)" in markdown
     assert "PH-001" in markdown and "kundtsches-staubrohr" in markdown

@@ -1,0 +1,327 @@
+{
+  "version": "2026.12.1",
+  "title": "Независимый контрольный набор инженерных задач (черновая компиляция по публичным источникам)",
+  "notice": "Этот набор не является подтверждённым экспертным эталоном: статус каждой задачи pending_independent_expert. Ответы не программируются в приложении; набор используется для внешней проверки полноты и ограничений.",
+  "tasks": [
+    {
+      "id": "EVAL-MECH-01",
+      "domain": "механика",
+      "task": "Определить наличие усталостной трещины в стальной оси без разборки узла.",
+      "constraints": [
+        "Не разрушать ось",
+        "Доступ к наружной поверхности ограничен"
+      ],
+      "allowed_functions": [
+        "detect_defect",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "M-009",
+        "M-010",
+        "M-011",
+        "M-013",
+        "M-014"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Материал и покрытие оси",
+        "Доступ к поверхности",
+        "Условия нагружения"
+      ],
+      "reference_sources": [
+        {
+          "title": "Ultrasonic testing — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Ultrasonic_testing"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-HYD-01",
+      "domain": "гидравлика",
+      "task": "Определить направление потока воды в закрытой стальной трубе без вскрытия.",
+      "constraints": [
+        "Не вскрывать трубу",
+        "Не вводить трассер внутрь"
+      ],
+      "allowed_functions": [
+        "determine_direction",
+        "determine_speed",
+        "measure"
+      ],
+      "allowed_method_ids": [
+        "PH-001",
+        "PH-003",
+        "PH-004",
+        "PH-006",
+        "M-016"
+      ],
+      "forbidden_method_ids": [
+        "PH-002",
+        "PH-007"
+      ],
+      "required_clarifications": [
+        "Материал и диаметр трубы",
+        "Доступ к наружной поверхности",
+        "Заполненность трубы"
+      ],
+      "reference_sources": [
+        {
+          "title": "Flow measurement — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Flow_measurement"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-THERMO-01",
+      "domain": "термодинамика",
+      "task": "Найти локальный перегрев обмотки электродвигателя под нагрузкой без остановки.",
+      "constraints": [
+        "Не останавливать работу",
+        "Не касаться токоведущих частей"
+      ],
+      "allowed_functions": [
+        "measure",
+        "monitor_state",
+        "detect"
+      ],
+      "allowed_method_ids": [
+        "M-012",
+        "FX-004",
+        "FX-006",
+        "FX-005"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Доступ к корпусу",
+        "Коэффициент излучения поверхности",
+        "Режим нагрузки"
+      ],
+      "reference_sources": [
+        {
+          "title": "Thermography — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Thermography"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-ELEC-01",
+      "domain": "электротехника",
+      "task": "Обнаружить и локализовать повреждение изоляции силового кабеля без полного демонтажа линии.",
+      "constraints": [
+        "Линия должна быть обесточена для безопасного измерения",
+        "Не повреждать изоляцию"
+      ],
+      "allowed_functions": [
+        "detect_defect",
+        "determine_position",
+        "measure"
+      ],
+      "allowed_method_ids": [
+        "M-015",
+        "FX-002"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Длина и тип кабеля",
+        "Скорость распространения сигнала",
+        "Наличие отводов"
+      ],
+      "reference_sources": [
+        {
+          "title": "Time-domain reflectometry — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Time-domain_reflectometry"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-ACOUST-01",
+      "domain": "акустика",
+      "task": "Измерить скорость потока воздуха в вентиляционном канале без установки препятствия в поток.",
+      "constraints": [
+        "Не создавать значимого перепада давления",
+        "Доступ к участку канала"
+      ],
+      "allowed_functions": [
+        "measure",
+        "determine_speed"
+      ],
+      "allowed_method_ids": [
+        "FX-001",
+        "PH-005",
+        "M-016"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Диаметр/сечение канала",
+        "Наличие частиц или пульсаций",
+        "Доступ к окну"
+      ],
+      "reference_sources": [
+        {
+          "title": "Flow measurement — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Flow_measurement"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-OPTICS-01",
+      "domain": "оптика",
+      "task": "Проверить геометрию поверхности детали на отклонения без контакта с ней.",
+      "constraints": [
+        "Не касаться детали",
+        "Поверхность может быть блестящей"
+      ],
+      "allowed_functions": [
+        "measure",
+        "determine_position",
+        "detect_defect"
+      ],
+      "allowed_method_ids": [
+        "M-014",
+        "FX-009"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Шероховатость и отражательная способность",
+        "Требуемая точность",
+        "Рабочая дистанция"
+      ],
+      "reference_sources": [
+        {
+          "title": "3D scanning — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/3D_scanning"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-MAT-01",
+      "domain": "материаловедение",
+      "task": "Оценить распределение механических напряжений в прозрачной детали из органического стекла без разрушения.",
+      "constraints": [
+        "Не разрушать деталь",
+        "Нужна количественная или сравнительная оценка"
+      ],
+      "allowed_functions": [
+        "measure",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "M-014",
+        "FX-009"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Прозрачность и толщина",
+        "Тип полярископа",
+        "Условия нагружения"
+      ],
+      "reference_sources": [
+        {
+          "title": "Photoelasticity — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Photoelasticity"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-METRO-01",
+      "domain": "метрология",
+      "task": "Измерить температуру небольшой зоны нагрева с малой тепловой инерцией.",
+      "constraints": [
+        "Минимально влиять на температуру объекта",
+        "Рабочий диапазон до 250 °C"
+      ],
+      "allowed_functions": [
+        "measure"
+      ],
+      "allowed_method_ids": [
+        "FX-004",
+        "FX-006",
+        "M-012"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Размер зоны",
+        "Требуемая точность",
+        "Допустимый контакт"
+      ],
+      "reference_sources": [
+        {
+          "title": "Resistance thermometer — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Resistance_thermometer"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-MFG-01",
+      "domain": "производство",
+      "task": "Выявить дефект поверхности металлической детали на конвейере без остановки линии.",
+      "constraints": [
+        "Деталь движется",
+        "Не разрушать деталь"
+      ],
+      "allowed_functions": [
+        "detect_defect",
+        "monitor_state"
+      ],
+      "allowed_method_ids": [
+        "M-010",
+        "M-012",
+        "M-014"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Скорость конвейера",
+        "Материал детали",
+        "Тип дефектов"
+      ],
+      "reference_sources": [
+        {
+          "title": "Eddy-current testing — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Eddy-current_testing"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    },
+    {
+      "id": "EVAL-AUTO-01",
+      "domain": "автоматизация",
+      "task": "Обнаружить начало кавитации в насосе по сигналам датчиков без разборки.",
+      "constraints": [
+        "Насос в работе",
+        "Доступ к корпусу и трубопроводу"
+      ],
+      "allowed_functions": [
+        "detect",
+        "monitor_state",
+        "detect_defect"
+      ],
+      "allowed_method_ids": [
+        "M-011",
+        "M-013",
+        "M-016",
+        "FX-003"
+      ],
+      "forbidden_method_ids": [],
+      "required_clarifications": [
+        "Режим насоса",
+        "Точки установки датчиков",
+        "Уровень фонового шума"
+      ],
+      "reference_sources": [
+        {
+          "title": "Acoustic emission — Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Acoustic_emission"
+        }
+      ],
+      "expert_review_status": "pending_independent_expert"
+    }
+  ]
+}

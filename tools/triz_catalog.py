@@ -24,6 +24,14 @@ if str(TOOLS_DIR) not in sys.path:
 import triz_context
 
 PROJECT_ROOT = TOOLS_DIR.parent
+if str(PROJECT_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT / "src"))
+
+from triz_dss.infrastructure import (
+    knowledge_catalog,
+    knowledge_pack,
+)
+
 DATA_DIR = PROJECT_ROOT / "src" / "triz_dss" / "infrastructure" / "data"
 SUPPLEMENT_PATH = TOOLS_DIR / "data" / "triz_supplement.json"
 MATRIX_AGREED_PATH = DATA_DIR / "matrix_agreed.json"
@@ -210,8 +218,15 @@ def _supplement_text(item: dict[str, Any]) -> str:
 def build_cards(
     knowledge: dict[str, Any] | None = None,
     supplement: dict[str, Any] | None = None,
+    *,
+    db_path: Path | None = None,
+    include_bundled_packs: bool = True,
 ) -> list[dict[str, Any]]:
     """Собрать единый список карточек всех типов для поиска и выдачи модели."""
+    if knowledge is None and supplement is None:
+        return knowledge_catalog.build_cards(
+            db_path=db_path, include_bundled_packs=include_bundled_packs
+        )
     knowledge = knowledge if knowledge is not None else load_base_knowledge()
     supplement = supplement if supplement is not None else load_supplement()
     principles: tuple[str, ...] = knowledge["principles"]
@@ -383,13 +398,27 @@ def card_prompt_text(card: dict[str, Any], max_chars: int = 1000) -> str:
                 f"Кратко: {_clean(record.get('summary'))}",
                 f"Вопрос применимости: {_clean(record.get('question'))}",
                 f"Функции: {', '.join(_as_text_list(record.get('functions'))) or 'не указаны'}",
-                f"Оригинал: {_clean(original.get('name'))}. {_clean(original.get('description'))}",
-                (f"Условия/ограничения оригинала: условия: "
-                f"{_clean(original.get('conditions')) or 'не указаны'}; ограничения: "
-                f"{_clean(original.get('limits')) or 'не указаны'}; побочные эффекты: "
-                f"{_clean(original.get('sideEffects')) or 'не указаны'}"),
             ]
         )
+        if original:
+            lines.extend(
+                [
+                    f"Оригинал: {_clean(original.get('name'))}. {_clean(original.get('description'))}",
+                    (f"Условия/ограничения оригинала: условия: "
+                    f"{_clean(original.get('conditions')) or 'не указаны'}; ограничения: "
+                    f"{_clean(original.get('limits')) or 'не указаны'}; побочные эффекты: "
+                    f"{_clean(original.get('sideEffects')) or 'не указаны'}"),
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "Условия применимости: " + "; ".join(record.get("conditions", [])),
+                    "Противопоказания: " + "; ".join(record.get("contraindications", [])),
+                    "Шаги: " + "; ".join(record.get("steps", [])),
+                    "Проверка: " + "; ".join(record.get("check", [])),
+                ]
+            )
     elif card["kind"] == "principle":
         from triz_strategy import principle_text
 
@@ -567,6 +596,17 @@ def audit_catalog(
     supplement_domains = Counter(
         item["domain"] for item in supplement["mechanisms"]
     )
+    bundled_packages = knowledge_pack.load_bundled_packages()
+    pack_entries = [
+        entry for package in bundled_packages for entry in package.entries
+    ]
+    pack_kinds = Counter(entry["kind"] for entry in pack_entries)
+    pack_ids = [entry["id"] for entry in pack_entries]
+    pack_collisions = sorted(
+        set(pack_ids)
+        & (set(rule_ids) | set(effect_ids) | {f"P-{index:02d}" for index in range(1, 41)}
+           | set(supplement_ids))
+    )
 
     return {
         "effects": {
@@ -632,7 +672,19 @@ def audit_catalog(
             "sources": _url_audit(supplement_sources),
             "id_collisions_with_base": sorted(set(supplement_ids) & base_ids),
         },
-        "cards_total": len(rules) + len(effects) + len(principles) + len(supplement_ids),
+        "packages": {
+            "count": len(bundled_packages),
+            "entries": len(pack_entries),
+            "kinds": dict(sorted(pack_kinds.items())),
+            "ids": sorted(pack_ids),
+            "unique_ids": len(set(pack_ids)),
+            "id_collisions_with_base": pack_collisions,
+            "metadata": [package.metadata() for package in bundled_packages],
+        },
+        "cards_total": (
+            len(rules) + len(effects) + len(principles) + len(supplement_ids)
+            + len(pack_entries)
+        ),
     }
 
 
@@ -669,6 +721,9 @@ def render_audit_markdown(audit: dict[str, Any], date_label: str = "21.12.2026")
         f"M-001…M-008 |"),
         (f"| Механизмы `triz_supplement.json` | {supplement['mechanisms']} | {supplement['mechanisms']} | "
         f"PH-001…PH-008 |"),
+        (f"| Пакеты `knowledge_packs/*.json` | {audit['packages']['entries']} | "
+        f"{audit['packages']['unique_ids']} | "
+        f"{', '.join(audit['packages']['kinds']) or 'нет'} |"),
         f"| **Всего карточек для поиска** | **{audit['cards_total']}** | | |",
         "",
         "## Пропуски, дубли и ссылки",

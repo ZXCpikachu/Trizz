@@ -1,0 +1,32 @@
+{
+  "version": "2026.12.1",
+  "description": "Нормализованная классификация инженерных функций с русскими и английскими синонимами. Используется детерминированным поиском и RAG-каталогом.",
+  "functions": [
+    {"key": "measure", "label": "Измерить", "actions": ["measure"], "aliases": ["измерять", "измерение", "замер", "замерить", "определить величину", "контроль величины", "measure", "measurement", "metering"]},
+    {"key": "detect", "label": "Обнаружить", "actions": ["detect"], "aliases": ["обнаруживать", "обнаружение", "выявить", "выявление", "зафиксировать", "детектировать", "detection", "detect"]},
+    {"key": "determine_direction", "label": "Определить направление", "actions": ["measure"], "aliases": ["направление потока", "направление течения", "направление движения", "знак потока", "flow direction", "direction", "determine direction"]},
+    {"key": "determine_position", "label": "Определить положение", "actions": ["measure"], "aliases": ["местоположение", "координата", "позиция", "локализовать", "найти положение", "position", "locate", "localization"]},
+    {"key": "determine_speed", "label": "Определить скорость", "actions": ["measure"], "aliases": ["скорость потока", "скорость движения", "расход", "velocity", "speed", "flow rate"]},
+    {"key": "move", "label": "Переместить", "actions": ["move"], "aliases": ["перемещение", "перемещать", "транспортировать", "подать", "перекачать", "move", "transport", "convey"]},
+    {"key": "hold", "label": "Удержать", "actions": ["hold"], "aliases": ["удерживать", "удержание", "фиксировать", "фиксация", "hold", "retain", "clamp"]},
+    {"key": "separate", "label": "Разделить", "actions": ["separate"], "aliases": ["разделять", "разделение", "отделить", "отделение", "сепарация", "фильтровать", "separate", "separation", "split"]},
+    {"key": "join", "label": "Соединить", "actions": ["join"], "aliases": ["соединять", "соединение", "скрепить", "монтаж", "join", "connect", "assembly"]},
+    {"key": "heat", "label": "Нагреть", "actions": ["heat"], "aliases": ["нагревать", "нагревание", "подогрев", "нагрев", "heat", "heating"]},
+    {"key": "cool", "label": "Охладить", "actions": ["cool"], "aliases": ["охлаждать", "охлаждение", "отвод тепла", "теплоотвод", "cool", "cooling"]},
+    {"key": "convert_energy", "label": "Преобразовать энергию", "actions": ["convert_energy"], "aliases": ["преобразование энергии", "генерация", "электрическая энергия", "convert energy", "energy conversion", "generate"]},
+    {"key": "transmit_signal", "label": "Передать сигнал", "actions": ["transmit_signal"], "aliases": ["передача сигнала", "сигнал", "связь", "модуляция", "signal", "transmit", "communication"]},
+    {"key": "reduce_friction", "label": "Уменьшить трение", "actions": ["reduce_friction"], "aliases": ["снизить трение", "уменьшение трения", "износ", "смазка", "friction reduction", "wear"]},
+    {"key": "increase_strength", "label": "Увеличить прочность", "actions": ["increase_strength"], "aliases": ["прочность", "упрочнение", "жёсткость", "strength", "reinforce", "stiffness"]},
+    {"key": "compensate_impact", "label": "Компенсировать воздействие", "actions": ["compensate_impact"], "aliases": ["компенсация", "компенсировать", "уравновесить", "парировать", "compensate", "compensation", "counteract"]},
+    {"key": "prevent_damage", "label": "Предотвратить повреждение", "actions": ["prevent_damage"], "aliases": ["защита от повреждения", "предотвратить поломку", "без повреждения", "не повредить", "prevent damage", "damage prevention", "protect"]},
+    {"key": "monitor_state", "label": "Контролировать состояние", "actions": ["monitor_state"], "aliases": ["мониторинг", "контроль состояния", "диагностика состояния", "наблюдение", "monitor", "condition monitoring"]},
+    {"key": "detect_defect", "label": "Обнаружить дефект", "actions": ["detect", "detect_defect"], "aliases": ["дефектоскопия", "неразрушающий контроль", "ндк", "ndt", "неисправность", "трещина", "поиск дефектов", "defect detection", "flaw detection"]},
+    {"key": "classify", "label": "Классифицировать", "actions": ["orient"], "aliases": ["сортировать", "сортировка", "разделить по типам", "классификация", "classify", "sorting"]},
+    {"key": "mix", "label": "Смешать", "actions": ["mix"], "aliases": ["перемешать", "перемешивание", "смешивание", "mix", "stir"]},
+    {"key": "orient", "label": "Ориентировать", "actions": ["orient"], "aliases": ["ориентация", "повернуть", "выровнять", "orient", "alignment"]},
+    {"key": "vibrate", "label": "Вызвать колебания", "actions": ["vibrate"], "aliases": ["колебания", "вибрация", "вибрировать", "ультразвук", "vibrate", "oscillation", "vibration"]},
+    {"key": "seal", "label": "Уплотнить", "actions": ["seal"], "aliases": ["герметичность", "герметизировать", "уплотнение", "утечка", "seal", "leak"]},
+    {"key": "dose", "label": "Дозировать", "actions": ["dose"], "aliases": ["дозирование", "порция", "расход вещества", "dose", "dosing"]},
+    {"key": "filter", "label": "Отфильтровать", "actions": ["separate"], "aliases": ["фильтрация", "очистка", "удалить примеси", "filter", "filtration"]}
+  ]
+}

@@ -727,7 +727,17 @@ class WorkerSession:
         return [grouped[method_id] for method_id in order]
 
     def _execute(self, tmp_dir: Path, started: float) -> None:
-        cards = self.cards if self.cards is not None else triz_catalog.build_cards()
+        if self.cards is not None:
+            cards = self.cards
+        elif self.request.knowledge_db:
+            try:
+                cards = triz_catalog.build_cards(
+                    db_path=Path(self.request.knowledge_db)
+                )
+            except Exception:  # noqa: BLE001 — повреждённая БД не должна скрывать базовый каталог
+                cards = triz_catalog.build_cards()
+        else:
+            cards = triz_catalog.build_cards()
         cards_by_id = triz_catalog.cards_by_id(cards)
         runner = self._runner_factory(tmp_dir)
         self.runner = runner

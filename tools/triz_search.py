@@ -33,6 +33,8 @@ if str(TOOLS_DIR) not in sys.path:
 import triz_catalog
 import triz_context
 
+from triz_dss.infrastructure import engineering_functions
+
 PROJECT_ROOT = TOOLS_DIR.parent
 DEFAULT_MODEL_DIR = PROJECT_ROOT / ".local-ai" / "rag" / "models" / "multilingual-e5-small"
 DEFAULT_CACHE_DIR = PROJECT_ROOT / ".local-ai" / "rag" / "cache"
@@ -212,10 +214,11 @@ def _dot(left: Sequence[float], right: Sequence[float]) -> float:
 
 
 def lexical_ranking(query: str, cards: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Лексическое ранжирование по полям карточек с IDF (как в triz_context)."""
+    """Лексическое ранжирование по полям карточек с IDF и функциями."""
     terms = triz_context.query_terms(query)
     if not terms or not cards:
         return []
+    query_functions = set(engineering_functions.classify_text(query))
     prepared: list[tuple[dict[str, Any], list[tuple[list[str], int]]]] = []
     for card in cards:
         fields: list[tuple[list[str], int]] = []
@@ -245,12 +248,17 @@ def lexical_ranking(query: str, cards: list[dict[str, Any]]) -> list[dict[str, A
                     score += weight * idf[term]
                     if term not in matched:
                         matched.append(term)
+        card_functions = {str(key) for key in card.get("function_keys", [])}
+        matched_functions = sorted(query_functions & card_functions)
+        if matched_functions:
+            score += 2.5 * len(matched_functions)
         if score > 0.0:
             ranked.append(
                 {
                     "id": card["id"],
                     "score": round(score, 6),
                     "matched_terms": matched,
+                    "matched_functions": matched_functions,
                 }
             )
     ranked.sort(key=lambda item: (-item["score"], item["id"]))
