@@ -1028,3 +1028,43 @@ def test_contract_stage_meta_per_item_limits_and_aggregates() -> None:
     data["critique_dropped"] = 0
     with pytest.raises(ValueError):
         LocalAIResult.model_validate(data)
+
+
+def test_critique_batch_splits_to_single_on_output_limit_error(tmp_path: Path) -> None:
+    ids = ["IDEA-001", "PH-001"]
+    selection, selected_cards, card_map = _mixed_selection(ids)
+    applications = {
+        "applications": [_app_item(card_id) for card_id in ids]
+    }
+    attempts: list[list[str]] = []
+
+    def critique_handler(_prompt: str, group_ids: list[str], _attempt: int) -> Any:
+        attempts.append(group_ids)
+        if len(group_ids) > 1:
+            raise triz_pipeline.LLMError(
+                "OpenCode Go: ответ обрезан по лимиту токенов."
+            )
+        return {"critiques": [_crit_item(card_id) for card_id in group_ids]}
+
+    runner = BatchRunner(
+        lambda _prompt, group_ids, _attempt: {
+            "applications": [_app_item(card_id) for card_id in group_ids]
+        },
+        critique_handler,
+    )
+    critiques, meta = triz_pipeline.run_critique_stage(
+        TASK_TEXT,
+        ANALYSIS,
+        selected_cards,
+        selection,
+        applications,
+        card_map,
+        runner,
+        tmp_path,
+        allow_partial=True,
+    )
+    assert [item["id"] for item in critiques["critiques"]] == ids
+    assert attempts == [["IDEA-001", "PH-001"], ["IDEA-001"], ["PH-001"]]
+    assert meta["attempts"] >= 1
+    assert meta["total_attempts"] == 2
+    assert meta["batches"] == 2

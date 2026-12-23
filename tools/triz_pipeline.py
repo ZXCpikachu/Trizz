@@ -3326,6 +3326,13 @@ def _run_batched_stage(
                 artifact_prefix=f"group-{group_index}-compact",
                 attempt=1,
             )
+        except StageError as exc:
+            # Облачный лимит вывода: уменьшаем пакет до одного ID и повторяем,
+            # не поднимая лимит выше заданного пользователем.
+            if len(group_ids) > 1 and "ответ обрезан по лимиту токенов" in str(exc):
+                groups[index : index + 1] = [[item_id] for item_id in group_ids]
+                continue
+            raise
         batches += 1
         total_attempts += 1
         elapsed_total += elapsed
