@@ -245,8 +245,30 @@ QPushButton[variant="danger"]:hover {{ background: #fecaca; }}
 QPushButton:focus {{ border-color: {c['focus']}; }}
 QPushButton:disabled {{ background: {c['disabled_bg']}; color: {c['disabled_text']};
                         border-color: transparent; }}
-QCheckBox, QRadioButton {{ spacing: 6px; color: {c['text']}; }}
+QCheckBox, QRadioButton {{ spacing: 7px; color: {c['text']}; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {c['disabled_text']}; }}
+QCheckBox::indicator, QRadioButton::indicator {{ width: 16px; height: 16px; }}
+QCheckBox::indicator {{
+    background: {c['surface']}; border: 1.5px solid {c['border_strong']};
+    border-radius: 4px;
+}}
+QCheckBox::indicator:hover {{ border-color: {c['primary']}; }}
+QCheckBox::indicator:checked {{
+    background: {c['primary']}; border-color: {c['primary']};
+    image: url("__CHECK__");
+}}
+QCheckBox::indicator:checked:hover {{ background: {c['primary_hover']};
+                                     border-color: {c['primary_hover']}; }}
+QCheckBox::indicator:disabled {{ background: {c['disabled_bg']};
+                                 border-color: {c['border']}; }}
+QCheckBox::indicator:checked:disabled {{ background: #9db4c0; border-color: #9db4c0;
+                                        image: url("__CHECK__"); }}
+QRadioButton::indicator {{
+    background: transparent; border: none;
+    image: url("__RADIO_OFF__");
+}}
+QRadioButton::indicator:checked {{ image: url("__RADIO_ON__"); }}
+QRadioButton::indicator:disabled {{ image: url("__RADIO_OFF_DISABLED__"); }}
 
 /* ---------- Вкладки ---------- */
 QTabWidget {{ background: transparent; }}
@@ -311,7 +333,12 @@ QProgressBar::chunk {{ background: {c['primary']}; border-radius: {RADIUS['sm']}
 
 STYLE = (build_stylesheet()
          .replace("__CHEVRON_DOWN__", (_ICONS / "chevron-down.svg").as_posix())
-         .replace("__CHEVRON_UP__", (_ICONS / "chevron-up.svg").as_posix()))
+         .replace("__CHEVRON_UP__", (_ICONS / "chevron-up.svg").as_posix())
+         .replace("__CHECK__", (_ICONS / "check.svg").as_posix())
+         .replace("__RADIO_OFF__", (_ICONS / "radio-unchecked.svg").as_posix())
+         .replace("__RADIO_ON__", (_ICONS / "radio-checked.svg").as_posix())
+         .replace("__RADIO_OFF_DISABLED__",
+                  (_ICONS / "radio-unchecked-disabled.svg").as_posix()))
 
 
 def apply_theme(app: object) -> None:

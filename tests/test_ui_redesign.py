@@ -244,8 +244,13 @@ def test_design_system_is_centralized_and_cross_platform() -> None:
         "#hardwareSummary",
         "#methodBrief",
         "QPushButton#primary",
+        "QCheckBox::indicator",
+        "QCheckBox::indicator:checked",
+        "QRadioButton::indicator:checked",
     ):
         assert selector in STYLE
+    assert "check.svg" in STYLE
+    assert "radio-checked.svg" in STYLE
     assert COLORS["primary"] in STYLE
     assert COLORS["green"] in STYLE and COLORS["yellow"] in STYLE and COLORS["red"] in STYLE
 
