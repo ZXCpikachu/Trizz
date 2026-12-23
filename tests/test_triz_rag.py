@@ -297,7 +297,14 @@ def test_extract_json_object_variants() -> None:
         "a": {"b": [1, 2]}
     }
     assert triz_pipeline.extract_json_object('Вот ответ: {"ok": true} — конец') == {"ok": True}
-    with pytest.raises(triz_pipeline.ValidationError):
+    assert triz_pipeline.extract_json_object('{"a": 1,}') == {"a": 1}
+    assert triz_pipeline.extract_json_object('{"a": "строка\nпродолжение"}') == {
+        "a": "строка\nпродолжение"
+    }
+    assert triz_pipeline.extract_json_object(json.dumps('{"a": {"b": 2}}')) == {
+        "a": {"b": 2}
+    }
+    with pytest.raises(triz_pipeline.ValidationError, match="длина ответа"):
         triz_pipeline.extract_json_object("без json")
     with pytest.raises(triz_pipeline.ValidationError):
         triz_pipeline.extract_json_object("")

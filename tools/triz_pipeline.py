@@ -854,6 +854,35 @@ class LlamaCliRunner:
         return answer
 
 
+def _strip_trailing_commas(text: str) -> str:
+    """Убрать запятые перед закрывающими }/] вне строк (типичная ошибка модели)."""
+    chars: list[str] = []
+    in_string = False
+    escaped = False
+    for index, char in enumerate(text):
+        if in_string:
+            chars.append(char)
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+            continue
+        if char == '"':
+            in_string = True
+            chars.append(char)
+            continue
+        if char == ",":
+            next_index = index + 1
+            while next_index < len(text) and text[next_index] in " \t\r\n":
+                next_index += 1
+            if next_index < len(text) and text[next_index] in "}]":
+                continue
+        chars.append(char)
+    return "".join(chars)
+
+
 def extract_json_object(text: str) -> dict[str, Any]:
     """Извлечь первый корректный JSON-объект из ответа модели."""
     if not isinstance(text, str) or not text.strip():
@@ -861,16 +890,36 @@ def extract_json_object(text: str) -> dict[str, Any]:
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```[a-zA-Z0-9_-]*\s*", "", cleaned)
-        cleaned = re.sub(r"\s*```\s*$", "", cleaned)
-    decoder = json.JSONDecoder()
-    for match in re.finditer(r"\{", cleaned):
+    cleaned = re.sub(r"\s*```\s*$", "", cleaned)
+    if (
+        len(cleaned) >= 2
+        and cleaned[0] == '"'
+        and cleaned[-1] == '"'
+    ):
         try:
-            value, _end = decoder.raw_decode(cleaned, match.start())
+            nested = json.loads(cleaned)
         except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict):
-            return value
-    raise ValidationError("в ответе не найден корректный JSON-объект")
+            pass
+        else:
+            if isinstance(nested, str) and nested.strip() != cleaned.strip():
+                return extract_json_object(nested)
+    candidates = (cleaned, _strip_trailing_commas(cleaned))
+    for candidate in candidates:
+        for strict in (True, False):
+            decoder = json.JSONDecoder(strict=strict)
+            for match in re.finditer(r"\{", candidate):
+                try:
+                    value, _end = decoder.raw_decode(candidate, match.start())
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(value, dict):
+                    return value
+    has_brace = "{" in cleaned
+    raise ValidationError(
+        "в ответе не найден корректный JSON-объект "
+        f"(длина ответа: {len(cleaned)}; открывающая скобка: "
+        f"{'есть' if has_brace else 'нет'})"
+    )
 
 
 def _stage_object(raw: str, stage: str) -> dict[str, Any]:
