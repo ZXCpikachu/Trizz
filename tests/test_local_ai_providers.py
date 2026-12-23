@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import socket
 import sys
 import threading
 import time
@@ -312,6 +313,89 @@ def test_safe_http_errors_do_not_echo_secret_or_body(status: int, expected: str)
     assert "SECRET_KEY_XYZ" not in message
     assert "PRIVATE_BODY" not in message
     assert "секретный текст" not in message
+    assert len(opener.calls) == 1
+
+
+def test_runner_retries_transient_network_error_then_succeeds() -> None:
+    calls = 0
+
+    def outcome(_request: urllib.request.Request, _timeout: float | None) -> FakeResponse:
+        nonlocal calls
+        calls += 1
+        if calls <= 2:
+            raise urllib.error.URLError(ConnectionResetError("connection reset"))
+        return FakeResponse(_ok_payload('{"ok": true}'))
+
+    opener = FakeOpener(outcome)
+    runner = triz_api_runner.ApiChatRunner(
+        "opencode_go",
+        "retry-key",
+        timeout=5,
+        opener=opener,
+        retry_delay=0,
+    )
+    assert runner(
+        prompt="Верни JSON /no_think", stage="application", attempt=1
+    ) == '{"ok": true}'
+    assert calls == 3
+    assert len(opener.calls) == 3
+    assert runner.calls[0]["network_retries"] == 2
+    assert "retry-key" not in json.dumps(runner.calls)
+
+
+def test_runner_persistent_network_error_is_clear_and_bounded() -> None:
+    opener = FakeOpener(
+        urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))
+    )
+    runner = triz_api_runner.ApiChatRunner(
+        "deepseek",
+        "secret-network-key",
+        timeout=5,
+        opener=opener,
+        retry_delay=0,
+    )
+    with pytest.raises(triz_pipeline.LLMError) as exc_info:
+        runner(prompt="секретный текст задачи", stage="application", attempt=1)
+    message = str(exc_info.value)
+    assert "не удалось подключиться к сервису (сеть или TLS)" in message
+    assert "DNS" in message
+    assert "secret-network-key" not in message
+    assert "секретный текст" not in message
+    assert len(opener.calls) == 3
+
+
+def test_runner_cancel_interrupts_network_retry_delay() -> None:
+    event = threading.Event()
+    opener = FakeOpener(
+        urllib.error.URLError(ConnectionResetError("connection reset"))
+    )
+    runner = triz_api_runner.ApiChatRunner(
+        "opencode_go",
+        "cancel-retry-key",
+        timeout=5,
+        opener=opener,
+        retry_delay=5,
+        cancel_event=event,
+    )
+    timer = threading.Timer(0.1, event.set)
+    timer.start()
+    started = time.monotonic()
+    try:
+        with pytest.raises(triz_pipeline.PipelineCancelled):
+            runner(prompt="задача", stage="application", attempt=1)
+    finally:
+        timer.cancel()
+    assert time.monotonic() - started < 0.7
+    assert len(opener.calls) == 1
+
+
+def test_runner_network_retries_can_be_disabled() -> None:
+    opener = FakeOpener(urllib.error.URLError(ConnectionResetError("reset")))
+    runner = triz_api_runner.ApiChatRunner(
+        "deepseek", "key-1", timeout=5, opener=opener, network_retries=0
+    )
+    with pytest.raises(triz_pipeline.LLMError, match="соединение прервано"):
+        runner(prompt="x", stage="application", attempt=1)
     assert len(opener.calls) == 1
 
 

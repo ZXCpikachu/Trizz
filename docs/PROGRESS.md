@@ -842,3 +842,10 @@
 - `src/triz_dss/style.py`: добавлены стили `methodDetailsTabs`, `detailCard`, `detailText`, `detailToggle`.
 - Тест `tests/test_ui_redesign.py` дополнен проверкой вкладок, карточек и свёрнутого аудита.
 - Проверки: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -p no:cacheprovider` — **586 passed, 2 skipped, 14 subtests passed за 84,72 с**; Ruff и mypy — чисто.
+
+## 23.12.2026 — Сеть/TLS на стадии application в OpenCode Go
+
+- Причина сообщения «не удалось подключиться к сервису (сеть или TLS)» — `URLError` в `urllib` (DNS, сброс/отказ соединения, VPN/прокси, временный TLS-сбой). Стадия `application` делает несколько последовательных запросов, и один сбой прерывал весь анализ; раньше повторялся только обрезанный JSON, а сетевые сбои — нет.
+- `tools/triz_api_runner.py`: добавлены до 2 повторов только для временных сетевых ошибок chat-вызовов с отменяемой паузой 0.5/1.0 с; тайм-ауты, HTTP 4xx/5xx и ошибки проверки сертификата не повторяются. `_network_error_message` различает DNS, сброс/отказ соединения, TLS-сертификат, тайм-аут; ключ и текст задачи не попадают в сообщения/метрики. Проверка подключения и загрузка моделей идут без повторов.
+- Тесты: `tests/test_local_ai_providers.py` — 4 новых теста (успех после 2 сбоев, постоянный DNS-сбой с 3 попытками, отмена в паузе, отключение повторов); `tests/test_local_ai_providers.py` + `tests/test_local_ai_cloud_infra_gui.py` — 55 passed; полный `pytest -q` — **590 passed, 2 skipped, 14 subtests passed за 86,95 с**; Ruff и mypy — чисто.
+- Ограничение: в среде проверки `curl` до `https://opencode.ai/inference/go/v1/models` вернул HTTP 200/TLS ok, но живой запрос анализа с реальным ключом не выполнялся. При повторении ошибки проверить интернет, VPN/прокси, антивирус/перехват TLS и системное время.

@@ -67,6 +67,9 @@ USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
 CHECK_TIMEOUT = 20.0
 MAX_TIMEOUT = 300.0
+DEFAULT_NETWORK_RETRIES = 2
+DEFAULT_RETRY_DELAY = 0.5
+MAX_RETRY_DELAY = 10.0
 MAX_RESPONSE_BYTES = 2_000_000
 _SESSION_CLEAN_RE = re.compile(r"[^A-Za-z0-9_-]+")
 _KEY_FORMAT_RE = re.compile(r"^[A-Za-z0-9._\-]{1,512}$")
@@ -134,18 +137,58 @@ def _http_error_message(label: str, status: int) -> str:
     return f"{label}: ошибка сервиса (HTTP {status})."
 
 
-def _network_error_message(label: str, timeout: float, exc: BaseException) -> str:
-    if isinstance(exc, (TimeoutError, socket.timeout)):
-        return f"{label}: превышен тайм-аут запроса ({timeout:g} с)."
+def _is_transient_network_error(exc: BaseException) -> bool:
+    """Можно ли безопасно повторить запрос при сетевом сбое (без тайм-аута/HTTP)."""
+    reason: BaseException = exc
     if isinstance(exc, urllib.error.URLError):
+        if not isinstance(exc.reason, BaseException):
+            return False
         reason = exc.reason
-        if isinstance(reason, (TimeoutError, socket.timeout)):
-            return f"{label}: превышен тайм-аут запроса ({timeout:g} с)."
-        if isinstance(reason, ssl.SSLError):
-            return f"{label}: ошибка TLS при подключении к сервису."
-        return f"{label}: не удалось подключиться к сервису (сеть или TLS)."
-    if isinstance(exc, ssl.SSLError):
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return False
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return False
+    return isinstance(
+        reason,
+        (ssl.SSLError, ConnectionError, socket.gaierror, OSError),
+    )
+
+
+def _network_error_message(label: str, timeout: float, exc: BaseException) -> str:
+    reason: BaseException = exc
+    if isinstance(exc, urllib.error.URLError) and isinstance(
+        exc.reason, BaseException
+    ):
+        reason = exc.reason
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return f"{label}: превышен тайм-аут запроса ({timeout:g} с)."
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return (
+            f"{label}: ошибка проверки TLS-сертификата сервиса. "
+            "Проверьте системное время и доверенные сертификаты."
+        )
+    if isinstance(reason, ssl.SSLError):
         return f"{label}: ошибка TLS при подключении к сервису."
+    if isinstance(reason, socket.gaierror):
+        return (
+            f"{label}: не удалось подключиться к сервису (сеть или TLS): "
+            "не удалось разрешить имя (DNS). Проверьте интернет, VPN/прокси и DNS."
+        )
+    if isinstance(reason, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+        return (
+            f"{label}: не удалось подключиться к сервису (сеть или TLS): "
+            "соединение прервано. Проверьте интернет, VPN/прокси и повторите анализ."
+        )
+    if isinstance(reason, ConnectionRefusedError):
+        return (
+            f"{label}: не удалось подключиться к сервису (сеть или TLS): "
+            "соединение отклонено. Проверьте интернет, VPN/прокси и файрвол."
+        )
+    if isinstance(exc, (ssl.SSLError, OSError)):
+        return (
+            f"{label}: не удалось подключиться к сервису (сеть или TLS). "
+            "Проверьте интернет, VPN/прокси и системное время."
+        )
     return f"{label}: сетевая ошибка при запросе."
 
 
@@ -169,6 +212,8 @@ class ApiChatRunner:
         cancel_event: threading.Event | None = None,
         session_id: str | None = None,
         opener: Any | None = None,
+        network_retries: int = DEFAULT_NETWORK_RETRIES,
+        retry_delay: float = DEFAULT_RETRY_DELAY,
     ) -> None:
         if provider not in PROVIDER_ENDPOINTS:
             raise ValueError(f"неизвестный облачный провайдер: {provider!r}")
@@ -179,6 +224,16 @@ class ApiChatRunner:
             raise ValueError("некорректный формат ключа API")
         if not 0 < float(timeout) <= MAX_TIMEOUT:
             raise ValueError(f"тайм-аут должен быть в пределах (0, {MAX_TIMEOUT:g}] с")
+        if (
+            isinstance(network_retries, bool)
+            or not isinstance(network_retries, int)
+            or not 0 <= network_retries <= 5
+        ):
+            raise ValueError("число сетевых повторов должно быть от 0 до 5")
+        if not 0 <= float(retry_delay) <= MAX_RETRY_DELAY:
+            raise ValueError(
+                f"задержка повтора должна быть в пределах [0, {MAX_RETRY_DELAY:g}] с"
+            )
         endpoint = PROVIDER_ENDPOINTS[provider]
         _validate_endpoint(endpoint)
         self.provider = provider
@@ -193,6 +248,9 @@ class ApiChatRunner:
         self.timeout = float(timeout)
         self.max_tokens = max_tokens
         self.temperature = float(temperature)
+        self.network_retries = network_retries
+        self.retry_delay = float(retry_delay)
+        self.last_network_retries = 0
         self.work_root = (
             Path(work_root)
             if work_root is not None
@@ -284,6 +342,19 @@ class ApiChatRunner:
                         f"{self.label}: превышен тайм-аут запроса ({timeout:g} с)."
                     )
 
+    def _wait_before_retry(self, retry_index: int) -> None:
+        delay = self.retry_delay * (2 ** retry_index)
+        deadline = time.monotonic() + delay
+        while True:
+            if self.cancel_event.is_set():
+                raise triz_pipeline.PipelineCancelled(
+                    "Запрос к API остановлен пользователем"
+                )
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(0.05, remaining))
+
     def _request_json(
         self,
         body: dict[str, Any] | None,
@@ -291,6 +362,7 @@ class ApiChatRunner:
         timeout: float | None = None,
         method: str = "POST",
         url: str | None = None,
+        network_retries: int | None = None,
     ) -> dict[str, Any]:
         timeout_value = self.timeout if timeout is None else float(timeout)
         target = url or self.endpoint
@@ -306,13 +378,39 @@ class ApiChatRunner:
             headers=self._headers(),
             method=method,
         )
-        outcome = self._send(request, timeout_value)
+        retries = (
+            self.network_retries
+            if network_retries is None
+            else max(0, min(5, int(network_retries)))
+        )
+        self.last_network_retries = 0
+        outcome: tuple[Any, ...]
+        for retry_index in range(retries + 1):
+            outcome = self._send(request, timeout_value)
+            if outcome[0] != "error":
+                break
+            error = outcome[1]
+            if (
+                retry_index >= retries
+                or not isinstance(error, BaseException)
+                or not _is_transient_network_error(error)
+            ):
+                raise triz_pipeline.LLMError(
+                    _network_error_message(self.label, timeout_value, error)
+                    if isinstance(error, BaseException)
+                    else f"{self.label}: сетевая ошибка при запросе."
+                )
+            self.last_network_retries = retry_index + 1
+            self._wait_before_retry(retry_index)
         kind = outcome[0]
         if kind == "http_error":
             raise triz_pipeline.LLMError(_http_error_message(self.label, int(outcome[1])))
         if kind == "error":
+            error = outcome[1]
             raise triz_pipeline.LLMError(
-                _network_error_message(self.label, timeout_value, outcome[1])
+                _network_error_message(self.label, timeout_value, error)
+                if isinstance(error, BaseException)
+                else f"{self.label}: сетевая ошибка при запросе."
             )
         status = int(outcome[1])
         if status >= 400:
@@ -403,6 +501,7 @@ class ApiChatRunner:
                 "max_tokens": max_tokens,
                 "answer_chars": len(answer),
                 "answer_sha256": hashlib.sha256(answer.encode("utf-8")).hexdigest(),
+                "network_retries": self.last_network_retries,
             }
         )
         return answer
@@ -416,6 +515,7 @@ class ApiChatRunner:
             timeout=min(self.timeout, CHECK_TIMEOUT),
             method="GET",
             url=self.models_endpoint,
+            network_retries=0,
         )
         entries = payload.get("data")
         if not isinstance(entries, list):
@@ -462,7 +562,9 @@ class ApiChatRunner:
             "stream": False,
             "thinking": {"type": "disabled"},
         }
-        payload = self._request_json(body, timeout=min(self.timeout, CHECK_TIMEOUT))
+        payload = self._request_json(
+            body, timeout=min(self.timeout, CHECK_TIMEOUT), network_retries=0
+        )
         choices = payload.get("choices")
         if not isinstance(choices, list) or not choices:
             raise triz_pipeline.LLMError(f"{self.label}: сервис не вернул вариантов ответа.")
