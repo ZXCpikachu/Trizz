@@ -101,6 +101,14 @@ from triz_dss.ui.local_ai import LocalAITab
 from triz_dss.ui.widgets.fact_card import FactCard
 
 
+class NoticeLabel(QLabel):
+    """Строка состояния, которая показывается только при непустом тексте."""
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setVisible(bool(text.strip()))
+
+
 def _calculate(
     engine: Engine | None, improving: int | None, worsening: int | None,
     facts: dict[str, object], **options: Any,
@@ -371,6 +379,7 @@ class MainWindow(QMainWindow):
         self.weights_status.setWordWrap(True)
         button = QPushButton("Проанализировать задачу")
         button.setAccessibleName("Проанализировать задачу")
+        button.setObjectName("primary")
         button.clicked.connect(self.analyze_task)
         self.analyze_button = button
         solve_button = QPushButton("Сформировать решения")
@@ -382,6 +391,9 @@ class MainWindow(QMainWindow):
         self.measurement_button = measurement_button
         reset_button = QPushButton("Новая задача")
         reset_button.clicked.connect(self.reset_task)
+        reset_button.setProperty("variant", "ghost")
+        reset_button.setAccessibleName("Новая задача")
+        reset_button.setToolTip("Очистить текущую задачу и начать заново (Ctrl+N)")
         edit_button = QPushButton("Редактировать шаблоны решений")
         edit_button.setEnabled(self.engine is not None)
         edit_button.clicked.connect(self.edit_templates)
@@ -403,8 +415,11 @@ class MainWindow(QMainWindow):
         task_layout = QVBoxLayout(task_group)
         task_layout.addWidget(self.input)
         actions = QHBoxLayout()
-        for action in (button, example):
-            actions.addWidget(action)
+        actions.setSpacing(8)
+        actions.addWidget(button)
+        actions.addWidget(example)
+        actions.addStretch(1)
+        actions.addWidget(reset_button)
         task_layout.addLayout(actions)
         mode_row = QHBoxLayout()
         mode_row.addWidget(QLabel("Режим анализа:"))
@@ -480,35 +495,8 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(STYLE)
         self.setCentralWidget(root)
         layout = QVBoxLayout(root)
-        layout.setContentsMargins(20, 18, 20, 14)
-        layout.setSpacing(14)
-        banner = QWidget()
-        banner.setObjectName("banner")
-        top = QHBoxLayout(banner)
-        top.setContentsMargins(22, 14, 18, 14)
-        top.setSpacing(16)
-        brand = QLabel("ТРИЗ  /  DSS")
-        brand.setObjectName("brand")
-        top.addWidget(brand)
-        subtitle = QLabel("Система поддержки принятия решений")
-        subtitle.setObjectName("subtitle")
-        top.addWidget(subtitle, 1)
-        self.db_badge = QLabel("Локальная база" if engine is not None else "Демо-режим")
-        self.db_badge.setObjectName("badge")
-        self.db_badge.setToolTip(
-            "Работает локальная SQLite-база знаний" if engine is not None
-            else "Окно запущено без базы знаний, доступны встроенные сценарии"
-        )
-        top.addWidget(self.db_badge)
-        self.sidebar_toggle = QPushButton("Скрыть панель")
-        self.sidebar_toggle.setObjectName("sidebarToggle")
-        self.sidebar_toggle.setAccessibleName("Свернуть или развернуть левую панель")
-        self.sidebar_toggle.setToolTip("Свернуть/развернуть левую панель (Ctrl+B)")
-        self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
-        top.addWidget(self.sidebar_toggle)
-        reset_button.setObjectName("bannerAction")
-        top.addWidget(reset_button)
-        layout.addWidget(banner)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(10)
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setObjectName("workspace")
         self.splitter.setAccessibleName("Рабочая область")
@@ -562,7 +550,7 @@ class MainWindow(QMainWindow):
         results_layout = QVBoxLayout(results)
         results_layout.setContentsMargins(20, 20, 20, 18)
         results_layout.setSpacing(12)
-        self.notice = QLabel("Опишите задачу или подставьте пример для анализа.")
+        self.notice = NoticeLabel("Опишите задачу или подставьте пример для анализа.")
         self.notice.setObjectName("status")
         self.notice.setWordWrap(True)
         results_layout.addWidget(self.notice)
@@ -750,6 +738,11 @@ class MainWindow(QMainWindow):
         settings_scroll_old.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll_old.setWidgetResizable(True)
         settings_scroll_old.setWidget(settings_page)
+        self.sidebar_toggle = QPushButton("Скрыть панель")
+        self.sidebar_toggle.setObjectName("sidebarToggle")
+        self.sidebar_toggle.setAccessibleName("Свернуть или развернуть левую панель")
+        self.sidebar_toggle.setToolTip("Свернуть/развернуть левую панель (Ctrl+B)")
+        self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("workspaceTabs")
         self.tabs.setAccessibleName("Разделы рабочей области")
@@ -761,6 +754,9 @@ class MainWindow(QMainWindow):
         self.tabs.setTabEnabled(1, False)
         self.tabs.addTab(settings_scroll_old, "Матрица и оценка")
         self.tabs.addTab(knowledge_page, "База знаний")
+        self.tabs.setCornerWidget(
+            self.sidebar_toggle, Qt.Corner.TopRightCorner
+        )
         self.splitter.addWidget(self.tabs)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
@@ -785,6 +781,13 @@ class MainWindow(QMainWindow):
         self.overrides["limits"].setToolTip(
             "Разделяйте условия точкой с запятой. Для пожелания начните с «Желательно»."
         )
+        self.db_badge = QLabel("Локальная база" if engine is not None else "Демо-режим")
+        self.db_badge.setObjectName("hint")
+        self.db_badge.setToolTip(
+            "Работает локальная SQLite-база знаний" if engine is not None
+            else "Окно запущено без базы знаний, доступны встроенные сценарии"
+        )
+        self.statusBar().addPermanentWidget(self.db_badge)
         self.statusBar().setSizeGripEnabled(False)
         self.statusBar().hide()
         self.shortcuts: list[QShortcut] = []

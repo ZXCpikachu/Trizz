@@ -88,21 +88,12 @@ QWidget {{ color: {c['text']}; font-family: {_FONT}; font-size: {TYPE_SCALE['bod
 QToolTip {{ background: {c['banner']}; color: {c['banner_text']}; border: none;
             padding: 6px 8px; border-radius: {RADIUS['sm']}px; }}
 
-/* ---------- Верхняя панель ---------- */
-#banner {{ background: {c['banner']}; border-radius: {RADIUS['lg']}px; }}
-#brand {{ color: {c['banner_text']}; font-size: {TYPE_SCALE['title']}; font-weight: 700; }}
-#subtitle {{ color: {c['banner_muted']}; font-size: {TYPE_SCALE['subtitle']}; }}
-#badge {{ background: {c['banner_soft']}; color: {c['banner_muted']};
-          border-radius: {RADIUS['sm']}px; padding: 5px 10px; font-size: 11px; font-weight: 600; }}
-#sidebarToggle {{ background: transparent; color: {c['banner_muted']};
-                  border: 1px solid {c['banner_soft']}; border-radius: {RADIUS['sm']}px;
-                  padding: 5px 10px; font-weight: 600; }}
-#sidebarToggle:hover {{ background: {c['banner_soft']}; color: {c['banner_text']}; }}
-QPushButton#bannerAction {{ background: {c['banner_soft']}; color: {c['banner_text']};
-                           border: 1px solid {c['banner_soft']}; border-radius: {RADIUS['sm']}px;
-                           padding: 6px 12px; font-weight: 600; }}
-QPushButton#bannerAction:hover {{ background: #214b6d; }}
-QPushButton#bannerAction:pressed {{ background: #2b5d85; }}
+/* ---------- Служебные кнопки рабочей области ---------- */
+#sidebarToggle {{ background: {c['surface']}; color: {c['primary']};
+                  border: 1px solid {c['border']}; border-radius: {RADIUS['sm']}px;
+                  padding: 3px 10px; margin: 2px; font-size: 12px; font-weight: 600; }}
+#sidebarToggle:hover {{ background: {c['primary_soft']}; border-color: {c['border_strong']}; }}
+#sidebarToggle:pressed {{ background: {c['gray_soft']}; }}
 
 /* ---------- Левая панель и факты ---------- */
 #leftPanel, #taskScroll, #pageScroll {{ background: transparent; border: none; }}

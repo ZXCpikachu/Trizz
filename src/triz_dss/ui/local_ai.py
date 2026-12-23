@@ -1474,6 +1474,7 @@ class LocalAITab(QWidget):
         self._task_at_start = task
         self._running = True
         self._update_controls()
+        self.progress_widget.show()
         self.progress_bar.setValue(0)
         self.progress_steps.setText("Завершено этапов: 0 из 4 · выполняется подготовка")
         if is_cloud:
@@ -1552,6 +1553,7 @@ class LocalAITab(QWidget):
         request_id = uuid.uuid4().hex
         self._checking = True
         self._check_request_id = request_id
+        self.progress_widget.show()
         self.stage_label.setText("Проверка подключения минимальным запросом без данных задачи…")
         self.notice.setText("")
         self._update_controls()
@@ -1908,7 +1910,10 @@ class LocalAITab(QWidget):
             self.task_card_handler(result.analysis.task_card)
         self._render_result(result)
         if self.embedded:
-            self.notice.setText("Результаты анализа готовы. Проверьте условия применимости.")
+            # Итоговую сводку даёт блок результатов; служебная строка прогресса не нужна.
+            self.progress_widget.hide()
+            self.notice.setText("")
+            self.notice.hide()
         self.results_widget.verticalScrollBar().setValue(0)
         partial = result.selected_total is not None and (
             result.application_dropped or result.critique_dropped
@@ -2210,6 +2215,9 @@ class LocalAITab(QWidget):
         details_button = QPushButton("Подробнее")
         details_button.setCheckable(True)
         details_button.setChecked(False)
+        details_button.setSizePolicy(
+            QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed
+        )
         details_widget = QWidget()
         details_layout = QVBoxLayout(details_widget)
         details_layout.setContentsMargins(0, 0, 0, 0)
@@ -2221,7 +2229,7 @@ class LocalAITab(QWidget):
                 button.setText("Свернуть" if checked else "Подробнее"),
             )
         )
-        layout.addWidget(details_button)
+        layout.addWidget(details_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(details_widget)
         badge = _plain_label("Статус применимости: проверяется", "statusBadge")
         badge.setProperty("state", "gray")

@@ -12,7 +12,7 @@ from local_ai_helpers import (
     make_result,
 )
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QFrame, QGroupBox, QTabWidget, QToolButton
+from PySide6.QtWidgets import QFrame, QGroupBox, QTabWidget, QToolButton, QWidget
 
 from triz_dss.application.local_ai import (
     LLMProvider,
@@ -247,6 +247,45 @@ def test_main_window_sidebar_toggle_and_settings_groups(qtbot: Any) -> None:
     assert "Некорректно" not in window.weights_sum_label.text()
     assert window.threshold_field.value() == pytest.approx(0.5)
     assert window.fuzzy_threshold_field.value() == pytest.approx(0.85)
+
+
+def test_embedded_result_hides_status_strip_and_progress(qtbot: Any) -> None:
+    from PySide6.QtWidgets import QLabel
+
+    backend = FakeBackend()
+    holder = {"text": TASK}
+    notice = QLabel("")
+    tab = LocalAITab(
+        lambda: holder["text"],
+        backend=backend,
+        embedded=True,
+        notice_label=notice,
+    )
+    qtbot.addWidget(tab)
+    tab.start_analysis()
+    request_id = backend.started[-1][0]
+    assert not tab.progress_widget.isHidden()
+    backend.result.emit(ResultMessage(id=request_id, result=make_result(task=TASK)))
+    assert tab.result_box.isHidden() is False
+    assert tab.progress_widget.isHidden()
+    assert tab.notice.isHidden()
+    assert tab.notice.text() == ""
+    # Новый запуск снова показывает прогресс и служебные сообщения.
+    backend.busy = False
+    backend.finished.emit()
+    tab.start_analysis()
+    assert not tab.progress_widget.isHidden()
+
+
+def test_main_window_has_no_top_banner(qtbot: Any) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    assert window.findChild(QWidget, "banner") is None
+    labels = [label.text() for label in window.findChildren(type(window.db_badge))]
+    assert "ТРИЗ  /  DSS" not in labels
+    assert window.sidebar_toggle.objectName() == "sidebarToggle"
+    assert window.db_badge.text() in {"Локальная база", "Демо-режим"}
 
 
 def test_clarification_questions_are_grouped_into_readable_cards(qtbot: Any) -> None:
