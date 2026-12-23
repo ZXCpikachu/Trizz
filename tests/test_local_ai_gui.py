@@ -881,3 +881,51 @@ def test_gui_finish_early_in_next_round_keeps_previous_answer_history(qtbot: Any
     assert "Материал стенки известен?: Да" not in user_text
     assert "завершены досрочно" in tab.notice.text()
     assert backend.finish_flags == [False, True]
+
+
+def test_result_layout_summary_score_first_and_details_collapsed(qtbot: Any) -> None:
+    holder = {"text": TASK}
+    backend = FakeBackend()
+    backend.auto_clarify = False
+    tab = LocalAITab(lambda: holder["text"], backend=backend)
+    qtbot.addWidget(tab)
+    tab.show()
+    tab.start_analysis()
+    request_id = backend.started[-1][0]
+    backend.emit_result(request_id, make_result(task=TASK))
+    qtbot.waitUntil(lambda: tab._current_result is not None and not tab._running, timeout=5000)
+
+    # Слово «черновик» в заголовке результата убрано.
+    assert "черновик" not in tab.result_box.title().lower()
+    # Сначала идут карточки решений; подробный разбор — ниже.
+    result_layout = tab.result_box.layout()
+    assert result_layout is not None
+    ordered = [result_layout.itemAt(i).widget() for i in range(result_layout.count())]
+    assert ordered.index(tab.methods_widget) < ordered.index(tab.answer_summary)
+    assert ordered.index(tab.methods_widget) < ordered.index(tab.analysis_label)
+
+    card = tab._method_cards["PH-001"]
+    card_layout = card.layout()
+    assert card_layout is not None
+    # Сразу видны только описание решения и полученная оценка.
+    first_label = card_layout.itemAt(0).widget()
+    assert isinstance(first_label, QLabel) and first_label.text().startswith("Суть решения:")
+    score_label = card_layout.itemAt(1).widget()
+    assert score_label is tab._rating_labels["PH-001"]
+    assert "Оценка:" in score_label.text()
+    _set_spin(tab, "PH-001", {criterion: 0.6 for criterion in CRITERIA})
+    assert "Оценка:" in score_label.text()
+    assert "из 100" in score_label.text()
+    details_button = card_layout.itemAt(2).widget()
+    details_widget = card_layout.itemAt(3).widget()
+    assert isinstance(details_button, QPushButton) and details_button.text() == "Подробнее"
+    assert details_widget.isHidden()
+    assert details_widget.isAncestorOf(tab._constraint_combos["PH-001"])
+    assert details_widget.isAncestorOf(tab._criteria_spins["PH-001"]["goal"])
+
+    details_button.click()
+    assert not details_widget.isHidden()
+    assert details_button.text() == "Свернуть"
+    details_button.click()
+    assert details_widget.isHidden()
+    assert details_button.text() == "Подробнее"

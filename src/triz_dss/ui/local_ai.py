@@ -550,7 +550,7 @@ class LocalAITab(QWidget):
         self.results_widget.setWidget(results_content)
         if self.embedded:
             results_layout.addWidget(self.questions_widget)
-        self.result_box = QGroupBox("Результат ИИ-анализа (черновик, требует проверки)")
+        self.result_box = QGroupBox("Результаты ИИ-анализа")
         result_layout = QVBoxLayout(self.result_box)
         self.result_warning = _plain_label("")
         self.result_warning.setObjectName("status")
@@ -558,15 +558,15 @@ class LocalAITab(QWidget):
         result_layout.addWidget(self.result_warning)
         self.solution_count = _plain_label("", object_name="solutionCount")
         result_layout.addWidget(self.solution_count)
+        self.methods_widget = QWidget()
+        self.methods_layout = QVBoxLayout(self.methods_widget)
+        self.methods_layout.setContentsMargins(0, 0, 0, 0)
+        result_layout.addWidget(self.methods_widget)
         self.answer_summary = _plain_label("", object_name="answerSummary")
         self.answer_summary.hide()
         result_layout.addWidget(self.answer_summary)
         self.analysis_label = _plain_label("")
         result_layout.addWidget(self.analysis_label)
-        self.methods_widget = QWidget()
-        self.methods_layout = QVBoxLayout(self.methods_widget)
-        self.methods_layout.setContentsMargins(0, 0, 0, 0)
-        result_layout.addWidget(self.methods_widget)
         rating_heading = _plain_label("Сравнение и рейтинг решений")
         rating_heading.setObjectName("heading")
         result_layout.addWidget(rating_heading)
@@ -1706,9 +1706,38 @@ class LocalAITab(QWidget):
         card.setObjectName("localAiMethodCard")
         card.setAccessibleName(title)
         layout = QVBoxLayout(card)
+
+        # Сначала показываем только описание решения и полученную оценку.
+        description = method.essence.strip() if method.essence else ""
+        if description:
+            layout.addWidget(_plain_label(f"Суть решения: {description}"))
+        elif method.reason:
+            layout.addWidget(_plain_label(f"Суть решения: {method.reason}"))
+        rating_label = _plain_label("")
+        rating_label.setObjectName("methodScore")
+        layout.addWidget(rating_label)
+        self._rating_labels[method.id] = rating_label
+
+        details_button = QPushButton("Подробнее")
+        details_button.setCheckable(True)
+        details_button.setChecked(False)
+        details_widget = QWidget()
+        details_layout = QVBoxLayout(details_widget)
+        details_layout.setContentsMargins(0, 0, 0, 0)
+        details_layout.setSpacing(8)
+        details_widget.hide()
+        details_button.toggled.connect(
+            lambda checked, widget=details_widget, button=details_button: (
+                widget.setVisible(checked),
+                button.setText("Свернуть" if checked else "Подробнее"),
+            )
+        )
+        layout.addWidget(details_button)
+        layout.addWidget(details_widget)
+
         if not non_catalog:
             kind = KIND_LABELS.get(method.kind, method.kind)
-            layout.addWidget(
+            details_layout.addWidget(
                 _plain_label(
                     "Карточка каталога (ID, название и источник сверены с каталогом; "
                     "это не подтверждает применимость)\n"
@@ -1730,50 +1759,34 @@ class LocalAITab(QWidget):
                     f"Применимость: {status_text}. {method.feasibility.main_reason}"
                 )
             )
-            layout.addWidget(header)
+            details_layout.addWidget(header)
             self._feasibility_headers[method.id] = header
             reason_label = _plain_label(
                 _strip_model_ids(f"Главная причина: {method.feasibility.main_reason}")
             )
-            layout.addWidget(reason_label)
+            details_layout.addWidget(reason_label)
             self._feasibility_reasons[method.id] = reason_label
-        layout.addWidget(_plain_label(f"Почему выбрано (модель): {method.reason}"))
-        if method.essence:
-            layout.addWidget(_plain_label(f"Суть решения: {method.essence}"))
-        layout.addWidget(_plain_label(f"Шаги применения (модель):\n{_bullets(method.steps)}"))
-        if method.resources:
-            layout.addWidget(_plain_label(f"Ресурсы:\n{_bullets(method.resources)}"))
-        if method.calculations:
-            layout.addWidget(
-                _plain_label(f"Расчёты (только по известным данным):\n{_bullets(method.calculations)}")
-            )
-
-        details_button = QPushButton("Подробнее")
-        details_button.setCheckable(True)
-        details_button.setChecked(False)
-        details_widget = QWidget()
-        details_layout = QVBoxLayout(details_widget)
-        details_layout.setContentsMargins(0, 0, 0, 0)
-        details_layout.setSpacing(8)
-        details_widget.hide()
-        details_button.toggled.connect(
-            lambda checked, widget=details_widget, button=details_button: (
-                widget.setVisible(checked),
-                button.setText("Свернуть" if checked else "Подробнее"),
-            )
-        )
-        layout.addWidget(details_button)
-        layout.addWidget(details_widget)
-
-        if method.feasibility is not None:
             details_layout.addWidget(self._build_feasibility_box(method.feasibility))
-
+        details_layout.addWidget(_plain_label(f"Почему выбрано (модель): {method.reason}"))
+        details_layout.addWidget(
+            _plain_label(f"Шаги применения (модель):\n{_bullets(method.steps)}")
+        )
+        if method.resources:
+            details_layout.addWidget(_plain_label(f"Ресурсы:\n{_bullets(method.resources)}"))
+        if method.calculations:
+            details_layout.addWidget(
+                _plain_label(
+                    f"Расчёты (только по известным данным):\n{_bullets(method.calculations)}"
+                )
+            )
         if method.pros:
             details_layout.addWidget(_plain_label(f"Плюсы:\n{_bullets(method.pros)}"))
         if method.cons:
             details_layout.addWidget(_plain_label(f"Минусы:\n{_bullets(method.cons)}"))
         if method.limitations:
-            details_layout.addWidget(_plain_label(f"Ограничения:\n{_bullets(method.limitations)}"))
+            details_layout.addWidget(
+                _plain_label(f"Ограничения:\n{_bullets(method.limitations)}")
+            )
         if method.risks:
             details_layout.addWidget(_plain_label(f"Риски:\n{_bullets(method.risks)}"))
         details_layout.addWidget(
@@ -1782,7 +1795,9 @@ class LocalAITab(QWidget):
 
         catalog_lines: list[str] = []
         if method.card_conditions:
-            catalog_lines.append(f"Условия карточки каталога:\n{_bullets(method.card_conditions)}")
+            catalog_lines.append(
+                f"Условия карточки каталога:\n{_bullets(method.card_conditions)}"
+            )
         if method.card_contraindications:
             catalog_lines.append(
                 f"Противопоказания карточки каталога:\n{_bullets(method.card_contraindications)}"
@@ -1831,12 +1846,14 @@ class LocalAITab(QWidget):
         critique_layout.addWidget(_plain_label(f"Критика модели: {method.critique}"))
         critique_layout.addWidget(
             _plain_label(
-                f"Условия выполнены по мнению модели:\n{explain_audit_refs(method, _bullets(method.conditions_met))}"
+                f"Условия выполнены по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.conditions_met))}"
             )
         )
         critique_layout.addWidget(
             _plain_label(
-                f"Условия неясны по мнению модели:\n{explain_audit_refs(method, _bullets(method.conditions_unclear))}"
+                f"Условия неясны по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.conditions_unclear))}"
             )
         )
         critique_layout.addWidget(
@@ -1888,7 +1905,7 @@ class LocalAITab(QWidget):
         )
         recommendation_label = _plain_label("")
         constraint_layout.addWidget(recommendation_label)
-        layout.addWidget(constraint_box)
+        details_layout.addWidget(constraint_box)
         self._constraint_combos[method.id] = combo
         self._recommendation_labels[method.id] = recommendation_label
 
@@ -1933,10 +1950,8 @@ class LocalAITab(QWidget):
             preliminary_labels[criterion] = ai_label
         self._criteria_spins[method.id] = spins
         self._preliminary_labels[method.id] = preliminary_labels
-        layout.addWidget(criteria_box)
-        rating_label = _plain_label("")
-        layout.addWidget(rating_label)
-        self._rating_labels[method.id] = rating_label
+        details_layout.addWidget(criteria_box)
+
         self._method_cards[method.id] = card
         return card
 
@@ -2304,7 +2319,7 @@ class LocalAITab(QWidget):
             if not row.complete:
                 score_text += " (неполный балл: не все критерии заданы)"
         return (
-            f"Балл: {score_text}; полнота: {row.rating.completeness * 100:.0f}%; "
+            f"Оценка: {score_text}; полнота: {row.rating.completeness * 100:.0f}%; "
             f"покрытие весов: {row.rating.coverage * 100:.0f}%."
         )
 
