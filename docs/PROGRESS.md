@@ -2,6 +2,11 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Облачные лимиты по нарастающей до 5000 токенов
+
+- `tools/triz_api_runner.py`: `CLOUD_MIN_MAX_TOKENS` изменены на `analysis` 1500, `selection` 2500, `application` 3500, `critique` 5000 (по нарастающей, максимум 5000). Локальные лимиты Qwen не менялись. Остальная логика (JSON-режим, fallback, приём полного JSON при `finish_reason=length`, явная ошибка обрезки) сохранена.
+- Проверки: `pytest tests/test_local_ai_providers.py tests/test_local_ai_cloud_infra_gui.py -q` — 43 passed.
+
 ## 23.12.2026 — Исправлена обрезка ответа на этапе critique
 
 - Симптом: живой запуск через OpenCode Go (`deepseek-v4.1-flash`) доходил до 4/5 этапов и падал на `critique`: «ошибка вызова LLM: OpenCode Go: ответ обрезан по лимиту токенов».

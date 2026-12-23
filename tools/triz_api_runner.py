@@ -58,10 +58,10 @@ PROVIDER_KEY_ENV: dict[str, str] = {
 # Запас на JSON-ответ стадии для облака: локальный лимит рассчитан на Qwen,
 # а DeepSeek без отключённого thinking может потратить весь лимит на рассуждение.
 CLOUD_MIN_MAX_TOKENS: dict[str, int] = {
-    "analysis": 4000,
-    "selection": 4000,
-    "application": 8000,
-    "critique": 16000,
+    "analysis": 1500,
+    "selection": 2500,
+    "application": 3500,
+    "critique": 5000,
 }
 USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
