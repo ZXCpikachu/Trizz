@@ -2,6 +2,11 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Повтор облачного анализа при обрезке ответа
+
+- В tools/triz_api_runner.py добавлен один повтор analysis с лимитом 5000 после обрезки при 1500. Обновлены tests/test_local_ai_providers.py, DEVELOPMENT_PLAN.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).
+- До исправления оба новых сценария падали. После сбоя запуска Qt без экрана команда `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_local_ai_providers.py tests/test_triz_application_batches.py` прошла все 48 тестов. Реальный API не вызывался.
+
 ## 23.12.2026 — Дробление critique-пакета при обрезке по лимиту 5000
 
 - Симптом: при облачных лимитах 1500/2500/3500/5000 этап `critique` всё ещё падал «ответ обрезан по лимиту токенов» на пакете из двух решений.

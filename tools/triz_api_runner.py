@@ -149,6 +149,10 @@ def _network_error_message(label: str, timeout: float, exc: BaseException) -> st
     return f"{label}: сетевая ошибка при запросе."
 
 
+class _TruncatedResponse(triz_pipeline.LLMError):
+    """Провайдер исчерпал лимит до завершения JSON."""
+
+
 class ApiChatRunner:
     """Runner стадий через HTTPS API выбранного провайдера (без смены провайдера)."""
 
@@ -353,7 +357,7 @@ class ApiChatRunner:
             except (json.JSONDecodeError, TypeError):
                 parsed = None
             if not (isinstance(parsed, dict) and parsed):
-                raise triz_pipeline.LLMError(f"{label}: ответ обрезан по лимиту токенов.")
+                raise _TruncatedResponse(f"{label}: ответ обрезан по лимиту токенов.")
         if not isinstance(content, str) or not content.strip():
             raise triz_pipeline.LLMError(f"{label}: сервис вернул пустой ответ.")
         return content.strip()
@@ -380,7 +384,14 @@ class ApiChatRunner:
         body = self._body(prompt, max_tokens)
         started = time.monotonic()
         payload = self._request_chat(body)
-        answer = self._extract_content(payload, self.label)
+        try:
+            answer = self._extract_content(payload, self.label)
+        except _TruncatedResponse:
+            if stage != "analysis" or (self.max_tokens or 0) > 0 or max_tokens >= 5000:
+                raise
+            max_tokens = 5000
+            body["max_tokens"] = max_tokens
+            answer = self._extract_content(self._request_chat(body), self.label)
         elapsed = round(time.monotonic() - started, 3)
         self.calls.append(
             {

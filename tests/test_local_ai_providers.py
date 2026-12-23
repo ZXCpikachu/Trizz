@@ -983,6 +983,7 @@ def test_runner_requests_json_mode_and_falls_back_if_unsupported() -> None:
     partial_runner = triz_api_runner.ApiChatRunner("deepseek", "key", opener=partial)
     with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
         partial_runner(prompt="x", stage="analysis", attempt=1)
+    assert len(partial.calls) == 2
 
     # Если и повтор без response_format вернул 400, ошибка безопасна и без третьей попытки.
     bad = FakeOpener(_http_error(triz_api_runner.PROVIDER_ENDPOINTS["deepseek"], 400))
@@ -1034,3 +1035,21 @@ def test_runner_accepts_complete_json_marked_length_but_not_partial() -> None:
     empty_runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=empty)
     with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
         empty_runner(prompt="x", stage="critique", attempt=1)
+
+
+@pytest.mark.parametrize("content", ["", '{"facts": ['])
+def test_analysis_retries_truncated_json_once(content: str) -> None:
+    truncated = _ok_payload(content)
+    truncated["choices"][0]["finish_reason"] = "length"
+    responses = iter([truncated, _ok_payload()])
+    opener = FakeOpener(lambda request, timeout: FakeResponse(next(responses)))
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=opener)
+    assert runner("Верни JSON", "analysis", 1) == '{"ok": true}'
+    assert [call["body"]["max_tokens"] for call in opener.calls] == [1500, 5000]
+    assert runner.calls[0]["max_tokens"] == 5000
+
+    fixed = FakeOpener(truncated)
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "key", opener=fixed, max_tokens=900)
+    with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
+        runner("Верни JSON", "analysis", 1)
+    assert len(fixed.calls) == 1
