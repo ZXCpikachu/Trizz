@@ -1688,6 +1688,12 @@ class LocalAITab(QWidget):
         rating_label.setObjectName("methodScore")
         layout.addWidget(rating_label)
         self._rating_labels[method.id] = rating_label
+        if method.triz_principles:
+            principles_label = _plain_label(
+                "Приёмы ТРИЗ: " + ", ".join(method.triz_principles),
+                object_name="trizPrinciples",
+            )
+            layout.addWidget(principles_label)
 
         details_button = QPushButton("Подробнее")
         details_button.setCheckable(True)

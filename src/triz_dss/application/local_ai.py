@@ -457,6 +457,7 @@ class MethodResult(ContractModel):
     status: str = Field(min_length=1, max_length=40)
     reason: str = Field(min_length=1, max_length=4000)
     questions: list[str] = Field(default_factory=list, max_length=5)
+    triz_principles: list[str] = Field(default_factory=list, max_length=3)
     essence: str = Field(default="", max_length=4000)
     steps: list[str] = Field(min_length=1, max_length=30)
     confirmed: list[str] = Field(default_factory=list, max_length=30)
@@ -491,8 +492,13 @@ class MethodResult(ContractModel):
     def _check_essence(cls, value: str) -> str:
         return " ".join(value.split())
 
+    @field_validator("questions", "triz_principles")
+    @classmethod
+    def _check_principle_lists(cls, value: list[str]) -> list[str]:
+        cleaned = [_clean_str(item)[:200] for item in value]
+        return list(dict.fromkeys(cleaned))
+
     @field_validator(
-        "questions",
         "steps",
         "confirmed",
         "hypotheses",

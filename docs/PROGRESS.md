@@ -2,6 +2,15 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — В карточке решения показываются применённые приёмы ТРИЗ
+
+- `tools/triz_pipeline.py`: промпты применения (основной и одиночный retry) запрашивают `triz_principles` — 1–3 названия приёмов из справочника 40 приёмов; в основной промпт добавлен канонический список. `_normalize_triz_principles` сопоставляет название или номер («принцип N»/«приём N»/«P-NN»), убирает дубли и выдуманные значения, ограничивает тремя каноническими названиями; `validate_applications` всегда возвращает поле (пустой список, если модель не указала).
+- `src/triz_dss/application/local_ai.py`: `MethodResult.triz_principles: list[str]` (до 3, очистка/дедупликация, по умолчанию `[]` для обратной совместимости).
+- `tools/triz_gui_worker.py`: передаёт `triz_principles` из применения в результат.
+- `src/triz_dss/ui/local_ai.py`: в свёрнутой карточке решения после оценки выводится строка «Приёмы ТРИЗ: …» (если список непустой); это заявление модели, применимость по-прежнему подтверждается критикой, аудитом ограничений и ручной проверкой.
+- Тесты: добавлены проверки нормализации/фильтра/отсутствия поля и наличия в промпте в `tests/test_triz_application_batches.py`; UI-тест карточки дополнен строкой «Приёмы ТРИЗ: Дробление, Посредник». Целевые `pytest tests/test_triz_application_batches.py tests/test_local_ai_gui.py tests/test_local_ai_rework.py -q` — 39 passed; полный `pytest tests/test_local_ai_*.py tests/test_ui.py tests/test_triz_application_batches.py tests/test_triz_context_budget.py -q` (offscreen) — 203 passed, 2 skipped.
+- Документация: `README.md`, `docs/SPECIFICATION.md`, `docs/LOCAL_AI.md`, `docs/ARCHITECTURE_DECISIONS.md` (ADR-031).
+
 ## 23.12.2026 — Названия решений без кодов
 
 - В src/triz_dss/ui/local_ai.py скрыты коды методов в карточках, источниках, уточнениях, ответах и рейтинге. Обновлены tests/test_local_ai_gui.py, tests/test_local_ai_rework.py, DEVELOPMENT_PLAN.md, docs/LOCAL_AI.md, docs/ARCHITECTURE_DECISIONS.md и граф (graphify update .).

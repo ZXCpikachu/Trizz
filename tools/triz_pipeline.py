@@ -40,6 +40,7 @@ if SRC_DIR.is_dir() and str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 import triz_catalog
+import triz_context
 import triz_search
 from triz_context_budget import (
     CHAT_TEMPLATE_RESERVE_TOKENS,
@@ -80,6 +81,10 @@ STAGE_MAX_TOKENS = {
     "application": 1800,
     "critique": 2600,
 }
+TRIZ_PRINCIPLE_NAMES: tuple[str, ...] = triz_context.load_principles()
+TRIZ_PRINCIPLES_PROMPT_LIST = "; ".join(
+    f"{index}. {name}" for index, name in enumerate(TRIZ_PRINCIPLE_NAMES, start=1)
+)
 STAGE_RETRIEVAL_FILE = "stage-2-retrieval.json"
 TARGET_ALTERNATIVE_PRINCIPLES = 3
 ALTERNATIVES_PROMPT_MARKER = "Дополнительные независимые идеи"
@@ -1771,6 +1776,41 @@ def validate_selection_working(
     return result, rejected
 
 
+def _normalize_triz_principles(value: Any) -> list[str]:
+    """Сопоставить названия приёмов ТРИЗ с каноническими 40 приёмами (до 3)."""
+    if not isinstance(value, list):
+        return []
+    names = TRIZ_PRINCIPLE_NAMES
+    normalized = [
+        " ".join(name.casefold().replace("ё", "е").split()) for name in names
+    ]
+    result: list[str] = []
+    for raw in value:
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        text = " ".join(raw.casefold().replace("ё", "е").split())
+        number_match = re.search(
+            r"(?:принцип|при[её]м|p\s*-?)\s*(\d{1,2})", text
+        )
+        match = ""
+        if number_match is not None:
+            number = int(number_match.group(1))
+            if 1 <= number <= len(names):
+                match = names[number - 1]
+        if not match:
+            for index, alias in sorted(
+                enumerate(normalized), key=lambda pair: len(pair[1]), reverse=True
+            ):
+                if alias and alias in text:
+                    match = names[index]
+                    break
+        if match and match not in result:
+            result.append(match)
+        if len(result) >= 3:
+            break
+    return result
+
+
 def _parse_application_fields(
     item: dict[str, Any], where: str, errors: list[str]
 ) -> dict[str, Any]:
@@ -1780,6 +1820,7 @@ def _parse_application_fields(
         item.get("hypotheses"), f"{where}.hypotheses", errors, min_items=1
     )
     data_gaps = _string_list(item.get("data_gaps"), f"{where}.data_gaps", errors)
+    triz_principles = _normalize_triz_principles(item.get("triz_principles"))
 
     def optional_list(field: str) -> list[str]:
         raw = item.get(field)
@@ -1797,6 +1838,7 @@ def _parse_application_fields(
     )
     return {
         "essence": essence,
+        "triz_principles": triz_principles,
         "steps": steps,
         "confirmed": confirmed,
         "hypotheses": hypotheses,
@@ -2275,6 +2317,7 @@ def build_application_prompt(
 
 Для каждой карточки из списка ({ids_text}) верни:
 - id: только ID из списка;
+- triz_principles: 1–3 применённых приёма ТРИЗ из справочника 40 приёмов (точные названия из списка; выбери по сути преобразования, не приписывай лишние). Справочник: {TRIZ_PRINCIPLES_PROMPT_LIST}.
 - Вопрос в questions без ответа — неизвестное условие. В confirmed только цитаты пользователя или []. В первом шаге проверь неизвестную предпосылку, далее укажи действие и наблюдаемый эффект. Известный запрет соблюдай, не проси подтвердить его повторно.
 - steps: конкретные шаги применения к задаче (с учётом условий и противопоказаний карточки); если шаг требует врезки, контакта с рабочей средой, ввода вещества, нагрева или доступа, которые не подтверждены условием, прямо пометь шаг как условный или укажи ограничение;
 - confirmed: только то, что прямо дано в условии и уточнениях или следует из них без новых допущений; свойства среды, материал, заполненность внутренних полостей, доступ к внутренним частям или поверхности, электропроводность и т. п., если они не даны, переноси в hypotheses или data_gaps;
@@ -2288,7 +2331,7 @@ def build_application_prompt(
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
 Схема ответа:
-{{"applications": [{{"id": "ID", "essence": "суть решения одной фразой", "steps": ["шаг 1"], "confirmed": ["подтверждено фактом"], "hypotheses": ["условная идея"], "data_gaps": ["не хватает данных"], "resources": ["ресурс"], "calculations": ["расчёт только по известным величинам с единицами"], "pros": ["плюс"], "cons": ["минус"], "risks": ["риск"], "limitations": ["ограничение"], "preliminary_estimates": {{"goal": {{"value": 0.7, "rationale": "обоснование предварительной оценки"}}, "risks": {{"value": null, "rationale": "неизвестно"}}}}}}]}}
+{{"applications": [{{"id": "ID", "essence": "суть решения одной фразой", "triz_principles": ["Дробление"], "steps": ["шаг 1"], "confirmed": ["подтверждено фактом"], "hypotheses": ["условная идея"], "data_gaps": ["не хватает данных"], "resources": ["ресурс"], "calculations": ["расчёт только по известным величинам с единицами"], "pros": ["плюс"], "cons": ["минус"], "risks": ["риск"], "limitations": ["ограничение"], "preliminary_estimates": {{"goal": {{"value": 0.7, "rationale": "обоснование предварительной оценки"}}, "risks": {{"value": null, "rationale": "неизвестно"}}}}}}]}}
 
 Требования к подробным полям: в essence свяжи действие с физическим механизмом и целью, в limitations укажи причину неоднозначности. Не дублируй поля. Шаги/ресурсы/расчёты/плюсы/минусы/риски/ограничения заполняй по существу и только по известным данным; расчёты — только по известным величинам с единицами; preliminary_estimates — предварительные оценки 0..1 или null с обоснованием для каждого критерия, не итоговый балл; ID бери только из списка."""
 
@@ -2324,6 +2367,7 @@ def build_application_retry_prompt(
 {cards_text}
 
 Для каждой карточки из списка ({item_id}) верни ровно одну заявку — один объект с точным id "{item_id}" без обёртки applications:
+- triz_principles: 1–3 применённых приёма ТРИЗ точными названиями из справочника 40 приёмов (например, «Дробление», «Посредник», «Обратить вред в пользу»); не приписывай лишние.
 - Вопрос в questions без ответа — неизвестное условие. В confirmed только цитаты пользователя или []. В первом шаге проверь неизвестную предпосылку, далее укажи действие и наблюдаемый эффект. Известный запрет соблюдай, не проси подтвердить его повторно.
 - steps: конкретные шаги применения; неподтверждённые врезка, контакт с рабочей средой, ввод вещества, нагрев или доступ пометь как условные/ограничение;
 - confirmed: только прямо данные факты и уточнения; неизвестные свойства, материал, доступ и т. п. переноси в hypotheses/data_gaps;
@@ -2335,8 +2379,8 @@ def build_application_retry_prompt(
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
-Компактная схема (обязательные поля; при наличии данных можно добавить essence/resources/calculations/pros/cons/risks/limitations/preliminary_estimates):
-{{"id": "{item_id}", "steps": ["шаг 1"], "confirmed": [], "hypotheses": ["условная идея"], "data_gaps": ["нет данных"]}}"""
+Компактная схема (обязательные поля; при наличии данных можно добавить essence/triz_principles/resources/calculations/pros/cons/risks/limitations/preliminary_estimates):
+{{"id": "{item_id}", "steps": ["шаг 1"], "confirmed": [], "hypotheses": ["условная идея"], "data_gaps": ["нет данных"], "triz_principles": ["Посредник"]}}"""
 
 
 def _normalized_prompt_text(value: Any) -> str:

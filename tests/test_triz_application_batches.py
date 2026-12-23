@@ -1068,3 +1068,57 @@ def test_critique_batch_splits_to_single_on_output_limit_error(tmp_path: Path) -
     assert meta["attempts"] >= 1
     assert meta["total_attempts"] == 2
     assert meta["batches"] == 2
+
+
+def test_application_reports_normalized_triz_principles() -> None:
+    data = {
+        "applications": [
+            {
+                "id": "PH-001",
+                "steps": ["Шаг применения."],
+                "confirmed": [],
+                "hypotheses": ["Требует проверки."],
+                "data_gaps": [],
+                "triz_principles": [
+                    "Принцип 1. Дробление",
+                    "Обратить вред в пользу",
+                    "выдуманный приём",
+                    "Дробление",
+                    "Посредник",
+                    "Динамичность",
+                ],
+            }
+        ]
+    }
+    validated = triz_pipeline.validate_applications(data, ["PH-001"])
+    app = validated["applications"][0]
+    assert app["triz_principles"] == [
+        "Дробление",
+        "Обратить вред в пользу",
+        "Посредник",
+    ]
+    assert "выдуманный приём" not in app["triz_principles"]
+
+    no_field = triz_pipeline.validate_applications(
+        {
+            "applications": [
+                {
+                    "id": "PH-001",
+                    "steps": ["Шаг."],
+                    "confirmed": [],
+                    "hypotheses": ["Проверка."],
+                    "data_gaps": [],
+                }
+            ]
+        },
+        ["PH-001"],
+    )
+    assert no_field["applications"][0]["triz_principles"] == []
+
+    prompt = triz_pipeline.build_application_prompt(
+        TASK_TEXT,
+        ANALYSIS,
+        [{"id": "PH-001", "name": "Метод", "kind": "mechanism", "source": "x", "status": "ok", "record": {}}],
+        {"selected": [{"id": "PH-001", "reason": "Подходит.", "questions": []}]},
+    )
+    assert "triz_principles" in prompt and "Дробление" in prompt

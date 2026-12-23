@@ -1638,6 +1638,7 @@ class WorkerSession:
                     status=str(card["status"]),
                     reason=_short(item["reason"], 4000),
                     questions=_limit_list(item.get("questions", []), 5),
+                    triz_principles=_limit_list(app.get("triz_principles", []), 3),
                     essence=_short(str(app.get("essence") or ""), 4000),
                     steps=_limit_list(app["steps"], 30),
                     confirmed=_limit_list(app.get("confirmed", []), 30),

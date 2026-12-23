@@ -905,7 +905,14 @@ def test_result_layout_summary_score_first_and_details_collapsed(qtbot: Any) -> 
     tab.show()
     tab.start_analysis()
     request_id = backend.started[-1][0]
-    backend.emit_result(request_id, make_result(task=TASK))
+    base_result = make_result(task=TASK)
+    first_method = base_result.methods[0].model_copy(
+        update={"triz_principles": ["Дробление", "Посредник"]}
+    )
+    result_with_principles = base_result.model_copy(
+        update={"methods": [first_method, base_result.methods[1]]}
+    )
+    backend.emit_result(request_id, result_with_principles)
     qtbot.waitUntil(lambda: tab._current_result is not None and not tab._running, timeout=5000)
 
     # Слово «черновик» в заголовке результата убрано.
@@ -929,8 +936,11 @@ def test_result_layout_summary_score_first_and_details_collapsed(qtbot: Any) -> 
     _set_spin(tab, "PH-001", {criterion: 0.6 for criterion in CRITERIA})
     assert "Оценка:" in score_label.text()
     assert "из 100" in score_label.text()
-    details_button = card_layout.itemAt(2).widget()
-    details_widget = card_layout.itemAt(3).widget()
+    principles_label = card_layout.itemAt(2).widget()
+    assert isinstance(principles_label, QLabel)
+    assert principles_label.text() == "Приёмы ТРИЗ: Дробление, Посредник"
+    details_button = card_layout.itemAt(3).widget()
+    details_widget = card_layout.itemAt(4).widget()
     assert isinstance(details_button, QPushButton) and details_button.text() == "Подробнее"
     assert details_widget.isHidden()
     assert details_widget.isAncestorOf(tab._constraint_combos["PH-001"])
