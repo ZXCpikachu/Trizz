@@ -36,6 +36,8 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -200,6 +202,48 @@ class SortableNumberItem(QTableWidgetItem):
         if other._value is None:
             return True
         return self._value < other._value
+
+
+def _detail_tab() -> tuple[QWidget, QVBoxLayout]:
+    tab = QWidget()
+    layout = QVBoxLayout(tab)
+    layout.setContentsMargins(10, 10, 10, 10)
+    layout.setSpacing(8)
+    return tab, layout
+
+
+def _detail_card(text: str) -> QFrame:
+    frame = QFrame()
+    frame.setObjectName("detailCard")
+    layout = QVBoxLayout(frame)
+    layout.setContentsMargins(10, 8, 10, 8)
+    layout.setSpacing(4)
+    layout.addWidget(_plain_label(text, "detailText"))
+    return frame
+
+
+def _collapsible_detail(title: str, content: QWidget) -> QWidget:
+    holder = QWidget()
+    layout = QVBoxLayout(holder)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(6)
+    toggle = QToolButton()
+    toggle.setObjectName("detailToggle")
+    toggle.setCheckable(True)
+    toggle.setChecked(False)
+    toggle.setText(f"Показать: {title}")
+    toggle.setAccessibleName(f"Показать или скрыть: {title}")
+    toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    content.setVisible(False)
+
+    def switch(checked: bool) -> None:
+        content.setVisible(checked)
+        toggle.setText(("Скрыть: " if checked else "Показать: ") + title)
+
+    toggle.toggled.connect(switch)
+    layout.addWidget(toggle)
+    layout.addWidget(content)
+    return holder
 
 
 def _stat_card(
@@ -2205,16 +2249,13 @@ class LocalAITab(QWidget):
         layout.addWidget(brief)
         self._method_briefs[method.id] = brief
 
-        if not non_catalog:
-            kind = KIND_LABELS.get(method.kind, method.kind)
-            details_layout.addWidget(
-                _plain_label(
-                    "Карточка каталога (название и источник сверены с каталогом; "
-                    "это не подтверждает применимость)\n"
-                    f"Название: {method.name}\n"
-                    f"Тип: {kind}; статус: {method.status}; источник: {method.source.partition('#')[0]}"
-                )
-            )
+        tabs = QTabWidget()
+        tabs.setObjectName("methodDetailsTabs")
+        solution_tab, solution_layout = _detail_tab()
+        conditions_tab, conditions_layout = _detail_tab()
+        check_tab, check_layout = _detail_tab()
+        score_tab, score_layout = _detail_tab()
+
         if method.feasibility is not None:
             status_text = FEASIBILITY_LABELS.get(
                 method.feasibility.status, str(method.feasibility.status)
@@ -2236,106 +2277,88 @@ class LocalAITab(QWidget):
             )
             details_layout.addWidget(reason_label)
             self._feasibility_reasons[method.id] = reason_label
-            details_layout.addWidget(self._build_feasibility_box(method.feasibility))
-        details_layout.addWidget(_plain_label(f"Почему выбрано (модель): {method.reason}"))
-        details_layout.addWidget(
-            _plain_label(f"Шаги применения (модель):\n{_bullets(method.steps)}")
+
+        solution_layout.addWidget(
+            _detail_card(f"Почему выбрано (модель): {method.reason}")
         )
+        solution_layout.addWidget(
+            _detail_card(f"Шаги применения (модель):\n{_bullets(method.steps)}")
+        )
+        solution_layout.addWidget(
+            _detail_card(
+                f"Экспериментальная проверка (модель):\n{_bullets(method.verification)}"
+            )
+        )
+        solution_layout.addStretch(1)
+
+        condition_cards: list[QFrame] = []
         if method.resources:
-            details_layout.addWidget(_plain_label(f"Ресурсы:\n{_bullets(method.resources)}"))
+            condition_cards.append(_detail_card(f"Ресурсы:\n{_bullets(method.resources)}"))
         if method.calculations:
-            details_layout.addWidget(
-                _plain_label(
-                    f"Расчёты (только по известным данным):\n{_bullets(method.calculations)}"
+            condition_cards.append(
+                _detail_card(
+                    "Расчёты (только по известным данным):\n"
+                    f"{_bullets(method.calculations)}"
                 )
             )
         if method.pros:
-            details_layout.addWidget(_plain_label(f"Плюсы:\n{_bullets(method.pros)}"))
+            condition_cards.append(_detail_card(f"Плюсы:\n{_bullets(method.pros)}"))
         if method.cons:
-            details_layout.addWidget(_plain_label(f"Минусы:\n{_bullets(method.cons)}"))
+            condition_cards.append(_detail_card(f"Минусы:\n{_bullets(method.cons)}"))
         if method.limitations:
-            details_layout.addWidget(
-                _plain_label(f"Ограничения:\n{_bullets(method.limitations)}")
+            condition_cards.append(
+                _detail_card(f"Ограничения:\n{_bullets(method.limitations)}")
             )
         if method.risks:
-            details_layout.addWidget(_plain_label(f"Риски:\n{_bullets(method.risks)}"))
-        details_layout.addWidget(
-            _plain_label(f"Экспериментальная проверка (модель):\n{_bullets(method.verification)}")
-        )
-
-        catalog_lines: list[str] = []
+            condition_cards.append(_detail_card(f"Риски:\n{_bullets(method.risks)}"))
         if method.card_conditions:
-            catalog_lines.append(
-                f"Условия карточки каталога:\n{_bullets(method.card_conditions)}"
+            condition_cards.append(
+                _detail_card(
+                    f"Условия карточки каталога:\n{_bullets(method.card_conditions)}"
+                )
             )
         if method.card_contraindications:
-            catalog_lines.append(
-                f"Противопоказания карточки каталога:\n{_bullets(method.card_contraindications)}"
+            condition_cards.append(
+                _detail_card(
+                    "Противопоказания карточки каталога:\n"
+                    f"{_bullets(method.card_contraindications)}"
+                )
             )
         if method.card_steps:
-            catalog_lines.append(f"Шаги карточки каталога:\n{_bullets(method.card_steps)}")
+            condition_cards.append(
+                _detail_card(
+                    f"Шаги карточки каталога:\n{_bullets(method.card_steps)}"
+                )
+            )
         if method.card_checks:
-            catalog_lines.append(f"Проверки карточки каталога:\n{_bullets(method.card_checks)}")
-        if catalog_lines:
-            details_layout.addWidget(_plain_label("\n".join(catalog_lines)))
-
-        confirmed_box = QGroupBox(
-            "Предположения модели (не подтверждено пользователем до отметки)"
-        )
-        confirmed_layout = QVBoxLayout(confirmed_box)
-        checks: list[QCheckBox] = []
-        if method.confirmed:
-            for item in method.confirmed:
-                check = QCheckBox(f"Подтверждаю: {item}")
-                check.setChecked(False)
-                check.toggled.connect(lambda _checked: self._update_confirmed_label(method.id))
-                confirmed_layout.addWidget(check)
-                checks.append(check)
-        else:
-            confirmed_layout.addWidget(
-                _plain_label("Модель не перечислила «подтверждённых» пунктов.")
+            condition_cards.append(
+                _detail_card(
+                    f"Проверки карточки каталога:\n{_bullets(method.card_checks)}"
+                )
             )
-        confirmed_label = _plain_label("")
-        confirmed_layout.addWidget(confirmed_label)
-        details_layout.addWidget(confirmed_box)
-        self._confirmed_checks[method.id] = checks
-        self._confirmed_labels[method.id] = confirmed_label
-        self._update_confirmed_label(method.id)
-
-        details_layout.addWidget(
-            _plain_label(f"Гипотезы модели (требуют проверки):\n{_bullets(method.hypotheses)}")
-        )
-        details_layout.addWidget(
-            _plain_label(f"Нехватка данных по мнению модели:\n{_bullets(method.data_gaps)}")
-        )
-
-        critique_box = QGroupBox("Критика и проверка условий (оценка модели)")
-        critique_layout = QVBoxLayout(critique_box)
-        verdict = VERDICT_LABELS.get(method.verdict, method.verdict)
-        critique_layout.addWidget(_plain_label(f"Вердикт модели: {verdict}"))
-        critique_layout.addWidget(_plain_label(f"Критика модели: {method.critique}"))
-        critique_layout.addWidget(
-            _plain_label(
-                f"Условия выполнены по мнению модели:\n"
-                f"{explain_audit_refs(method, _bullets(method.conditions_met))}"
+        if condition_cards:
+            condition_grid = QGridLayout()
+            condition_grid.setHorizontalSpacing(8)
+            condition_grid.setVerticalSpacing(8)
+            condition_grid.setColumnStretch(0, 1)
+            condition_grid.setColumnStretch(1, 1)
+            for index, condition_card in enumerate(condition_cards):
+                condition_grid.addWidget(
+                    condition_card, index // 2, index % 2
+                )
+            conditions_layout.addLayout(condition_grid)
+        if not non_catalog:
+            kind = KIND_LABELS.get(method.kind, method.kind)
+            catalog_meta = _plain_label(
+                "Карточка каталога (название и источник сверены с каталогом; "
+                "это не подтверждает применимость)\n"
+                f"Название: {method.name}\n"
+                f"Тип: {kind}; статус: {method.status}; "
+                f"источник: {method.source.partition('#')[0]}",
+                "hint",
             )
-        )
-        critique_layout.addWidget(
-            _plain_label(
-                f"Условия неясны по мнению модели:\n"
-                f"{explain_audit_refs(method, _bullets(method.conditions_unclear))}"
-            )
-        )
-        critique_layout.addWidget(
-            _plain_label(
-                "Противопоказания по мнению модели:\n"
-                f"{explain_audit_refs(method, _bullets(method.contraindications_triggered))}"
-            )
-        )
-        critique_layout.addWidget(
-            _plain_label(f"Проверки (модель):\n{_bullets(method.verification)}")
-        )
-        details_layout.addWidget(critique_box)
+            conditions_layout.addWidget(catalog_meta)
+        conditions_layout.addStretch(1)
 
         constraint_box = QGroupBox("Обязательные ограничения (ручная проверка)")
         constraint_layout = QVBoxLayout(constraint_box)
@@ -2375,9 +2398,82 @@ class LocalAITab(QWidget):
         )
         recommendation_label = _plain_label("")
         constraint_layout.addWidget(recommendation_label)
-        details_layout.addWidget(constraint_box)
+        check_layout.addWidget(constraint_box)
         self._constraint_combos[method.id] = combo
         self._recommendation_labels[method.id] = recommendation_label
+
+        confirmed_box = QGroupBox(
+            "Предположения модели (не подтверждено пользователем до отметки)"
+        )
+        confirmed_layout = QVBoxLayout(confirmed_box)
+        checks: list[QCheckBox] = []
+        if method.confirmed:
+            for item in method.confirmed:
+                check = QCheckBox(f"Подтверждаю: {item}")
+                check.setChecked(False)
+                check.toggled.connect(lambda _checked: self._update_confirmed_label(method.id))
+                confirmed_layout.addWidget(check)
+                checks.append(check)
+        else:
+            confirmed_layout.addWidget(
+                _plain_label("Модель не перечислила «подтверждённых» пунктов.")
+            )
+        confirmed_label = _plain_label("")
+        confirmed_layout.addWidget(confirmed_label)
+        check_layout.addWidget(confirmed_box)
+        self._confirmed_checks[method.id] = checks
+        self._confirmed_labels[method.id] = confirmed_label
+        self._update_confirmed_label(method.id)
+
+        check_layout.addWidget(
+            _detail_card(
+                f"Гипотезы модели (требуют проверки):\n{_bullets(method.hypotheses)}"
+            )
+        )
+        check_layout.addWidget(
+            _detail_card(
+                f"Нехватка данных по мнению модели:\n{_bullets(method.data_gaps)}"
+            )
+        )
+
+        if method.feasibility is not None:
+            check_layout.addWidget(
+                _collapsible_detail(
+                    "Проверка ограничений по шагам и свидетельствам",
+                    self._build_feasibility_box(method.feasibility),
+                )
+            )
+
+        critique_box = QGroupBox("Критика и проверка условий (оценка модели)")
+        critique_layout = QVBoxLayout(critique_box)
+        verdict = VERDICT_LABELS.get(method.verdict, method.verdict)
+        critique_layout.addWidget(_plain_label(f"Вердикт модели: {verdict}"))
+        critique_layout.addWidget(_plain_label(f"Критика модели: {method.critique}"))
+        critique_layout.addWidget(
+            _plain_label(
+                f"Условия выполнены по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.conditions_met))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(
+                f"Условия неясны по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.conditions_unclear))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(
+                "Противопоказания по мнению модели:\n"
+                f"{explain_audit_refs(method, _bullets(method.contraindications_triggered))}"
+            )
+        )
+        critique_layout.addWidget(
+            _plain_label(f"Проверки (модель):\n{_bullets(method.verification)}")
+        )
+        check_layout.addWidget(
+            _collapsible_detail("Критика и проверка условий (оценка модели)", critique_box)
+        )
+        check_layout.addStretch(1)
 
         criteria_box = QGroupBox(
             "Оценки критериев 0…1 (предварительные оценки ИИ можно изменить; "
@@ -2420,7 +2516,14 @@ class LocalAITab(QWidget):
             preliminary_labels[criterion] = ai_label
         self._criteria_spins[method.id] = spins
         self._preliminary_labels[method.id] = preliminary_labels
-        details_layout.addWidget(criteria_box)
+        score_layout.addWidget(criteria_box)
+        score_layout.addStretch(1)
+
+        tabs.addTab(solution_tab, "Решение")
+        tabs.addTab(conditions_tab, "Условия и ресурсы")
+        tabs.addTab(check_tab, "Проверка")
+        tabs.addTab(score_tab, "Оценки")
+        details_layout.addWidget(tabs)
 
         self._method_cards[method.id] = card
         return card

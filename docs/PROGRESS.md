@@ -835,3 +835,10 @@
 - В `src/triz_dss/style.py` добавлены стили `clarificationMeta`, `clarificationNote`, `clarificationCard`, `clarificationMethod`, `clarificationCount`, `clarificationQuestionRow`, `clarificationQuestion`, `answerRadio`; пояснение вынесено в читаемый блок, кнопка «Продолжить» оформлена как основная, «Завершить досрочно» — вторичная.
 - Добавлен тест `test_clarification_questions_are_grouped_into_readable_cards` в `tests/test_ui_redesign.py`.
 - Проверки: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -p no:cacheprovider` — **586 passed, 2 skipped, 14 subtests passed за 83,21 с**; Ruff и mypy — чисто.
+
+## 23.12.2026 — Детали решения разложены по вкладкам вместо стены текста
+
+- `src/triz_dss/ui/local_ai.py`: внутри раскрываемых деталей карточки решения добавлен `QTabWidget` (`methodDetailsTabs`) с вкладками «Решение» (почему выбрано, шаги, экспериментальная проверка), «Условия и ресурсы» (ресурсы, расчёты, плюсы, минусы, ограничения, риски, условия/противопоказания/шаги/проверки карточки каталога в двухколоночных карточках), «Проверка» (ручной статус ограничений, подтверждение предположений, гипотезы, пробелы данных; технический аудит по шагам и критика модели свёрнуты в `detailToggle`) и «Оценки» (редактируемые критерии). Верхний статус и главная причина остаются над вкладками; тексты полей, доступные имена, ссылки на элементы и контракт `card_layout` (кнопка «Подробнее» и сворачиваемый контейнер) сохранены.
+- `src/triz_dss/style.py`: добавлены стили `methodDetailsTabs`, `detailCard`, `detailText`, `detailToggle`.
+- Тест `tests/test_ui_redesign.py` дополнен проверкой вкладок, карточек и свёрнутого аудита.
+- Проверки: `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -p no:cacheprovider` — **586 passed, 2 skipped, 14 subtests passed за 84,72 с**; Ruff и mypy — чисто.

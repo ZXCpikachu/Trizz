@@ -189,6 +189,16 @@ QProgressBar#questionProgress::chunk {{ background: {c['primary']}; border-radiu
                    border-radius: {RADIUS['md']}px; padding: 10px 12px; font-weight: 600; }}
 #hardwareDetail {{ color: {c['text_secondary']}; font-size: {TYPE_SCALE['caption']}; }}
 #methodBrief {{ color: {c['text_secondary']}; font-size: {TYPE_SCALE['label']}; }}
+QTabWidget#methodDetailsTabs::pane {{ background: transparent; border: 1px solid {c['border']};
+                                      border-radius: {RADIUS['md']}px; }}
+QTabWidget#methodDetailsTabs QTabBar::tab {{ padding: 6px 10px; font-size: 12px; }}
+#detailCard {{ background: {c['surface_alt']}; border: 1px solid {c['border']};
+              border-radius: {RADIUS['md']}px; }}
+#detailText {{ color: {c['text']}; font-size: 13px; }}
+QToolButton#detailToggle {{ background: transparent; border: none; color: {c['primary']};
+                            font-size: 13px; font-weight: 600; padding: 5px 4px;
+                            text-align: left; }}
+QToolButton#detailToggle:hover {{ color: {c['primary_hover']}; text-decoration: underline; }}
 
 /* ---------- Поля ввода и выпадающие списки ---------- */
 QTextEdit, QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox, QTableWidget {{

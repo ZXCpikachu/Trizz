@@ -12,7 +12,7 @@ from local_ai_helpers import (
     make_result,
 )
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QFrame, QGroupBox
+from PySide6.QtWidgets import QFrame, QGroupBox, QTabWidget, QToolButton
 
 from triz_dss.application.local_ai import (
     LLMProvider,
@@ -168,6 +168,25 @@ def test_ai_result_summary_cards_table_and_technical_toggle(qtbot: Any) -> None:
         assert "Принцип действия" in brief
         assert "Обоснование выбора" in brief
         assert "Способ проверки" in brief
+    card = tab._method_cards["PH-001"]
+    detail_tabs = card.findChild(QTabWidget, "methodDetailsTabs")
+    assert detail_tabs is not None
+    assert detail_tabs.count() == 4
+    assert [detail_tabs.tabText(i) for i in range(4)] == [
+        "Решение",
+        "Условия и ресурсы",
+        "Проверка",
+        "Оценки",
+    ]
+    assert detail_tabs.currentIndex() == 0
+    assert len(card.findChildren(QFrame, "detailCard")) >= 3
+    # Служебный аудит и критика модели по умолчанию свёрнуты, а не стеной текста.
+    toggles = [
+        button
+        for button in card.findChildren(QToolButton)
+        if button.objectName() == "detailToggle"
+    ]
+    assert toggles and not toggles[0].isChecked()
 
 
 def test_ai_settings_are_grouped_and_show_hardware_warning(
