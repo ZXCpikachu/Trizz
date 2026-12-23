@@ -417,10 +417,6 @@ class LocalAITab(QWidget):
         self.key_hint = _plain_label("")
         self.key_hint.setObjectName("hint")
         cloud_layout.addWidget(self.key_hint)
-        self.cloud_confirm = QCheckBox("")
-        self.cloud_confirm.setChecked(False)
-        self.cloud_confirm.toggled.connect(lambda _checked: self._update_controls())
-        cloud_layout.addWidget(self.cloud_confirm)
         self.check_connection_button = QPushButton("Проверить подключение")
         self.check_connection_button.clicked.connect(self.check_connection)
         cloud_layout.addWidget(self.check_connection_button)
@@ -806,7 +802,6 @@ class LocalAITab(QWidget):
             self.cloud_warning.setText("")
             self.key_hint.setText("")
             self.model_hint.setText("")
-            self.cloud_confirm.setText("")
             self.api_key_edit.setPlaceholderText("")
             return
         label = PROVIDER_LABELS[provider]
@@ -830,9 +825,6 @@ class LocalAITab(QWidget):
                 "Выберите модель из списка или нажмите «Загрузить модели», чтобы получить "
                 f"доступные по ключу. Текущая модель: {self._current_model()}."
             )
-        self.cloud_confirm.setText(
-            f"Подтверждаю отправку задачи, уточнений и карточек в «{label}» и возможные расходы."
-        )
 
     def _on_provider_changed(self, _index: int = 0) -> None:
         was_active = self._running or self._checking or self._listing_models
@@ -868,7 +860,6 @@ class LocalAITab(QWidget):
                     self.api_key_edit.setText(saved_key)
         self.model_hint.setText("")
         self._populate_models(new_provider)
-        self.cloud_confirm.setChecked(False)
         self.api_key_edit.setPlaceholderText(
             f"Ключ API (пусто — использовать {PROVIDER_ENV_KEYS[new_provider]})"
             if new_provider is not LLMProvider.local
@@ -928,7 +919,7 @@ class LocalAITab(QWidget):
         can_start = (
             self._status.available
             and not busy
-            and (not is_cloud or (key_present and self.cloud_confirm.isChecked()))
+            and (not is_cloud or key_present)
         )
         self.start_button.setEnabled(can_start)
         self.cancel_button.setEnabled(busy)
@@ -940,7 +931,6 @@ class LocalAITab(QWidget):
         self.unknown_button.setEnabled(self._awaiting_answers and self._running)
         self.provider_combo.setEnabled(not busy)
         self.check_connection_button.setEnabled(is_cloud and key_present and not busy)
-        self.cloud_confirm.setEnabled(not busy)
         self.save_key_button.setEnabled(is_cloud and not busy)
         self.model_combo.setEnabled(is_cloud and not busy)
         self.load_models_button.setEnabled(is_cloud and key_present and not busy)
@@ -1071,12 +1061,6 @@ class LocalAITab(QWidget):
                 self.notice.setText(
                     f"Не задан ключ API для режима {PROVIDER_LABELS[provider]}. "
                     f"Введите ключ в поле или задайте переменную {env_name}."
-                )
-                return
-            if not self.cloud_confirm.isChecked():
-                self.notice.setText(
-                    "Подтвердите отправку задачи, уточнений и карточек во внешний сервис "
-                    "и возможные расходы."
                 )
                 return
         task = self.task_provider().strip()

@@ -449,7 +449,7 @@ def test_cloud_gui_warning_masked_key_check_and_start(
     secret = "SECRET_GUI_SESSION_KEY_1"
     tab.api_key_edit.setText(secret)
     assert tab.check_connection_button.isEnabled()
-    assert not tab.start_button.isEnabled()  # нужно явное подтверждение отправки
+    assert tab.start_button.isEnabled()  # отдельного чекбокса подтверждения больше нет
     assert secret not in _labels_text(tab)
     assert secret not in tab.status_label.text()
 
@@ -480,7 +480,6 @@ def test_cloud_gui_warning_masked_key_check_and_start(
     assert "Подключение не подтверждено" in tab.stage_label.text()
     assert secret not in tab.notice.text()
 
-    tab.cloud_confirm.setChecked(True)
     assert tab.start_button.isEnabled()
     tab.start_analysis()
     assert len(backend.starts) == 1
@@ -522,7 +521,6 @@ def test_cloud_gui_env_fallback_provider_switch_and_offline_result(
     assert tab.api_key_edit.text() == ""
     assert "DEEPSEEK_API_KEY" in tab.api_key_edit.placeholderText()
     assert "DEEPSEEK_API_KEY" in tab.cloud_warning.text()
-    assert not tab.cloud_confirm.isChecked()
     assert tab.check_connection_button.isEnabled()
 
     tab.check_connection_button.click()
@@ -535,7 +533,6 @@ def test_cloud_gui_env_fallback_provider_switch_and_offline_result(
     assert "DS_ENV_KEY_999" not in _labels_text(tab)
     assert "DS_ENV_KEY_999" not in tab.notice.text()
 
-    tab.cloud_confirm.setChecked(True)
     tab.start_analysis()
     assert len(backend.starts) == 1
     request_id, _task, start_kwargs = backend.starts[0]
@@ -630,7 +627,7 @@ def test_gui_loads_models_selects_persists_and_passes_to_requests(
     assert tab._current_model() == "glm-5.3"
     assert store.load_model(LLMProvider.opencode_go) == "glm-5.3"
 
-    tab.cloud_confirm.setChecked(True)
+    assert tab.start_button.isEnabled()
     tab.check_connection_button.click()
     qtbot.waitUntil(lambda: len(backend.checks) == 1, timeout=5000)
     rid, check_kwargs = backend.checks[0]

@@ -175,7 +175,6 @@ def test_gui_saves_and_autofills_key_per_provider(
     _select_provider(reopened, LLMProvider.opencode_go)
     assert reopened.api_key_edit.text() == go_secret
     assert reopened._provider_key() == go_secret
-    reopened.cloud_confirm.setChecked(True)
     reopened.start_analysis()
     assert len(reopened.backend.starts) == 1
     assert reopened.backend.starts[0][2]["api_key"] == go_secret
@@ -250,7 +249,6 @@ def test_gui_saves_key_before_check_and_start_without_focus_loss(
 
     start_secret = "GO_START_KEY_444"
     tab.api_key_edit.setText(start_secret)
-    tab.cloud_confirm.setChecked(True)
     tab.start_analysis()
     assert store.load(LLMProvider.opencode_go) == start_secret
     assert backend.starts[0][2]["api_key"] == start_secret

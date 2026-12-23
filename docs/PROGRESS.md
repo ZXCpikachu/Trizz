@@ -2,6 +2,12 @@
 
 Последнее обновление: 23 декабря 2026 года.
 
+## 23.12.2026 — Убран чекбокс подтверждения отправки облачного запроса
+
+- `src/triz_dss/ui/local_ai.py`: удалён `cloud_confirm` (`QCheckBox`) и все связанные проверки/вызовы (`isChecked`, `setChecked`, `setEnabled`, `setText`); `start_analysis` для облака проверяет только ключ, текст задачи и доступный runtime; `_update_controls` включает запуск при наличии ключа без отдельного подтверждения. Предупреждение об отправке данных и расходах остаётся видимым.
+- Тесты: обновлены `tests/test_local_ai_cloud_infra_gui.py` (запуск доступен сразу после ввода ключа, без `cloud_confirm`) и `tests/test_local_ai_credentials.py`; `pytest tests/test_local_ai_cloud_infra_gui.py tests/test_local_ai_credentials.py tests/test_local_ai_gui.py -q` — 29 passed; полный `pytest tests/test_local_ai_*.py tests/test_ui.py -q` (offscreen) — 166 passed, 2 skipped.
+- Документация: обновлены `AGENTS.md`, `README.md`, `DEVELOPMENT_PLAN.md`, `docs/SPECIFICATION.md`, `docs/ACCEPTANCE.md`, `docs/LOCAL_AI.md`, `docs/ARCHITECTURE_DECISIONS.md` (ADR-028).
+
 ## 23.12.2026 — Сначала краткие решения с оценкой, подробности под «Подробнее»
 
 - `src/triz_dss/ui/local_ai.py`: заголовок результата — «Результаты ИИ-анализа» без слова «черновик»; в блоке результата сначала идут карточки решений, затем сводка с проверкой гипотез/другими вариантами (`answer_summary`), разбор модели (`analysis_label`) и рейтинг.
