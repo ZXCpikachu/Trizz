@@ -164,6 +164,8 @@ def _mixed_selection(
 
 
 class BatchRunner:
+    local_context_limited = False
+
     def __init__(
         self,
         app_handler: Callable[[str, list[str], int], Any],
@@ -369,6 +371,38 @@ def test_screenshot_five_mixed_ids_missing_applications_recovered_singly_bounded
     assert meta["batches"] == 3
     assert meta["items_total"] == 5
     assert meta["items_passed"] == 5
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_rescore_retries_incomplete_estimates_and_accepts_explicit_unknown(
+    tmp_path: Path, compact: bool,
+) -> None:
+    selection, cards, card_map = _mixed_selection(["PH-002"])
+
+    def critique(prompt: str, ids: list[str], attempt: int) -> dict[str, Any]:
+        assert "Труба стальная?" in prompt
+        assert "preliminary_estimates" in prompt
+        estimates = {
+            k: {"value": 0.7, "rationale": "Уточнено по ответу"}
+            for k in triz_pipeline.ESTIMATE_CRITERIA
+        }
+        if attempt == 1:
+            del estimates["risks"]
+        else:
+            estimates["risks"] = {"value": None, "rationale": "Данных нет"}
+        return _crit_item(ids[0], preliminary_estimates=estimates)
+
+    runner = BatchRunner(lambda *_: None, critique)
+    runner.local_context_limited = compact
+    result, _ = triz_pipeline.run_critique_stage(
+        TASK_TEXT, ANALYSIS, cards, selection, {"applications": [_app_item("PH-002")]},
+        card_map, runner, tmp_path, rescore=True,
+    )
+    assert len(runner.stage_calls("critique")) == 2
+    scores = result["critiques"][0]["preliminary_scores"]
+    assert len(scores) == 8
+    assert scores["risks"]["value"] is None
+    assert scores["goal"]["value"] == 0.7
 
 
 def test_critique_incomplete_packet_retries_missing_single_and_normalizes_object(

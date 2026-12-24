@@ -28,6 +28,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from difflib import SequenceMatcher
+from functools import partial
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -1856,7 +1857,7 @@ def _parse_application_fields(
 
 
 def _parse_critique_fields(
-    item: dict[str, Any], where: str, errors: list[str]
+    item: dict[str, Any], where: str, errors: list[str], *, rescore: bool = False
 ) -> dict[str, Any]:
     allowed_verdicts = {"supported", "conditional", "not_applicable"}
     verdict = _clean_str(item.get("verdict"))
@@ -1877,7 +1878,17 @@ def _parse_critique_fields(
     verification = _string_list(
         item.get("verification"), f"{where}.verification", errors, min_items=1
     )
+    extra = {}
+    if rescore:
+        raw = item.get("preliminary_estimates")
+        estimates = _validate_preliminary_scores(raw, f"{where}.preliminary_estimates", errors)
+        if set(estimates) != set(ESTIMATE_CRITERIA) or any(
+            "value" not in raw[key] for key in estimates
+        ):
+            errors.append(f"{where}.preliminary_estimates: нужны все 8 оценок с value и rationale")
+        extra["preliminary_scores"] = estimates
     return {
+        **extra,
         "verdict": verdict,
         "conditions_met": conditions_met,
         "conditions_unclear": conditions_unclear,
@@ -1918,7 +1929,9 @@ def validate_applications(data: dict[str, Any], selected_ids: list[str]) -> dict
     return {"applications": applications}
 
 
-def validate_critiques(data: dict[str, Any], selected_ids: list[str]) -> dict[str, Any]:
+def validate_critiques(
+    data: dict[str, Any], selected_ids: list[str], *, rescore: bool = False
+) -> dict[str, Any]:
     errors: list[str] = []
     _check_forbidden(data, errors)
     critiques_raw = data.get("critiques")
@@ -1939,7 +1952,7 @@ def validate_critiques(data: dict[str, Any], selected_ids: list[str]) -> dict[st
         if card_id in seen:
             errors.append(f"{where}: повторный ID")
         seen.add(card_id)
-        fields = _parse_critique_fields(item, where, errors)
+        fields = _parse_critique_fields(item, where, errors, rescore=rescore)
         critiques.append({"id": card_id, **fields})
     missing = sorted(expected - seen)
     if missing:
@@ -2049,14 +2062,14 @@ def parse_applications_partial(
 
 
 def parse_critiques_partial(
-    data: dict[str, Any], expected_ids: list[str]
+    data: dict[str, Any], expected_ids: list[str], *, rescore: bool = False
 ) -> tuple[dict[str, dict[str, Any]], list[str]]:
     return _parse_stage_items_partial(
         data,
         expected_ids,
         list_key="critiques",
         normalizer=normalize_critique_payload,
-        fields_parser=_parse_critique_fields,
+        fields_parser=partial(_parse_critique_fields, rescore=rescore),
     )
 
 
@@ -2526,6 +2539,24 @@ def _compact_application_ref(
     return payload
 
 
+_RECHECK_SCORE_SCHEMA = '"preliminary_estimates": {' + ", ".join(
+    f'"{key}": {{"value": null, "rationale": "..."}}' for key in ESTIMATE_CRITERIA
+) + '}, '
+
+
+def _critique_score_rules(rescore: bool) -> str:
+    if not rescore:
+        return "Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность."
+    return (
+        "Заново оцени этот же метод с учётом всех ответов пользователя и аудита. "
+        "В preliminary_estimates обязательны все 8 критериев. Для каждого value от 0 до 1 "
+        "или null при нехватке данных и краткое обоснование rationale по фактам. "
+        "Чем выше goal, constraints, principle, feasibility, effectiveness, тем лучше. "
+        "Для resources, complexity, risks оцени затраты, сложность и риск напрямую "
+        "(1 — максимум). Не инвертируй их и не вычисляй итоговый балл."
+    )
+
+
 def build_local_critique_prompt(
     task_text: str,
     analysis: dict[str, Any],
@@ -2536,6 +2567,7 @@ def build_local_critique_prompt(
     *,
     feasibility_context: FeasibilityContext | None,
     selection_fallback: bool = False,
+    rescore: bool = False,
     level: int = 0,
     retry: bool = False,
 ) -> str:
@@ -2626,12 +2658,12 @@ def build_local_critique_prompt(
 - feasibility — обязательный аудит по контексту выше (requirement_checks, step_checks, rationale);
 - Если ответ пользователя «Нет» опровергает условие карточки, не считай его подтверждённым: верни not_applicable или укажи противопоказание/неясное условие; покажи влияние ответов.
 
-Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность. Названия карточки не добавляй. ID бери только "{item_id}".
+{_critique_score_rules(rescore)} Названия карточки не добавляй. ID бери только "{item_id}".
 
 {semantics}{fallback_note}
 
 Схема ответа:
-{{"id": "{item_id}", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], "feasibility": {{"requirement_checks": [{{"requirement_id": "REQ-001", "status": "met|unknown|violated", "explanation": "...", "evidence_ids": ["EV-001"], "step_ids": ["STEP-001"]}}], "step_checks": [{{"step_id": "STEP-001", "status": "met|unknown|violated", "explanation": "...", "requirement_ids": ["REQ-001"], "evidence_ids": []}}], "rationale": {{"contradiction_resolved": "...", "mechanism": "...", "resources": [], "additional_resources": [], "new_contradiction": "...", "physical_feasibility": "...", "ideal_result_closeness": "что достигается и что мешает ИКР"}}}}}}"""
+{{"id": "{item_id}", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], {_RECHECK_SCORE_SCHEMA if rescore else ""}"feasibility": {{"requirement_checks": [{{"requirement_id": "REQ-001", "status": "met|unknown|violated", "explanation": "...", "evidence_ids": ["EV-001"], "step_ids": ["STEP-001"]}}], "step_checks": [{{"step_id": "STEP-001", "status": "met|unknown|violated", "explanation": "...", "requirement_ids": ["REQ-001"], "evidence_ids": []}}], "rationale": {{"contradiction_resolved": "...", "mechanism": "...", "resources": [], "additional_resources": [], "new_contradiction": "...", "physical_feasibility": "...", "ideal_result_closeness": "что достигается и что мешает ИКР"}}}}}}"""
 
 
 def _feasibility_prompt_block(contexts: Sequence[FeasibilityContext]) -> str:
@@ -2662,6 +2694,7 @@ def build_critique_prompt(
     applications: dict[str, Any],
     *,
     selection_fallback: bool = False,
+    rescore: bool = False,
     feasibility_contexts: Sequence[FeasibilityContext] | None = None,
 ) -> str:
     cards_text = _selected_cards_prompt_text(selected_cards)
@@ -2701,12 +2734,12 @@ def build_critique_prompt(
 - Проверь, объясняет ли применение, как соблюдены запреты и ограничения задачи. Не считай неизвестные свойства среды/материала и контакт с рабочей средой подтверждёнными; внешние электроды или датчики на поверхности не доказывают контакт с рабочей средой или доступ внутрь. Если это не доказано, верни verdict conditional или not_applicable и укажи conditions_unclear/contraindications_triggered/риск в critique.
 - Если ответ пользователя «Нет» опровергает условие карточки, не считай его подтверждённым: верни verdict not_applicable или укажи сработавшее противопоказание/неясное условие. Если ответ «Да» подтверждает условие, учитывай его как факт пользователя. В critique и conditions_* покажи влияние ответов.
 
-Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность. Не добавляй названия карточек.
+{_critique_score_rules(rescore)} Не добавляй названия карточек.
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
 Схема ответа:
-{{"critiques": [{{"id": "ID", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], "feasibility": {{"requirement_checks": [], "step_checks": [], "rationale": {{}}}}}}]}}"""
+{{"critiques": [{{"id": "ID", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], {_RECHECK_SCORE_SCHEMA if rescore else ""}"feasibility": {{"requirement_checks": [], "step_checks": [], "rationale": {{}}}}}}]}}"""
 
 
 def build_critique_retry_prompt(
@@ -2718,6 +2751,7 @@ def build_critique_retry_prompt(
     item_id: str,
     *,
     selection_fallback: bool = False,
+    rescore: bool = False,
     feasibility_context: FeasibilityContext | None = None,
 ) -> str:
     """Компактный запрос критики только одного недостающего варианта."""
@@ -2755,12 +2789,12 @@ def build_critique_retry_prompt(
 - feasibility: обязательный аудит ограничений по контексту выше (requirement_checks, step_checks, rationale), если контекст дан;
 - если ответ «Нет» опровергает условие, верни not_applicable или укажи противопоказание/неясное условие; покажи влияние ответов.
 
-Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность. Названия карточки не добавляй. ID бери только "{item_id}".
+{_critique_score_rules(rescore)} Названия карточки не добавляй. ID бери только "{item_id}".
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
 Компактная схема:
-{{"id": "{item_id}", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], "feasibility": {{"requirement_checks": [], "step_checks": [], "rationale": {{}}}}}}"""
+{{"id": "{item_id}", "verdict": "conditional", "conditions_met": [], "conditions_unclear": ["..."], "contraindications_triggered": [], "critique": "...", "verification": ["..."], {_RECHECK_SCORE_SCHEMA if rescore else ""}"feasibility": {{"requirement_checks": [], "step_checks": [], "rationale": {{}}}}}}"""
 
 
 def run_stage_json(
@@ -3647,6 +3681,7 @@ def run_critique_stage(
     run_dir: Path,
     *,
     selection_fallback: bool = False,
+    rescore: bool = False,
     allow_partial: bool = False,
     progress_callback: Callable[[dict[str, Any]], None] | None = None,
     original_task: str | None = None,
@@ -3705,6 +3740,7 @@ def run_critique_stage(
                 item_id,
                 feasibility_context=contexts.get(item_id),
                 selection_fallback=selection_fallback,
+                rescore=rescore,
                 level=level,
                 retry=retry,
             )
@@ -3748,6 +3784,7 @@ def run_critique_stage(
             _filter_selection(selection, group_ids),
             _filter_applications(applications, group_ids),
             selection_fallback=selection_fallback,
+            rescore=rescore,
             feasibility_contexts=group_contexts,
         )
 
@@ -3762,11 +3799,12 @@ def run_critique_stage(
             _filter_applications(applications, [item_id]),
             item_id,
             selection_fallback=selection_fallback,
+            rescore=rescore,
             feasibility_context=contexts.get(item_id),
         )
 
     def validate_single(data: dict[str, Any], ids: list[str]) -> dict[str, Any]:
-        validated = validate_critiques(data, ids)
+        validated = validate_critiques(data, ids, rescore=rescore)
         items: list[dict[str, Any]] = validated["critiques"]
         return items[0]
 
@@ -3782,7 +3820,7 @@ def run_critique_stage(
         build_batch_prompt=build_batch,
         build_retry_prompt=build_retry,
         normalizer=normalize_critique_payload,
-        parse_partial=parse_critiques_partial,
+        parse_partial=partial(parse_critiques_partial, rescore=rescore),
         validate_single=validate_single,
         raw_list_key="critiques",
         on_item_accepted=on_item_accepted,

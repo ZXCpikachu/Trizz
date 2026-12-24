@@ -2800,7 +2800,10 @@ class LocalAITab(QWidget):
             spin.setAccessibleName(
                 f"Оценка «{CRITERIA_LABELS[criterion]}» для {method.name}"
             )
-            spin.valueChanged.connect(lambda _value: self._recompute_rating())
+            spin.valueChanged.connect(
+                lambda _value, field=spin: field.setProperty("manualScore", True)
+            )
+            spin.valueChanged.connect(self._recompute_rating)
             estimate = method.preliminary_scores.get(criterion)
             rationale = estimate.rationale if isinstance(estimate, PreliminaryEstimate) else ""
             ai_text = (
