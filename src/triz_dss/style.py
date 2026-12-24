@@ -36,6 +36,7 @@ COLORS: Final[dict[str, str]] = {
     "primary_hover": "#0b5e57",
     "primary_pressed": "#094c46",
     "primary_soft": "#e6f4f1",
+    "progress_fill": "#5ec9b4",
     "focus": "#2563eb",
     "blue": "#1d4ed8",
     "blue_soft": "#dbeafe",
@@ -341,8 +342,8 @@ QMenu::item:selected {{ background: {c['primary_soft']}; color: {c['primary']}; 
 
 /* ---------- Прогресс и служебные индикаторы ---------- */
 QProgressBar {{ background: {c['gray_soft']}; border: none; border-radius: {RADIUS['sm']}px;
-               text-align: center; color: {c['text_secondary']}; min-height: 16px; }}
-QProgressBar::chunk {{ background: {c['primary']}; border-radius: {RADIUS['sm']}px; }}
+               text-align: center; color: {c['text']}; font-weight: 600; min-height: 16px; }}
+QProgressBar::chunk {{ background: {c['progress_fill']}; border-radius: {RADIUS['sm']}px; }}
 #nodeAlert {{ background: {c['yellow_soft']}; color: {c['yellow']}; padding: 8px 10px;
              border-radius: {RADIUS['md']}px; }}
 #nodeAlert[tone="error"] {{ background: {c['red_soft']}; color: {c['red']}; }}
