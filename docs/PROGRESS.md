@@ -1001,3 +1001,9 @@
 При подготовке и проверке решений время ожидания по умолчанию увеличено с 90 до 180 с. Зависший запрос повторно не отправляется. При частичном результате сохраняются успешные группы методов.
 
 Изменены `tools/triz_api_runner.py`, `tools/triz_pipeline.py`. Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_local_ai_providers.py tests/test_triz_application_batches.py tests/test_local_ai_question_filter.py` — 73 пройдено. Проверены тайм-ауты первого и последнего пакетов, одиночного повтора, явный лимит и отмена. Без реальных запросов к провайдерам. Graphify обновлён, экспорт SVG недоступен без matplotlib.
+
+### 24.12.2026 — Переносимая поставка Windows и Linux x64
+
+Добавлены `packaging/{build.sh,build.py,launcher.c,run.py,downloads.sha256,README.md}`. Сборка из текущей рабочей копии с незакоммиченными изменениями. Запускатели собраны GCC и Zig 0.13, каталоги подготовлены через `python3 packaging/build.py` по платформам. Проверены `bash -n packaging/build.sh`, `gzip -t`, `unzip -tq`, `sha256sum -c SHA256SUMS`. Скрипт целиком с повторной загрузкой не запускался.
+
+Из /tmp запущены тестовые копии в каталогах с пробелами и кириллицей в режиме Qt offscreen. Ubuntu x64 и Wine 10 x64 открыли главное окно, создали пользовательскую БД, загрузили 1372 карточки и словарь, рабочий процесс завершился с кодом 0. На Windows используется Qt 6.8.3, на Linux 6.12.1. Нативная Windows, интерактивный рабочий стол, внешние API и локальные модели не проверялись. Graphify обновлён, SVG без matplotlib недоступен.
