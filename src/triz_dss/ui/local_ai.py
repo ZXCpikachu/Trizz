@@ -15,11 +15,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
     QComboBox,
+    QDialog,
     QDoubleSpinBox,
     QFrame,
     QGridLayout,
@@ -140,6 +141,20 @@ _FEASIBILITY_COLORS = {
 ANSWER_YES = "Да"
 ANSWER_NO = "Нет"
 ANSWER_UNKNOWN = "Неизвестно"
+
+SETTINGS_SECTIONS = (
+    ("mode", "Режим работы", "Провайдер и режим модели"),
+    ("hardware", "Локальные модели", "Оборудование, CPU-режим и проверка локальной модели"),
+    ("cloud", "Облако", "Ключ API, модель и проверка подключения"),
+    ("generation", "Генерация", "Параметры локальной и облачной генерации"),
+    ("diagnostics", "Диагностика", "Проверка доступности компонентов и оборудования"),
+)
+CLOUD_LOCAL_HINT = (
+    "Облачные действия недоступны в локальном режиме. Чтобы включить облако, нажмите "
+    "кнопку «Режим работы», выберите OpenCode Go или DeepSeek API в поле «Режим модели» "
+    "и укажите ключ API в этом разделе. Открытие разделов не меняет режим, ключи и "
+    "модель и не запускает сеть."
+)
 
 
 @dataclass
@@ -463,29 +478,32 @@ class LocalAITab(QWidget):
         heading = _plain_label("Настройки ИИ-анализа")
         heading.setObjectName("heading")
         settings_layout.addWidget(heading)
-        hint = _plain_label(
-            "Основной сценарий «Проанализировать задачу» использует локальный Qwen3-8B "
-            "офлайн при доступной CUDA; на оборудовании без совместимой CUDA локальный "
-            "режим по умолчанию не включается. Детерминированный расчёт доступен как "
-            "явный режим «Без ИИ». Облачный провайдер выбирается только осознанно; ключ "
-            "сохраняется локально для выбранного провайдера."
-        )
-        hint.setObjectName("hint")
-        settings_layout.addWidget(hint)
+        self.current_mode_label = _plain_label("")
+        self.current_mode_label.setObjectName("currentModeSummary")
+        self.current_mode_label.setAccessibleName("Текущий режим ИИ")
+        settings_layout.addWidget(self.current_mode_label)
 
-        mode_group = QGroupBox("Режим работы")
-        mode_group_layout = QVBoxLayout(mode_group)
+        self.mode_group = QGroupBox("Режим работы")
+        mode_group_layout = QVBoxLayout(self.mode_group)
         mode_group_layout.setContentsMargins(12, 12, 12, 12)
         mode_group_layout.setSpacing(8)
         provider_row = QHBoxLayout()
+        provider_row.setSpacing(8)
         provider_row.addWidget(_plain_label("Режим модели:"))
         self.provider_combo = QComboBox()
         for provider in (LLMProvider.local, LLMProvider.opencode_go, LLMProvider.deepseek):
             self.provider_combo.addItem(PROVIDER_LABELS[provider], provider.value)
         self.provider_combo.setAccessibleName("Режим модели")
+        self.provider_combo.setMinimumWidth(0)
+        self.provider_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.provider_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.provider_combo.setMinimumContentsLength(10)
         self.provider_combo.currentIndexChanged.connect(self._on_provider_changed)
-        provider_row.addWidget(self.provider_combo)
-        provider_row.addStretch(1)
+        provider_row.addWidget(self.provider_combo, 1)
         mode_group_layout.addLayout(provider_row)
         self.mode_status_hint = _plain_label(
             "Локальный режим: llama.cpp CUDA (при отсутствии CUDA — только вручную на CPU). "
@@ -493,63 +511,9 @@ class LocalAITab(QWidget):
         )
         self.mode_status_hint.setObjectName("hint")
         mode_group_layout.addWidget(self.mode_status_hint)
-        settings_layout.addWidget(mode_group)
 
-        self.cloud_group = QGroupBox("Облачные провайдеры")
-        cloud_group_layout = QVBoxLayout(self.cloud_group)
-        cloud_group_layout.setContentsMargins(12, 12, 12, 12)
-        self.cloud_box = QWidget()
-        cloud_layout = QVBoxLayout(self.cloud_box)
-        cloud_layout.setContentsMargins(0, 0, 0, 0)
-        cloud_layout.setSpacing(8)
-        self.cloud_warning = _plain_label("")
-        self.cloud_warning.setObjectName("hint")
-        cloud_layout.addWidget(self.cloud_warning)
-        model_row = QHBoxLayout()
-        model_row.addWidget(_plain_label("Модель:"))
-        self.model_combo = QComboBox()
-        self.model_combo.setAccessibleName("Модель облачного API")
-        self.model_combo.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
-        )
-        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
-        model_row.addWidget(self.model_combo, 1)
-        self.load_models_button = QPushButton("Загрузить модели")
-        self.load_models_button.setAccessibleName("Загрузить доступные модели провайдера")
-        self.load_models_button.clicked.connect(self.load_models)
-        model_row.addWidget(self.load_models_button)
-        cloud_layout.addLayout(model_row)
-        self.model_hint = _plain_label("")
-        self.model_hint.setObjectName("hint")
-        cloud_layout.addWidget(self.model_hint)
-        key_row = QHBoxLayout()
-        key_row.addWidget(_plain_label("Ключ API:"))
-        self.api_key_edit = QLineEdit()
-        self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.api_key_edit.setMaxLength(512)
-        self.api_key_edit.setClearButtonEnabled(True)
-        self.api_key_edit.setAccessibleName("Ключ API (сохраняется локально)")
-        self.api_key_edit.textChanged.connect(lambda _text: self._update_controls())
-        self.api_key_edit.editingFinished.connect(self._remember_current_key)
-        key_row.addWidget(self.api_key_edit, 1)
-        self.save_key_button = QPushButton("Сохранить ключ")
-        self.save_key_button.setAccessibleName("Сохранить ключ API для выбранного провайдера")
-        self.save_key_button.clicked.connect(self.save_current_key)
-        key_row.addWidget(self.save_key_button)
-        cloud_layout.addLayout(key_row)
-        self.key_hint = _plain_label("")
-        self.key_hint.setObjectName("hint")
-        cloud_layout.addWidget(self.key_hint)
-        self.check_connection_button = QPushButton("Проверить подключение")
-        self.check_connection_button.clicked.connect(self.check_connection)
-        cloud_layout.addWidget(self.check_connection_button, 0, Qt.AlignmentFlag.AlignLeft)
-        cloud_group_layout.addWidget(self.cloud_box)
-        self.cloud_box.hide()
-        self.cloud_group.hide()
-        settings_layout.addWidget(self.cloud_group)
-
-        hardware_group = QGroupBox("Локальные модели и аппаратная совместимость")
-        hardware_layout = QVBoxLayout(hardware_group)
+        self.hardware_group = QGroupBox("Локальные модели и аппаратная совместимость")
+        hardware_layout = QVBoxLayout(self.hardware_group)
         hardware_layout.setContentsMargins(12, 12, 12, 12)
         hardware_layout.setSpacing(8)
         self.hardware_summary = _plain_label(
@@ -561,10 +525,13 @@ class LocalAITab(QWidget):
         self.hardware_details.setObjectName("hardwareDetail")
         hardware_layout.addWidget(self.hardware_details)
         self.local_cpu_checkbox = QCheckBox(
-            "Разрешить ручной запуск локальной модели на CPU (медленнее)"
+            "Разрешить ручной запуск локальной модели\nна CPU (медленнее)"
         )
         self.local_cpu_checkbox.setAccessibleName(
             "Разрешить ручной запуск локальной модели на процессоре"
+        )
+        self.local_cpu_checkbox.setToolTip(
+            "Разрешить ручной запуск локальной модели на CPU (медленнее)"
         )
         try:
             self.local_cpu_checkbox.setChecked(load_preferences().local_cpu_mode)
@@ -577,17 +544,100 @@ class LocalAITab(QWidget):
         self.local_cpu_warning.setProperty("tone", "warning")
         self.local_cpu_warning.hide()
         hardware_layout.addWidget(self.local_cpu_warning)
-        hardware_actions = QHBoxLayout()
         self.hardware_button = QPushButton("Проверить оборудование")
+        self.hardware_button.setAccessibleName("Проверить оборудование")
+        self.hardware_button.setMinimumHeight(36)
+        self.hardware_button.setMinimumWidth(0)
+        self.hardware_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self.hardware_button.clicked.connect(lambda: self.refresh_hardware(async_check=True))
-        hardware_actions.addWidget(self.hardware_button)
-        hardware_actions.addStretch(1)
-        hardware_layout.addLayout(hardware_actions)
-        settings_layout.addWidget(hardware_group)
+        hardware_layout.addWidget(self.hardware_button)
 
-        generation_group = QGroupBox("Дополнительные параметры")
-        generation_layout = QVBoxLayout(generation_group)
+        self.cloud_group = QGroupBox("Облачные провайдеры")
+        cloud_group_layout = QVBoxLayout(self.cloud_group)
+        cloud_group_layout.setContentsMargins(12, 12, 12, 12)
+        cloud_group_layout.setSpacing(8)
+        self.cloud_local_hint = _plain_label(CLOUD_LOCAL_HINT)
+        self.cloud_local_hint.setObjectName("hint")
+        self.cloud_local_hint.setAccessibleName("Недоступность облачных действий")
+        cloud_group_layout.addWidget(self.cloud_local_hint)
+        self.cloud_box = QWidget()
+        cloud_layout = QVBoxLayout(self.cloud_box)
+        cloud_layout.setContentsMargins(0, 0, 0, 0)
+        cloud_layout.setSpacing(8)
+        model_row = QHBoxLayout()
+        model_row.setSpacing(8)
+        model_row.addWidget(_plain_label("Модель:"))
+        self.model_combo = QComboBox()
+        self.model_combo.setAccessibleName("Модель облачного API")
+        self.model_combo.setMinimumWidth(0)
+        self.model_combo.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.model_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.model_combo.setMinimumContentsLength(8)
+        self.model_combo.currentIndexChanged.connect(self._on_model_changed)
+        model_row.addWidget(self.model_combo, 1)
+        cloud_layout.addLayout(model_row)
+        self.load_models_button = QPushButton("Загрузить модели")
+        self.load_models_button.setAccessibleName("Загрузить доступные модели провайдера")
+        self.load_models_button.setMinimumHeight(36)
+        self.load_models_button.setMinimumWidth(0)
+        self.load_models_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.load_models_button.clicked.connect(self.load_models)
+        cloud_layout.addWidget(self.load_models_button)
+        self.model_hint = _plain_label("")
+        self.model_hint.setObjectName("hint")
+        cloud_layout.addWidget(self.model_hint)
+        key_row = QHBoxLayout()
+        key_row.setSpacing(8)
+        key_row.addWidget(_plain_label("Ключ API:"))
+        self.api_key_edit = QLineEdit()
+        self.api_key_edit.setEchoMode(QLineEdit.EchoMode.Password)
+        self.api_key_edit.setMaxLength(512)
+        self.api_key_edit.setClearButtonEnabled(True)
+        self.api_key_edit.setAccessibleName("Ключ API (сохраняется локально)")
+        self.api_key_edit.setMinimumWidth(0)
+        self.api_key_edit.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.api_key_edit.textChanged.connect(lambda _text: self._update_controls())
+        self.api_key_edit.editingFinished.connect(self._remember_current_key)
+        key_row.addWidget(self.api_key_edit, 1)
+        cloud_layout.addLayout(key_row)
+        self.save_key_button = QPushButton("Сохранить ключ")
+        self.save_key_button.setAccessibleName("Сохранить ключ API для выбранного провайдера")
+        self.save_key_button.setMinimumHeight(36)
+        self.save_key_button.setMinimumWidth(0)
+        self.save_key_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.save_key_button.clicked.connect(self.save_current_key)
+        cloud_layout.addWidget(self.save_key_button)
+        self.key_hint = _plain_label("")
+        self.key_hint.setObjectName("hint")
+        cloud_layout.addWidget(self.key_hint)
+        self.check_connection_button = QPushButton("Проверить подключение")
+        self.check_connection_button.setAccessibleName("Проверить подключение провайдера")
+        self.check_connection_button.setMinimumHeight(36)
+        self.check_connection_button.setMinimumWidth(0)
+        self.check_connection_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.check_connection_button.clicked.connect(self.check_connection)
+        cloud_layout.addWidget(self.check_connection_button)
+        cloud_group_layout.addWidget(self.cloud_box)
+        self.cloud_box.hide()
+
+        self.generation_group = QGroupBox("Дополнительные параметры")
+        generation_layout = QVBoxLayout(self.generation_group)
         generation_layout.setContentsMargins(12, 12, 12, 12)
+        generation_layout.setSpacing(8)
         self.generation_info = _plain_label(
             "Локальная генерация: контекст 8192 токена, температура 0.2, до 4 методов, "
             "до 2 автоматических раундов уточнений (5 + 2 вопроса). Облачный ответ при "
@@ -596,18 +646,71 @@ class LocalAITab(QWidget):
         )
         self.generation_info.setObjectName("hint")
         generation_layout.addWidget(self.generation_info)
-        settings_layout.addWidget(generation_group)
 
-        status_group = QGroupBox("Проверка компонентов")
-        status_group_layout = QHBoxLayout(status_group)
+        self.status_group = QGroupBox("Проверка компонентов")
+        status_group_layout = QVBoxLayout(self.status_group)
         status_group_layout.setContentsMargins(12, 12, 12, 12)
+        status_group_layout.setSpacing(8)
         self.status_label = _plain_label("Проверка компонентов…")
-        status_group_layout.addWidget(self.status_label, 1)
+        self.status_label.setAccessibleName("Статус проверки компонентов")
+        status_group_layout.addWidget(self.status_label)
         self.recheck_button = QPushButton("Проверить компоненты")
+        self.recheck_button.setAccessibleName("Проверить компоненты")
+        self.recheck_button.setMinimumHeight(36)
+        self.recheck_button.setMinimumWidth(0)
+        self.recheck_button.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
         self.recheck_button.clicked.connect(self._on_recheck_clicked)
         status_group_layout.addWidget(self.recheck_button)
-        settings_layout.addWidget(status_group)
+
+        self.settings_buttons_widget = QWidget()
+        self.settings_buttons_widget.setObjectName("settingsSections")
+        self.settings_buttons_layout = QGridLayout(self.settings_buttons_widget)
+        self.settings_buttons_layout.setContentsMargins(0, 0, 0, 0)
+        self.settings_buttons_layout.setHorizontalSpacing(8)
+        self.settings_buttons_layout.setVerticalSpacing(8)
+        self.settings_buttons_layout.setColumnStretch(0, 1)
+        self.settings_buttons_layout.setColumnStretch(1, 1)
+        self.settings_buttons: dict[str, QPushButton] = {}
+        self.settings_section_buttons: list[QPushButton] = []
+        self._settings_button_columns = 2
+        for index, (key, title, tooltip) in enumerate(SETTINGS_SECTIONS):
+            button = QPushButton(title)
+            button.setMinimumHeight(36)
+            button.setMaximumHeight(36)
+            button.setMinimumWidth(0)
+            button.setSizePolicy(
+                QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
+            )
+            button.setAccessibleName(f"Открыть раздел настроек: {title}")
+            button.setToolTip(tooltip)
+            button.clicked.connect(
+                lambda _checked=False, section=key: self._open_settings_dialog(section)
+            )
+            self.settings_buttons[key] = button
+            self.settings_section_buttons.append(button)
+            self.settings_buttons_layout.addWidget(button, index // 2, index % 2)
+        self.settings_buttons_widget.installEventFilter(self)
+        self.settings_widget.installEventFilter(self)
+        settings_layout.addWidget(self.settings_buttons_widget)
+
+        self._settings_dialogs: dict[str, QDialog] = {}
+        self._settings_close_buttons: dict[str, QPushButton] = {}
+        for key, title, content in (
+            ("mode", "Режим работы", self.mode_group),
+            ("hardware", "Локальные модели", self.hardware_group),
+            ("cloud", "Облако", self.cloud_group),
+            ("generation", "Генерация", self.generation_group),
+            ("diagnostics", "Диагностика", self.status_group),
+        ):
+            dialog, close_button = self._create_settings_dialog(title, content)
+            dialog.setObjectName(f"settingsDialog_{key}")
+            self._settings_dialogs[key] = dialog
+            self._settings_close_buttons[key] = close_button
+        self.settings_dialogs = self._settings_dialogs
         settings_layout.addStretch(1)
+        self._reflow_settings_buttons()
 
         # --- progress panel (Результаты) ---
         self.progress_widget = QWidget()
@@ -645,7 +748,7 @@ class LocalAITab(QWidget):
         if notice_label is None:
             progress_layout.addWidget(self.notice)
 
-        # --- questions panel (под «Сведениями о задаче») ---
+        # --- questions panel (в прокручиваемых «Результатах» перед решениями) ---
         self.questions_widget = QWidget()
         questions_layout = QVBoxLayout(self.questions_widget)
         questions_layout.setContentsMargins(0, 0, 0, 0)
@@ -713,11 +816,12 @@ class LocalAITab(QWidget):
         self.results_widget.setFrameShape(QFrame.Shape.NoFrame)
         self.results_widget.setWidgetResizable(True)
         self.results_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        results_content = QWidget()
-        results_layout = QVBoxLayout(results_content)
+        self.results_content = QWidget()
+        results_layout = QVBoxLayout(self.results_content)
         results_layout.setContentsMargins(0, 0, 0, 0)
         results_layout.setSpacing(10)
-        self.results_widget.setWidget(results_content)
+        self.results_content_layout = results_layout
+        self.results_widget.setWidget(self.results_content)
         if self.embedded:
             results_layout.addWidget(self.questions_widget)
         self.result_box = QGroupBox("Результаты ИИ-анализа")
@@ -878,6 +982,121 @@ class LocalAITab(QWidget):
         self.result_box.hide()
         results_layout.addWidget(self.result_box)
         results_layout.addStretch(1)
+
+    def embed_question_card(self, widget: QWidget) -> None:
+        """Встроить структурированную карточку вопросов перед уточнениями ИИ и решениями."""
+        if not self.embedded:
+            return
+        layout = self.results_content_layout
+        index = layout.indexOf(self.questions_widget)
+        if index < 0:
+            index = 0
+        layout.insertWidget(index, widget)
+
+    def embed_solutions_widget(self, widget: QWidget) -> None:
+        """Встроить детерминированные решения после вопросов и до карточек ИИ."""
+        if not self.embedded:
+            return
+        layout = self.results_content_layout
+        index = layout.indexOf(self.result_box)
+        if index < 0:
+            index = max(layout.count() - 1, 0)
+        layout.insertWidget(index, widget)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Resize and watched in (
+            getattr(self, "settings_buttons_widget", None),
+            getattr(self, "settings_widget", None),
+        ):
+            self._reflow_settings_buttons()
+        return super().eventFilter(watched, event)
+
+    def _reflow_settings_buttons(self) -> None:
+        """Разложить кнопки разделов настроек: 2 колонки или 1 на узкой ширине."""
+        buttons = getattr(self, "settings_section_buttons", ())
+        layout = getattr(self, "settings_buttons_layout", None)
+        host = getattr(self, "settings_buttons_widget", None)
+        if not buttons or layout is None or host is None:
+            return
+        available = host.width()
+        if available <= 0:
+            available = max(getattr(self, "settings_widget", host).width() - 8, 0)
+        max_needed = max(button.minimumSizeHint().width() for button in buttons)
+        spacing = layout.horizontalSpacing()
+        if spacing < 0:
+            spacing = 8
+        columns = 2 if available >= max_needed * 2 + spacing + 32 else 1
+        remainder = 0
+        usable = available - spacing * (columns - 1)
+        if available > 0 and usable > 0:
+            remainder = usable % columns
+        layout.setContentsMargins(0, 0, remainder, 0)
+        rows = (len(buttons) + columns - 1) // columns
+        vertical = layout.verticalSpacing()
+        if vertical < 0:
+            vertical = 8
+        required_height = rows * 36 + max(rows - 1, 0) * vertical
+        if host.minimumHeight() != required_height or host.maximumHeight() != required_height:
+            host.setFixedHeight(required_height)
+        if (
+            columns == getattr(self, "_settings_button_columns", 2)
+            and layout.count() == len(buttons)
+        ):
+            return
+        for button in buttons:
+            layout.removeWidget(button)
+        for column in range(2):
+            layout.setColumnStretch(column, 1 if column < columns else 0)
+        for index, button in enumerate(buttons):
+            layout.addWidget(button, index // columns, index % columns)
+            button.setVisible(True)
+        self._settings_button_columns = columns
+
+    def _create_settings_dialog(
+        self, title: str, content: QWidget
+    ) -> tuple[QDialog, QPushButton]:
+        dialog = QDialog(self.settings_widget)
+        dialog.setWindowTitle(title)
+        dialog.setAccessibleName(f"Настройки: {title}")
+        dialog.resize(620, 460)
+        dialog.setMinimumSize(320, 220)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(8)
+        heading = _plain_label(title)
+        heading.setObjectName("heading")
+        layout.addWidget(heading)
+        scroll = QScrollArea(dialog)
+        scroll.setObjectName("settingsDialogScroll")
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setAccessibleName(f"Содержимое раздела «{title}»")
+        page = QWidget()
+        page_layout = QVBoxLayout(page)
+        page_layout.setContentsMargins(4, 4, 4, 4)
+        page_layout.setSpacing(8)
+        page_layout.addWidget(content)
+        page_layout.addStretch(1)
+        scroll.setWidget(page)
+        layout.addWidget(scroll, 1)
+        close_button = QPushButton("Закрыть")
+        close_button.setMinimumHeight(36)
+        close_button.setAccessibleName(f"Закрыть раздел «{title}»")
+        close_button.clicked.connect(dialog.close)
+        layout.addWidget(close_button, 0, Qt.AlignmentFlag.AlignRight)
+        return dialog, close_button
+
+    def _open_settings_dialog(self, section: str) -> None:
+        dialog = getattr(self, "_settings_dialogs", {}).get(section)
+        if dialog is None:
+            return
+        dialog.show()
+        if dialog.isMinimized():
+            dialog.showNormal()
+        dialog.raise_()
+        dialog.activateWindow()
 
     # ------------------------------------------------------------------ provider
     def _provider(self) -> LLMProvider:
@@ -1079,8 +1298,6 @@ class LocalAITab(QWidget):
     def _update_provider_ui(self) -> None:
         provider = self._provider()
         is_cloud = provider is not LLMProvider.local
-        self.cloud_box.setVisible(is_cloud)
-        self.cloud_group.setVisible(is_cloud)
         if hasattr(self, "local_cpu_warning"):
             if not is_cloud:
                 message = ""
@@ -1099,23 +1316,27 @@ class LocalAITab(QWidget):
                 self.local_cpu_warning.style().polish(self.local_cpu_warning)
             else:
                 self.local_cpu_warning.hide()
+        if hasattr(self, "current_mode_label"):
+            if is_cloud:
+                self.current_mode_label.setText(
+                    f"Текущий режим: облачный ИИ — {PROVIDER_LABELS[provider]}."
+                )
+            else:
+                self.current_mode_label.setText(
+                    "Текущий режим: локальный офлайн-ИИ (Qwen3-8B)."
+                )
+        if hasattr(self, "cloud_box"):
+            self.cloud_box.setVisible(is_cloud)
+            self.cloud_box.setEnabled(is_cloud)
+        if hasattr(self, "cloud_local_hint"):
+            self.cloud_local_hint.setVisible(not is_cloud)
+            self.cloud_local_hint.setText(CLOUD_LOCAL_HINT)
         if not is_cloud:
-            self.cloud_warning.setText("")
             self.key_hint.setText("")
             self.model_hint.setText("")
             self.api_key_edit.setPlaceholderText("")
             return
-        label = PROVIDER_LABELS[provider]
         env_name = PROVIDER_ENV_KEYS[provider]
-        self.cloud_warning.setText(
-            f"Внимание: в режиме «{label}» текст задачи, уточнения пользователя и карточки "
-            "каталога отправляются во внешний сервис по сети; возможны расходы по вашему "
-            f"ключу/тарифу. Ключ сохраняется локально в профиле пользователя (только для "
-            f"владельца) и автоматически подставляется; при пустом поле используется "
-            f"{env_name}. Ключ передаётся worker только через stdin и не пишется в логи, "
-            "argv процесса и сообщения. Ответы модели — предположения. Локальный Qwen и "
-            "режим «Без ИИ» не меняются."
-        )
         self.api_key_edit.setPlaceholderText(f"Ключ API (пусто — использовать {env_name})")
         self.key_hint.setText(
             "Ключ сохраняется для этого провайдера и подставляется при следующем запуске. "
@@ -1211,6 +1432,8 @@ class LocalAITab(QWidget):
             )
         self._status = status
         self.status_label.setText(status.message)
+        if hasattr(self.status_label, "setAccessibleDescription"):
+            self.status_label.setAccessibleDescription(status.message)
         self._refresh_hardware_warning(status)
         self._update_controls()
         return self._status
@@ -1333,6 +1556,7 @@ class LocalAITab(QWidget):
             for button in (yes, no, unknown):
                 button.setEnabled(self._awaiting_answers and self._running)
         self.provider_combo.setEnabled(not busy)
+        self.api_key_edit.setEnabled(is_cloud)
         self.check_connection_button.setEnabled(is_cloud and key_present and not busy)
         self.save_key_button.setEnabled(is_cloud and not busy)
         self.model_combo.setEnabled(is_cloud and not busy)
@@ -1361,6 +1585,7 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._clear_clarification_ui()
         self._clear_result_ui()
+        self.clarification_box.hide()
         self.user_text.setText("Текст задачи ещё не передан.")
         self.stage_label.setText(
             "Задача изменена: прежний ИИ-анализ отменён, результаты и подтверждения сброшены."
@@ -1401,12 +1626,19 @@ class LocalAITab(QWidget):
         self._update_controls()
 
     def set_panels_visible(self, visible: bool) -> None:
-        """Показать/скрыть панели ИИ при переключении режима главного окна."""
+        """Показать/скрыть панели ИИ при переключении режима главного окна.
+
+        Встроенная область результатов остаётся видимой: она содержит также
+        структурированную карточку вопросов и детерминированные решения.
+        """
         if not visible:
             self.suspend()
         self.progress_widget.setVisible(visible)
         self.questions_widget.setVisible(visible)
-        self.results_widget.setVisible(visible)
+        if self.embedded:
+            self.results_widget.setVisible(True)
+        else:
+            self.results_widget.setVisible(visible)
         if visible:
             self._update_controls()
 
@@ -1722,6 +1954,7 @@ class LocalAITab(QWidget):
         ]
         self._round_answers = {}
         self._render_questions()
+        self.questions_widget.show()
         self.clarification_box.show()
         self.notice.setText("Ответьте на вопросы ниже или завершите уточнения.")
         self.stage_label.setText("Ожидание ваших ответов")
@@ -1908,6 +2141,7 @@ class LocalAITab(QWidget):
         self._awaiting_answers = False
         if answer_lines:
             self._answer_history.extend(answer_lines)
+        self._clear_rendered_questions()
         self.clarification_box.hide()
         self._update_controls()
         if self._answer_history:
@@ -2084,6 +2318,14 @@ class LocalAITab(QWidget):
         self._clear_result_ui()
         self.clarification_box.hide()
 
+    def _clear_rendered_questions(self) -> None:
+        """Убрать старые виджеты вопросов, сохранив счётчики раундов."""
+        self._answer_choices = []
+        self.question_label.setText("")
+        self.question_progress.setText("")
+        _clear_layout(self.clarification_methods_layout)
+        self.clarification_methods.hide()
+
     def _clear_clarification_ui(self) -> None:
         self._round_items = []
         self._answer_choices = []
@@ -2097,6 +2339,7 @@ class LocalAITab(QWidget):
         self.clarification_analysis.setText("")
         _clear_layout(self.clarification_methods_layout)
         self.clarification_methods.hide()
+        self.clarification_box.hide()
 
     def _clear_result_ui(self) -> None:
         self._current_result = None

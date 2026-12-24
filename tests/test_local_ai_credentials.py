@@ -151,7 +151,7 @@ def test_gui_saves_and_autofills_key_per_provider(
     tab.api_key_edit.setText(go_secret)
     tab.api_key_edit.editingFinished.emit()
     assert store.load(LLMProvider.opencode_go) == go_secret
-    assert go_secret not in tab.cloud_warning.text()
+    assert not hasattr(tab, "cloud_warning")
     assert go_secret not in tab.key_hint.text()
 
     _select_provider(tab, LLMProvider.deepseek)

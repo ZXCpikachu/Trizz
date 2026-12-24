@@ -24,34 +24,27 @@ def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
     shortcuts = {shortcut.key().toString() for shortcut in window.shortcuts}
     assert "Ctrl+Return" in shortcuts
     assert "Ctrl+Shift+Return" in shortcuts
+    assert "Ctrl+N" not in shortcuts
     assert window.table.columnCount() == 7
 
 
-def test_example_button_substitutes_water_pipe_text_without_analysis(qtbot, monkeypatch):
-    example_text = "Как определить направление потока воды внутри трубы, не вскрывая её?"
-    run_calls: list[int] = []
-    monkeypatch.setattr(MainWindow, "run_analysis", lambda self: run_calls.append(1))
+def test_example_and_new_task_buttons_and_shortcuts_removed(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
-    buttons = [
-        button
-        for button in window.findChildren(QPushButton)
-        if button.text() == "Подставить пример"
-    ]
-    assert len(buttons) == 1
-    example = buttons[0]
-    assert example.toolTip() == (
-        "Заменяет текст задачи примером про направление потока воды в трубе."
-    )
-    window.input.setPlainText("Другая задача")
-    example.click()
-    assert window.input.toPlainText() == example_text
-    qtbot.wait(50)
-    assert run_calls == []
-    assert not window.background.busy
-    assert not window.local_ai.backend.busy
-    assert window.output.toPlainText() == ""
-    assert window.local_ai.user_text.text() == "Текст задачи ещё не передан."
+    buttons = {button.text() for button in window.findChildren(QPushButton)}
+    assert "Подставить пример" not in buttons
+    assert "Новая задача" not in buttons
+    assert "Ctrl+N" not in {shortcut.key().toString() for shortcut in window.shortcuts}
+    # Внутренний сброс сохранён и доступен без отдельной кнопки/сочетания.
+    window.input.setPlainText("Необходимо увеличить производительность сервера")
+    window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert window.current_question is not None
+    window.reset_task()
+    assert not window.input.toPlainText()
+    assert not window.output.toPlainText()
+    assert window.current_question is None
+    assert window.question_card.isHidden()
 
 
 def test_fact_cards_show_assumption_confirmed_and_unknown(qtbot):
@@ -576,3 +569,163 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
         "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
     }
     assert window.clarification_round == 2
+
+
+def test_deterministic_questions_in_results_before_solutions_and_clean_restart(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    content = window.local_ai.results_widget.widget()
+    assert content.isAncestorOf(window.question_card)
+    assert content.isAncestorOf(window.local_ai.questions_widget)
+    assert content.isAncestorOf(window.output)
+    assert not window.left_panel.isAncestorOf(window.question_card)
+    assert window.left_panel.isAncestorOf(window.fact_cards["domain"])
+    layout = window.local_ai.results_content_layout
+    card_index = layout.indexOf(window.question_card)
+    ai_questions_index = layout.indexOf(window.local_ai.questions_widget)
+    output_index = layout.indexOf(window.output)
+    result_index = layout.indexOf(window.local_ai.result_box)
+    assert {"card": card_index, "questions": ai_questions_index,
+            "output": output_index, "result": result_index}
+    assert card_index < output_index < result_index
+    assert ai_questions_index < output_index
+
+    window.sidebar_toggle.click()
+    assert window.left_panel.isHidden()
+    window.mode_combo.setCurrentIndex(window.mode_combo.findData("no_ai"))
+    window.tabs.setCurrentIndex(3)
+    window.input.setPlainText(
+        "Необходимо увеличить производительность сервера без увеличения энергопотребления."
+    )
+    window.analyze_task()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert window.tabs.currentIndex() == 0
+    assert window.current_question is not None
+    assert window.question_card.isVisible()
+    assert window.local_ai.questions_widget.isHidden()
+
+    # Накапливаем старые факты, ответы и оценки, затем меняем текст задачи.
+    window.overrides["limits"].setText("старое ограничение")
+    window.answers["repeated_operations"].setCurrentIndex(1)
+    window.scores["cache"] = {"goal": 0.5}
+    window.confirmations["cache"] = {"constraint": True}
+    window.solution_measurements["cache"] = {}
+    window.input.setPlainText(
+        "Как определить направление потока воды внутри трубы, не вскрывая её?"
+    )
+    assert window.overrides["limits"].text() == ""
+    assert window.answers["repeated_operations"].currentData() is None
+    assert not window.scores and not window.confirmations and not window.solution_measurements
+    assert window.current_question is None
+    assert window.question_card.isHidden()
+
+    # Ctrl+Return (тот же обработчик, что у главной кнопки) запускает анализ чисто.
+    window.tabs.setCurrentIndex(3)
+    shortcut = next(
+        item for item in window.shortcuts
+        if item.key().toString() == "Ctrl+Return"
+    )
+    shortcut.activated.emit()
+    qtbot.waitUntil(
+        lambda: not window.background.busy and window.current_question is not None,
+        timeout=10000,
+    )
+    assert window.tabs.currentIndex() == 0
+    assert window.current_question == "eng_external_access"
+    assert list(window.custom_answers) == [
+        "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
+    ]
+    assert "basic_domain" not in window.custom_answers
+    assert not window.server_keys
+    assert not window.scores and not window.confirmations and not window.solution_measurements
+    visible_rows = sum(
+        1 for widget in window.custom_answers.values()
+        if window.custom_form.isRowVisible(widget)
+    )
+    assert visible_rows == 1
+    assert window.question_card.isVisible()
+
+
+def test_knowledge_button_panels_align_grid_without_clipping(qtbot, tmp_path):
+    from triz_dss.ui.knowledge_dialog import KnowledgeManagerDialog
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    window.tabs.setCurrentIndex(3)
+    window.resize(1024, 700)
+    qtbot.wait(30)
+    page = window.catalog_page
+    buttons = list(window.catalog_buttons)
+    assert len(buttons) == 8
+    assert window.catalog_actions.horizontalSpacing() == 8
+    assert window.catalog_actions.verticalSpacing() == 8
+    heights = {button.height() for button in buttons}
+    assert len(heights) == 1 and next(iter(heights)) >= 36
+    for button in buttons:
+        assert button.isVisible()
+        geometry = button.geometry()
+        assert geometry.right() <= page.width() - 8
+        assert geometry.bottom() <= page.height()
+        assert button.width() >= button.minimumSizeHint().width()
+    # Вертикальные зазоры между строками одинаковы, горизонтальные — тоже.
+    top = buttons[0].geometry().y()
+    same_row = [b for b in buttons if b.geometry().y() == top]
+    assert len(same_row) in {1, 2}
+    if len(same_row) == 2:
+        gap = same_row[1].geometry().x() - (
+            same_row[0].geometry().x() + same_row[0].geometry().width()
+        )
+        assert gap == 8
+    rows = sorted({b.geometry().y() for b in buttons})
+    assert len(rows) >= 2
+    if len(rows) > 1:
+        row_buttons = [b for b in buttons if b.geometry().y() == rows[0]]
+        gap_vertical = rows[1] - (rows[0] + row_buttons[0].height())
+        assert gap_vertical == 8
+
+    engine = create_database_engine(tmp_path / "knowledge_layout.sqlite")
+    migrate(engine)
+    dialog = KnowledgeManagerDialog(engine, window)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.resize(520, 640)
+    qtbot.wait(30)
+    assert dialog.action_buttons
+    assert dialog.actions_layout.horizontalSpacing() == 8
+    assert dialog.actions_layout.verticalSpacing() == 8
+    dialog_heights = {button.height() for button in dialog.action_buttons}
+    assert len(dialog_heights) == 1 and next(iter(dialog_heights)) >= 36
+    for button in dialog.action_buttons:
+        assert button.isVisible()
+        assert button.geometry().right() <= dialog.width() - 16
+        assert button.width() >= button.minimumSizeHint().width()
+    dialog.close()
+    window.close()
+    engine.dispose()
+
+
+def test_pipe_direction_without_shutdown_exact_text_asks_heat_permission_no_ai(qtbot):
+    task = (
+        "Как определить направление потока воды внутри трубы, не вскрывая её "
+        "и не останавливая подачу воды?"
+    )
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.show()
+    window.mode_combo.setCurrentIndex(window.mode_combo.findData("no_ai"))
+    window.input.setPlainText(task)
+    window.run_analysis()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert list(window.custom_answers) == [
+        "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
+    ]
+    prompts = [
+        window.custom_form.labelForField(widget).text()
+        for widget in window.custom_answers.values()
+    ]
+    assert "Допустимо ли локальное тепловое воздействие?" in prompts
+    assert "допустимость локального теплового воздействия" in window.output.toPlainText()
+    assert window.current_question == "eng_external_access"
+    assert window.question_card.isVisible()

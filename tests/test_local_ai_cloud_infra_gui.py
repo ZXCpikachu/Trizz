@@ -441,10 +441,10 @@ def test_cloud_gui_warning_masked_key_check_and_start(
 
     _select_provider(tab, LLMProvider.opencode_go)
     assert not tab.cloud_box.isHidden()
-    warning = tab.cloud_warning.text()
-    assert "отправляются" in warning
-    assert "расходы" in warning
-    assert "OPENCODE_GO_API_KEY" in warning
+    assert not hasattr(tab, "cloud_warning")
+    labels = _labels_text(tab)
+    assert "Внимание: в режиме" not in labels
+    assert "Локальный Qwen и режим «Без ИИ» не меняются" not in labels
     assert tab.api_key_edit.echoMode() == QLineEdit.EchoMode.Password
     assert "OPENCODE_GO_API_KEY" in tab.api_key_edit.placeholderText()
     assert not tab.start_button.isEnabled()
@@ -525,7 +525,8 @@ def test_cloud_gui_env_fallback_provider_switch_and_offline_result(
     # Ключ другого провайдера очищается; поле пустое, но найден DEEPSEEK_API_KEY.
     assert tab.api_key_edit.text() == ""
     assert "DEEPSEEK_API_KEY" in tab.api_key_edit.placeholderText()
-    assert "DEEPSEEK_API_KEY" in tab.cloud_warning.text()
+    assert not hasattr(tab, "cloud_warning")
+    assert "Внимание: в режиме" not in _labels_text(tab)
     assert tab.check_connection_button.isEnabled()
 
     tab.check_connection_button.click()
@@ -557,6 +558,7 @@ def test_cloud_gui_env_fallback_provider_switch_and_offline_result(
 
     _select_provider(tab, LLMProvider.local)
     assert tab.cloud_box.isHidden()
+    assert not hasattr(tab, "cloud_warning")
     assert "DeepSeek API" not in tab.analysis_label.text()
     assert tab.api_key_edit.text() == ""
     assert tab.start_button.isEnabled()

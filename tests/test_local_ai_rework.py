@@ -575,15 +575,14 @@ def test_real_widget_signals_isolate_ai_and_no_ai_modes(qtbot: Any) -> None:
     assert not window.background.busy
     assert window.question_card.isHidden() and window.current_question is None
 
-    # Вставка примера в ИИ меняет текст, но не показывает старый опросник.
-    example = next(
-        button
+    # Кнопок примера и новой задачи нет; изменение текста не показывает старый опросник.
+    assert {
+        button.text()
         for button in window.findChildren(QPushButton)
-        if button.text() == "Подставить пример"
-    )
-    example.click()
+    }.isdisjoint({"Подставить пример", "Новая задача"})
+    window.input.setPlainText("Другая задача про направление потока")
     qtbot.wait(20)
-    assert window.input.toPlainText().startswith("Как определить направление")
+    assert window.input.toPlainText().startswith("Другая задача")
     assert not window.background.busy
     assert window.question_card.isHidden() and window.current_question is None
 
@@ -639,7 +638,7 @@ def test_real_widget_signals_isolate_ai_and_no_ai_modes(qtbot: Any) -> None:
     assert window.local_ai.clarification_box.isHidden()
     assert window.local_ai.questions_widget.isHidden()
     assert window.local_ai.progress_widget.isHidden()
-    assert window.local_ai.results_widget.isHidden()
+    assert not window.local_ai.results_widget.isHidden()
     assert not window.output.isHidden()
     assert not window.solve_button.isHidden()
     assert not window.action_hint.isHidden()
@@ -1319,3 +1318,95 @@ def test_pipeline_validation_ideas_and_task_card() -> None:
             max_methods=4,
             allow_empty_catalog=True,
         )
+
+
+def test_ai_questions_in_results_visible_with_hidden_sidebar_and_clean_restart(
+    qtbot: Any,
+) -> None:
+    window = MainWindow()
+    qtbot.addWidget(window)
+    fake = FakeBackend()
+    fake.auto_clarify = False
+    window.local_ai.set_backend(fake)
+    window.show()
+    content = window.local_ai.results_widget.widget()
+    assert content.isAncestorOf(window.question_card)
+    assert content.isAncestorOf(window.local_ai.questions_widget)
+    assert not window.left_panel.isAncestorOf(window.question_card)
+    layout = window.local_ai.results_content_layout
+    assert layout.indexOf(window.question_card) < layout.indexOf(
+        window.local_ai.questions_widget
+    )
+    assert layout.indexOf(window.local_ai.questions_widget) < layout.indexOf(
+        window.local_ai.result_box
+    )
+
+    window.sidebar_toggle.click()
+    assert window.left_panel.isHidden()
+    window.input.setPlainText(TASK)
+    window.overrides["goal"].setText("ручная цель")
+    window.tabs.setCurrentIndex(3)
+    window.analyze_button.click()
+    assert len(fake.started) == 1
+    request_id, _started_task = fake.started[-1]
+    assert fake.edits_sent and fake.edits_sent[-1].values["goal"] == "ручная цель"
+
+    card = TaskCard(
+        domain="гидравлика",
+        object="труба",
+        goal="определить направление потока",
+    )
+    analysis = make_analysis().model_copy(update={"task_card": card})
+    fake.task_card.emit(
+        TaskCardMessage(id=request_id, task_card=card, analysis=analysis)
+    )
+    message = ClarificationMessage(
+        id=request_id,
+        goal="определить направление потока",
+        analysis=analysis,
+        methods=[
+            ClarificationMethod(
+                id="PH-001",
+                name=PH1_NAME,
+                kind="mechanism",
+                source=PH1_SOURCE,
+                status="verified",
+                reason="Подходит.",
+                questions=["Труба стальная?"],
+            )
+        ],
+        round=1,
+    )
+    fake.clarification.emit(message)
+    assert window.tabs.currentIndex() == 0
+    assert window.local_ai.questions_widget.isVisible()
+    assert window.local_ai.clarification_box.isVisible()
+    assert window.question_card.isHidden()
+    assert "Труба стальная?" in _labels_text(window.local_ai.clarification_methods)
+    assert window.local_ai.results_widget.verticalScrollBar().value() == 0
+
+    # Повтор того же раунда не создаёт дублей старых вопросов.
+    fake.clarification.emit(message)
+    assert _labels_text(window.local_ai.clarification_methods).count(
+        "Труба стальная?"
+    ) == 1
+    window.local_ai._answer_choices[0][3].click()
+    window.overrides["resources"].setText("датчик")
+
+    # Изменённый текст запускает новый анализ без прошлых фактов, ответов и правок.
+    new_task = "Снизить шум насоса без потери напора"
+    window.input.setPlainText(new_task)
+    assert window.overrides["goal"].text() == ""
+    assert window.overrides["resources"].text() == ""
+    assert window.overrides["object"].text() == ""
+    assert window.local_ai.clarification_box.isHidden()
+    assert window.local_ai._answer_choices == []
+    assert window.local_ai._answer_history == []
+    assert window.local_ai._clarification is None
+    assert window.question_card.isHidden() and window.current_question is None
+    edits_before = len(fake.edits_sent)
+    window.analyze_button.click()
+    assert len(fake.started) == 2
+    assert fake.started[-1][1] == new_task
+    assert len(fake.edits_sent) == edits_before
+    assert window.local_ai._current_result is None

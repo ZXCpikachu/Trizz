@@ -13,6 +13,7 @@ Qwen3-8B-Q4_K_M.gguf (без LoRA) и e5-small ONNX из ``.local-ai/rag``.
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import sys
 import threading
@@ -110,6 +111,34 @@ def emit_model(message: BaseModel) -> None:
     with _OUTPUT_LOCK:
         sys.stdout.write(line + "\n")
         sys.stdout.flush()
+
+
+def _heat_permission_state(text: str) -> bool | None:
+    """Явный допуск/запрет нагрева в тексте; неизвестное не угадывается."""
+    value = heat_permission(text)
+    if value is not None:
+        return value
+    allowed = False
+    for clause in re.split(r"(?<=[.!?;])\s+|\n+|,\s*", str(text or "").casefold()):
+        if "?" in clause or re.search(
+            r"\b(?:если|неизвест\w*|ли|возможно|вероятно)\b", clause
+        ):
+            continue
+        if not re.search(r"\b(?:нагрев\w*|нагреть|подогрев\w*|греть)\b", clause):
+            continue
+        if re.search(
+            r"\b(?:нельзя|запрещ\w*|недопустим\w*|без|не разреш\w*|не допуска\w*|"
+            r"не нагрев\w*|не греть|недоступ\w*|невозмож\w*|нет\s+возможност\w*|"
+            r"отсутству\w*)\b",
+            clause,
+        ):
+            return False
+        if re.search(
+            r"\b(?:можно|разреш\w*|допустим\w*|допускается|доступ\w*|есть\s+возможность)\b",
+            clause,
+        ):
+            allowed = True
+    return True if allowed else None
 
 
 def _short(text: str, limit: int) -> str:
@@ -665,10 +694,16 @@ class WorkerSession:
         return sorted(candidates, key=order)
 
     def _catalog_questions(
-        self, issued: list[dict[str, Any]], selection: dict[str, Any], task: str
+        self,
+        issued: list[dict[str, Any]],
+        selection: dict[str, Any],
+        task: str,
+        *,
+        explicit_text: str | None = None,
     ) -> None:
         """Сначала разрешение на действие, затем проверка физических условий."""
         selected = {item["id"] for item in selection["selected"]}
+        permission_source = explicit_text if explicit_text is not None else task
         priority: list[ClarificationMethod] = []
         checks: list[ClarificationMethod] = []
         for card in issued:
@@ -683,7 +718,8 @@ class WorkerSession:
                     continue
             item = {**card, "reason": card.get("summary") or card["name"]}
             if permission and (
-                "нагрев" not in permission.casefold() or heat_permission(task) is None
+                "нагрев" not in permission.casefold()
+                or _heat_permission_state(permission_source) is None
             ) and not is_design_detail(permission) and not self._clarification().should_skip(permission):
                 priority.append(self._clarification_method(item, permission))
             if card["id"] in selected:
@@ -994,8 +1030,10 @@ class WorkerSession:
 
         for round_no in range(1, MAX_AI_ROUNDS + 1):
             self._refresh_pending_questions(selection)
-            if local:
-                self._catalog_questions(issued_cards, selection, task)
+            if local or self.request.provider is not LLMProvider.local:
+                self._catalog_questions(
+                    issued_cards, selection, task, explicit_text=effective_task
+                )
                 from triz_strategy import permission_question
 
                 # Уточнение назначения разрешённого ресурса менее приоритетно,

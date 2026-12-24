@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker, Qt, QThreadPool, QUrl
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QThreadPool, QUrl
 from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -403,11 +403,6 @@ class MainWindow(QMainWindow):
         measurement_button = QPushButton("Внести измерение для решения")
         measurement_button.clicked.connect(lambda: self.enter_solution_measurement())
         self.measurement_button = measurement_button
-        reset_button = QPushButton("Новая задача")
-        reset_button.clicked.connect(self.reset_task)
-        reset_button.setProperty("variant", "ghost")
-        reset_button.setAccessibleName("Новая задача")
-        reset_button.setToolTip("Очистить текущую задачу и начать заново (Ctrl+N)")
         edit_button = QPushButton("Редактировать шаблоны решений")
         edit_button.setEnabled(self.engine is not None)
         edit_button.clicked.connect(self.edit_templates)
@@ -420,20 +415,13 @@ class MainWindow(QMainWindow):
         domains_button = QPushButton("Предметные области")
         domains_button.setEnabled(self.engine is not None)
         domains_button.clicked.connect(self.edit_domains)
-        example = QPushButton("Подставить пример")
-        example.clicked.connect(lambda: self.input.setPlainText(
-            "Как определить направление потока воды внутри трубы, не вскрывая её?"
-        ))
-        example.setToolTip("Заменяет текст задачи примером про направление потока воды в трубе.")
         task_group = QGroupBox("Описание задачи")
         task_layout = QVBoxLayout(task_group)
         task_layout.addWidget(self.input)
         actions = QHBoxLayout()
         actions.setSpacing(8)
         actions.addWidget(button)
-        actions.addWidget(example)
         actions.addStretch(1)
-        actions.addWidget(reset_button)
         task_layout.addLayout(actions)
         mode_row = QHBoxLayout()
         mode_row.addWidget(QLabel("Режим анализа:"))
@@ -543,7 +531,6 @@ class MainWindow(QMainWindow):
         scroll.setWidgetResizable(True)
         scroll.setWidget(facts_page)
         left.addWidget(task_group)
-        left.addWidget(self.question_card)
         left.addWidget(scroll, 1)
         action_bar = QFrame()
         action_bar.setObjectName("actionBar")
@@ -564,7 +551,7 @@ class MainWindow(QMainWindow):
         results_layout = QVBoxLayout(results)
         results_layout.setContentsMargins(20, 20, 20, 18)
         results_layout.setSpacing(12)
-        self.notice = NoticeLabel("Опишите задачу или подставьте пример для анализа.")
+        self.notice = NoticeLabel("Опишите задачу и нажмите «Проанализировать задачу».")
         self.notice.setObjectName("status")
         self.notice.setWordWrap(True)
         results_layout.addWidget(self.notice)
@@ -575,7 +562,6 @@ class MainWindow(QMainWindow):
             "Здесь появятся характеристики задачи, противоречия и рекомендации."
         )
         self.output.document().setDocumentMargin(12)
-        results_layout.addWidget(self.output)
         self.ai_results_holder = QVBoxLayout()
         self.ai_results_holder.setContentsMargins(0, 0, 0, 0)
         results_layout.addLayout(self.ai_results_holder, 1)
@@ -694,6 +680,10 @@ class MainWindow(QMainWindow):
         )
         self.ai_progress_holder.addWidget(self.local_ai.progress_widget)
         self.ai_results_holder.addWidget(self.local_ai.results_widget)
+        # Вопросы и решения находятся в одной прокручиваемой области «Результатов»:
+        # структурированная карточка вопросов и уточнения ИИ идут перед решениями.
+        self.local_ai.embed_question_card(self.question_card)
+        self.local_ai.embed_solutions_widget(self.output)
 
         knowledge_page = QWidget()
         knowledge_layout = QVBoxLayout(knowledge_page)
@@ -705,7 +695,8 @@ class MainWindow(QMainWindow):
         self.knowledge_tabs = QTabWidget()
         self.knowledge_tabs.setObjectName("knowledgeTabs")
         self.knowledge_tabs.setAccessibleName("Разделы базы знаний")
-        catalog_page = QWidget()
+        self.catalog_page = QWidget()
+        catalog_page = self.catalog_page
         catalog_layout = QVBoxLayout(catalog_page)
         catalog_layout.setContentsMargins(8, 8, 8, 8)
         catalog_layout.setSpacing(10)
@@ -718,45 +709,45 @@ class MainWindow(QMainWindow):
         self.knowledge_stats_label.setObjectName("hint")
         self.knowledge_stats_label.setWordWrap(True)
         catalog_layout.addWidget(self.knowledge_stats_label)
-        knowledge_tools = QHBoxLayout()
-        knowledge_tools.setSpacing(8)
         self.knowledge_manage_button = QPushButton("Управление знаниями")
         self.knowledge_manage_button.setToolTip(
             "Статистика, поиск, импорт пакетов, дубликаты, резервные копии и история знаний"
         )
         self.knowledge_manage_button.clicked.connect(self.open_knowledge_manager)
-        knowledge_tools.addWidget(self.knowledge_manage_button)
-        knowledge_tools.addStretch(1)
-        catalog_layout.addLayout(knowledge_tools)
         constructions_button = QPushButton("Языковые конструкции")
         constructions_button.setEnabled(self.engine is not None)
         constructions_button.clicked.connect(self.edit_constructions)
         effects_button = QPushButton("Физические эффекты")
         effects_button.clicked.connect(self.open_effects)
+        self.import_button = DictionaryButton(engine)
+        self.import_button.imported.connect(self._dictionary_changed)
         catalog_actions = QGridLayout()
         catalog_actions.setHorizontalSpacing(8)
         catalog_actions.setVerticalSpacing(8)
-        for index, action in enumerate(
-            (
-                edit_button,
-                rules_button,
-                principles_button,
-                domains_button,
-                constructions_button,
-                effects_button,
-            )
-        ):
+        catalog_actions.setColumnStretch(0, 1)
+        catalog_actions.setColumnStretch(1, 1)
+        self.catalog_buttons = (
+            self.knowledge_manage_button,
+            self.import_button,
+            edit_button,
+            rules_button,
+            principles_button,
+            domains_button,
+            constructions_button,
+            effects_button,
+        )
+        for index, action in enumerate(self.catalog_buttons):
             action.setMinimumHeight(36)
             action.setSizePolicy(
                 QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
             )
+            action.setMinimumWidth(0)
             catalog_actions.addWidget(action, index // 2, index % 2)
+        self.catalog_actions = catalog_actions
+        self._catalog_columns = 2
         catalog_layout.addLayout(catalog_actions)
-        self.import_button = DictionaryButton(engine)
-        self.import_button.setMinimumHeight(36)
-        self.import_button.imported.connect(self._dictionary_changed)
-        catalog_layout.addWidget(self.import_button)
         catalog_layout.addStretch(1)
+        catalog_page.installEventFilter(self)
         self.knowledge_tabs.addTab(catalog_page, "Каталог и знания")
         settings_scroll = QScrollArea()
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -781,8 +772,9 @@ class MainWindow(QMainWindow):
         self.tabs.setAccessibleName("Разделы рабочей области")
         self.tabs.setDocumentMode(True)
         self.tabs.setMinimumWidth(520)
+        self.results_page = results
         self.tabs.addTab(results, "Результаты")
-        self.local_ai.question_ready.connect(lambda: self.tabs.setCurrentWidget(results))
+        self.local_ai.question_ready.connect(self._show_ai_questions)
         self.tabs.addTab(self.table, "40 приёмов")
         self.tabs.setTabEnabled(1, False)
         self.tabs.addTab(settings_scroll_old, "Матрица и оценка")
@@ -837,6 +829,41 @@ class MainWindow(QMainWindow):
         else:
             bar.hide()
 
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            watched is getattr(self, "catalog_page", None)
+            and event.type() == QEvent.Type.Resize
+        ):
+            self._reflow_catalog_buttons()
+        return super().eventFilter(watched, event)
+
+    def _reflow_catalog_buttons(self) -> None:
+        """Разложить кнопки «Базы знаний» по сетке так, чтобы они не обрезались."""
+        buttons = getattr(self, "catalog_buttons", ())
+        layout = getattr(self, "catalog_actions", None)
+        page = getattr(self, "catalog_page", None)
+        if not buttons or layout is None or page is None:
+            return
+        margins = layout.contentsMargins()
+        available = (
+            page.width()
+            - margins.left()
+            - margins.right()
+            - 2 * 8  # внешние поля catalog_layout
+        )
+        max_needed = max(button.minimumSizeHint().width() for button in buttons)
+        spacing = layout.horizontalSpacing()
+        columns = 2 if available >= max_needed * 2 + spacing else 1
+        if columns == self._catalog_columns and layout.count() == len(buttons):
+            return
+        for button in buttons:
+            layout.removeWidget(button)
+        layout.setColumnStretch(0, 1)
+        layout.setColumnStretch(1, 1 if columns > 1 else 0)
+        for index, button in enumerate(buttons):
+            layout.addWidget(button, index // columns, index % columns)
+        self._catalog_columns = columns
+
     def _toggle_sidebar(self) -> None:
         if not self._sidebar_collapsed:
             self._sidebar_sizes = self.splitter.sizes()
@@ -872,6 +899,24 @@ class MainWindow(QMainWindow):
             self.question_card.hide()
             self.local_ai.set_panels_visible(False)
 
+    def _activate_results_questions(self, widget: QWidget) -> None:
+        """Показать «Результаты» и прокрутить к видимым вопросам."""
+        self.tabs.setCurrentIndex(0)
+        scroll = self.local_ai.results_widget
+        scroll.show()
+        if widget.isHidden():
+            widget.show()
+        scroll.ensureWidgetVisible(widget, 0, 0)
+        scroll.verticalScrollBar().setValue(0)
+
+    def _show_ai_questions(self) -> None:
+        """Активировать «Результаты» при появлении вопросов ИИ (в т.ч. при скрытой левой панели)."""
+        if not self._ai_ui_active():
+            return
+        self.question_card.hide()
+        self.local_ai.questions_widget.show()
+        self._activate_results_questions(self.local_ai.questions_widget)
+
     def _clear_deterministic_view_state(self) -> None:
         """Сбросить старый детерминированный опросник/результат при смене режима."""
         self.background.cancel()
@@ -881,6 +926,23 @@ class MainWindow(QMainWindow):
         self.current_question = None
         self.question_card.hide()
         self.last_result = None
+        self.last_deterministic_analysis = None
+        self.last_task_model = None
+        self.last_analysis_facts.clear()
+        self.requirements = ()
+        self.conflicts = ""
+        self.skipped_labels = []
+        self.unknown_context = []
+        self.last_matrix_message = ""
+        self.scores.clear()
+        self.effects.clear()
+        self.confirmations.clear()
+        self.solution_measurements.clear()
+        self.ai_edited_fields.clear()
+        self.ai_suggested_fields.clear()
+        self.suppressed_facts.clear()
+        self.improving.setCurrentIndex(0)
+        self.worsening.setCurrentIndex(0)
         self._clear_stale_view()
         self.output.clear()
         self.numeric_requirements = ()
@@ -1158,7 +1220,6 @@ class MainWindow(QMainWindow):
         for sequence, slot in (
             ("Ctrl+Return", self.analyze_task),
             ("Ctrl+Shift+Return", self.solve_action),
-            ("Ctrl+N", self.reset_task),
             ("Ctrl+B", self._toggle_sidebar),
         ):
             shortcut = QShortcut(QKeySequence(sequence), self)
@@ -1550,6 +1611,11 @@ class MainWindow(QMainWindow):
         self.last_analysis_facts.clear()
         self.last_task_model = None
         self.last_deterministic_analysis = None
+        self.requirements = ()
+        self.conflicts = ""
+        self.skipped_labels = []
+        self.unknown_context = []
+        self.last_matrix_message = ""
         self.clarification_round = 0
         self.asked_clarification_parameters = []
         self.ai_edited_fields.clear()
@@ -1867,6 +1933,11 @@ class MainWindow(QMainWindow):
         self.back_button.setEnabled(bool(self.history))
         self.next_button.setVisible(not done)
         self.question_card.setVisible(bool(active))
+        if active:
+            # В детерминированном режиме не должно быть одновременно видимых
+            # ИИ-вопросов и старой карточки; вопросы живут только в «Результатах».
+            self.local_ai.questions_widget.hide()
+            self._activate_results_questions(self.question_card)
 
     def _valid_answers(self) -> bool:
         try:
@@ -1959,27 +2030,48 @@ class MainWindow(QMainWindow):
                 self._report_database_error(exc)
 
     def reset_task(self) -> None:
-        """Очистить только текущую сессию, не изменяя базу знаний."""
+        """Внутренний сброс текущей сессии без изменения базы знаний."""
         if self.background.busy:
             self._invalidate_display()
         if self._ai_ui_active():
             self.local_ai.task_changed()
-            self.question_card.hide()
-            self.current_question = None
-            self.history.clear()
+        self.question_card.hide()
+        self.current_question = None
+        self.history.clear()
         self.tabs.setCurrentIndex(0)
         self.input.clear()
         self.input.setFocus()
         self.output.clear()
         self._clear_custom_questions()
+        self._hide_server_questions()
         for field in self.overrides.values():
-            field.clear()
+            with QSignalBlocker(field):
+                field.clear()
+        with QSignalBlocker(self.domain_choice):
+            self.domain_choice.setCurrentIndex(-1)
         self.ai_edited_fields.clear()
         self.ai_suggested_fields.clear()
-        for widget in self.answers.values():
-            widget.setCurrentIndex(0)
-        self.improving.setCurrentIndex(0)
-        self.worsening.setCurrentIndex(0)
+        self.suppressed_facts.clear()
+        self.last_analysis_facts.clear()
+        self.last_task_model = None
+        self.last_deterministic_analysis = None
+        self.last_result = None
+        self.requirements = ()
+        self.conflicts = ""
+        self.skipped_labels = []
+        self.unknown_context = []
+        self.last_matrix_message = ""
+        self.clarification_round = 0
+        self.asked_clarification_parameters = []
+        self.scores.clear()
+        self.effects.clear()
+        self.confirmations.clear()
+        self.solution_measurements.clear()
+        self._clear_stale_view()
+        self.numeric_requirements = ()
+        self.excluded_solution_messages.clear()
+        self.evaluate_button.setEnabled(False)
+        self._update_fact_statuses()
 
     @staticmethod
     def _analyze(engine: Engine | None, text: str, threshold: float) -> AnalysisSession:

@@ -10,11 +10,13 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QFileDialog,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QTextEdit,
@@ -104,8 +106,11 @@ class KnowledgeManagerDialog(QDialog):
             Qt.TextInteractionFlag.TextSelectableByMouse
         )
         layout.addWidget(self.detail_label)
-        actions = QHBoxLayout()
-        actions.setSpacing(8)
+        actions = QGridLayout()
+        actions.setHorizontalSpacing(8)
+        actions.setVerticalSpacing(8)
+        actions.setColumnStretch(0, 1)
+        actions.setColumnStretch(1, 1)
         self.import_button = QPushButton("Импорт пакета…")
         self.import_button.clicked.connect(self.import_package)
         self.duplicates_button = QPushButton("Проверить дубликаты")
@@ -120,12 +125,19 @@ class KnowledgeManagerDialog(QDialog):
         self.restore_button.clicked.connect(self.restore_backup)
         self.history_button = QPushButton("История")
         self.history_button.clicked.connect(self.show_history)
-        for button in (
+        self.action_buttons = (
             self.import_button, self.duplicates_button, self.merge_button,
-            self.toggle_button, self.backup_button, self.restore_button, self.history_button,
-        ):
-            actions.addWidget(button)
-        actions.addStretch(1)
+            self.toggle_button, self.backup_button, self.restore_button,
+            self.history_button,
+        )
+        for index, button in enumerate(self.action_buttons):
+            button.setMinimumHeight(36)
+            button.setMinimumWidth(0)
+            button.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+            )
+            actions.addWidget(button, index // 2, index % 2)
+        self.actions_layout = actions
         layout.addLayout(actions)
         self.cards: list[dict[str, Any]] = []
         self._visible_rows: list[dict[str, Any]] = []

@@ -11,8 +11,18 @@ from local_ai_helpers import (
     make_clarification,
     make_result,
 )
-from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QFrame, QGroupBox, QTabWidget, QToolButton, QWidget
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import (
+    QDialog,
+    QFrame,
+    QGroupBox,
+    QLabel,
+    QPushButton,
+    QScrollArea,
+    QTabWidget,
+    QToolButton,
+    QWidget,
+)
 
 from triz_dss.application.local_ai import (
     LLMProvider,
@@ -65,6 +75,16 @@ class FakeBackend(QObject):
 
     def shutdown(self) -> None:
         pass
+
+
+def _assert_no_cloud_warning_banner(tab: LocalAITab) -> None:
+    assert not hasattr(tab, "cloud_warning")
+    text = "\n".join(
+        label.text() for label in tab.settings_widget.findChildren(QLabel)
+    )
+    assert "Внимание: в режиме" not in text
+    assert "Облако сейчас не включено" not in text
+    assert "Локальный Qwen и режим «Без ИИ» не меняются" not in text
 
 
 def _report(
@@ -419,3 +439,288 @@ def test_configured_cloud_is_used_when_user_already_selected_it(
     assert window.local_ai.provider_combo.currentData() == LLMProvider.opencode_go.value
     assert "облачный" in window.notice.text().lower() or "OpenCode" in window.notice.text()
     assert load_preferences().analysis_mode is None
+
+
+def test_ai_settings_section_buttons_open_dialogs_and_keep_state(
+    qtbot: Any, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "credentials.json")
+    backend = FakeBackend()
+    tab = LocalAITab(lambda: TASK, backend=backend, key_store=store)
+    qtbot.addWidget(tab)
+    tab.show()
+    qtbot.wait(20)
+
+    assert not hasattr(tab, "settings_stack")
+    assert not hasattr(tab, "settings_nav_widget")
+    assert tab.current_mode_label.isVisible()
+    assert "локальный" in tab.current_mode_label.text().lower()
+    _assert_no_cloud_warning_banner(tab)
+    assert [button.text() for button in tab.settings_section_buttons] == [
+        "Режим работы",
+        "Локальные модели",
+        "Облако",
+        "Генерация",
+        "Диагностика",
+    ]
+    assert set(tab.settings_dialogs) == {
+        "mode", "hardware", "cloud", "generation", "diagnostics",
+    }
+    for key, button in tab.settings_buttons.items():
+        dialog = tab.settings_dialogs[key]
+        assert isinstance(dialog, QDialog)
+        assert dialog.parentWidget() is tab.settings_widget
+        assert dialog.windowTitle() == button.text()
+    assert tab.mode_group.title() == "Режим работы"
+    assert tab.cloud_group.title() == "Облачные провайдеры"
+    assert tab.hardware_group.title() == "Локальные модели и аппаратная совместимость"
+    assert tab.generation_group.title() == "Дополнительные параметры"
+    assert tab.status_group.title() == "Проверка компонентов"
+
+    # Широкая панель: обычные кнопки в 2 колонки, 36 px, зазор 8, равная ширина.
+    tab.resize(900, 700)
+    qtbot.wait(20)
+    assert tab._settings_button_columns == 2
+    buttons = tab.settings_section_buttons
+    assert {button.height() for button in buttons} == {36}
+    widths = {button.width() for button in buttons}
+    assert len(widths) == 1 and next(iter(widths)) >= 100
+    rows = sorted({button.geometry().y() for button in buttons})
+    assert len(rows) == 3
+    for row_y in rows:
+        row = sorted(
+            (b for b in buttons if b.geometry().y() == row_y),
+            key=lambda b: b.geometry().x(),
+        )
+        assert len(row) in {1, 2}
+        if len(row) == 2:
+            assert row[1].geometry().x() - (
+                row[0].geometry().x() + row[0].width()
+            ) == 8
+    assert rows[1] - (rows[0] + 36) == 8
+    assert rows[2] - (rows[1] + 36) == 8
+    for button in buttons:
+        assert button.isVisible()
+        assert button.width() >= button.minimumSizeHint().width()
+        assert button.geometry().right() <= tab.settings_buttons_widget.width() - 1
+
+    # На узкой ширине сетка перестраивается в 1 колонку без обрезки.
+    tab.resize(330, 700)
+    qtbot.wait(20)
+    assert tab._settings_button_columns == 1
+    assert {button.height() for button in buttons} == {36}
+    widths = {button.width() for button in buttons}
+    assert len(widths) == 1
+    xs = {button.geometry().x() for button in buttons}
+    assert len(xs) == 1
+    ordered = sorted(buttons, key=lambda b: b.geometry().y())
+    for top, bottom in zip(ordered, ordered[1:]):
+        assert bottom.geometry().y() - (
+            top.geometry().y() + top.height()
+        ) == 8
+    for button in buttons:
+        assert button.width() >= button.minimumSizeHint().width()
+        assert button.geometry().right() <= tab.settings_buttons_widget.width() - 1
+
+    # Каждая кнопка открывает свою форму; закрытие и повторное открытие сохраняют объект.
+    expected_content = {
+        "mode": (tab.mode_group, tab.provider_combo),
+        "hardware": (tab.hardware_group, tab.local_cpu_checkbox),
+        "cloud": (tab.cloud_group, tab.cloud_local_hint),
+        "generation": (tab.generation_group, tab.generation_info),
+        "diagnostics": (tab.status_group, tab.status_label),
+    }
+    for key, (group, marker) in expected_content.items():
+        button = tab.settings_buttons[key]
+        dialog = tab.settings_dialogs[key]
+        assert not dialog.isVisible()
+        button.click()
+        qtbot.wait(10)
+        assert dialog.isVisible()
+        assert dialog.windowTitle() == button.text()
+        assert dialog.isAncestorOf(group)
+        scroll = dialog.findChild(QScrollArea, "settingsDialogScroll")
+        assert scroll is not None
+        assert scroll.widgetResizable()
+        assert scroll.verticalScrollBarPolicy() != Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        assert scroll.isAncestorOf(group)
+        assert marker.isVisible()
+        close_buttons = [
+            b for b in dialog.findChildren(QPushButton) if b.text() == "Закрыть"
+        ]
+        assert len(close_buttons) == 1 and close_buttons[0].isVisible()
+        assert "Закрыть" in close_buttons[0].accessibleName()
+        # Малая высота: форма прокручивается, кнопка «Закрыть» остаётся видимой.
+        dialog.resize(360, 230)
+        qtbot.wait(20)
+        assert scroll.viewport().height() > 0
+        close_geo = close_buttons[0].geometry()
+        assert close_geo.right() <= dialog.width() - 1
+        assert close_geo.bottom() <= dialog.height() - 1
+        if key in {"mode", "cloud"}:
+            assert scroll.verticalScrollBar().maximum() > 0
+        close_buttons[0].click()
+        qtbot.wait(10)
+        assert not dialog.isVisible()
+        button.click()
+        qtbot.wait(10)
+        assert dialog.isVisible() and tab.settings_dialogs[key] is dialog
+        if key == "mode":
+            # Esc закрывает форму, повторное открытие даёт тот же объект.
+            qtbot.keyClick(dialog, Qt.Key.Key_Escape)
+            qtbot.wait(10)
+            assert not dialog.isVisible()
+            button.click()
+            qtbot.wait(10)
+            assert dialog.isVisible()
+            dialog.close()
+            qtbot.wait(10)
+            assert not dialog.isVisible()
+        else:
+            dialog.close()
+            qtbot.wait(10)
+            assert not dialog.isVisible()
+
+    # Поля и выбор сохраняются между закрытием и повторным открытием.
+    mode_dialog = tab.settings_dialogs["mode"]
+    tab.settings_buttons["mode"].click()
+    qtbot.wait(10)
+    assert mode_dialog.isVisible()
+    deepseek_index = tab.provider_combo.findData(LLMProvider.deepseek.value)
+    tab.provider_combo.setCurrentIndex(deepseek_index)
+    qtbot.wait(10)
+    mode_dialog.close()
+    tab.settings_buttons["mode"].click()
+    qtbot.wait(10)
+    assert tab.provider_combo.currentData() == LLMProvider.deepseek.value
+    assert "облачный" in tab.current_mode_label.text().lower()
+    mode_dialog.close()
+
+    cloud_dialog = tab.settings_dialogs["cloud"]
+    tab.settings_buttons["cloud"].click()
+    qtbot.wait(10)
+    assert cloud_dialog.isVisible()
+    assert not tab.cloud_local_hint.isVisible()
+    assert tab.cloud_box.isVisible() and tab.cloud_box.isEnabled()
+    secret = "SECRET_DIALOG_STATE_77"
+    tab.api_key_edit.setText(secret)
+    model_before = tab.model_combo.currentData()
+    cloud_dialog.close()
+    tab.settings_buttons["cloud"].click()
+    qtbot.wait(10)
+    assert tab.api_key_edit.text() == secret
+    assert tab.model_combo.currentData() == model_before
+    assert tab._provider() is LLMProvider.deepseek
+    assert len(
+        [b for b in cloud_dialog.findChildren(QPushButton) if b.text() == "Закрыть"]
+    ) == 1
+    cloud_dialog.close()
+    assert backend.started == []
+    assert backend.cancel_calls == 0
+    tab.shutdown()
+
+
+def test_ai_settings_dialogs_no_side_effects_local_cloud_and_analysis(
+    qtbot: Any, tmp_path: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    store = CredentialStore(tmp_path / "credentials.json")
+    backend = FakeBackend()
+    tab = LocalAITab(lambda: TASK, backend=backend, key_store=store)
+    qtbot.addWidget(tab)
+    tab.show()
+    qtbot.wait(20)
+
+    # В локальном режиме открытие всех форм не меняет режим и не идёт в сеть.
+    for button in tab.settings_section_buttons:
+        button.click()
+        qtbot.wait(10)
+        assert tab._provider() is LLMProvider.local
+        assert tab.provider_combo.currentIndex() == 0
+        assert tab.api_key_edit.text() == ""
+        assert tab._current_model() == ""
+        assert backend.started == []
+        assert backend.cancel_calls == 0
+        assert not hasattr(backend, "checks") or not backend.checks
+        _assert_no_cloud_warning_banner(tab)
+        assert tab.current_mode_label.isVisible()
+    cloud_dialog = tab.settings_dialogs["cloud"]
+    assert cloud_dialog.isVisible()
+    assert tab.cloud_local_hint.isVisible()
+    hint = tab.cloud_local_hint.text()
+    assert "Режим работы" in hint
+    assert "OpenCode Go" in hint and "DeepSeek API" in hint
+    assert "выберите" in hint.lower()
+    assert tab.cloud_box.isHidden()
+    _assert_no_cloud_warning_banner(tab)
+    for dialog in tab.settings_dialogs.values():
+        dialog.close()
+    # Вызов закрытия у формы, открытой в локальном режиме, не включает облако.
+    assert tab._provider() is LLMProvider.local
+    assert tab.cloud_box.isHidden()
+
+    # Во время анализа формы открываются, состояние и защита сохраняются.
+    tab.start_analysis()
+    assert tab._running and backend.busy
+    assert len(backend.started) == 1
+    assert not tab.provider_combo.isEnabled()
+    for button in tab.settings_section_buttons:
+        button.click()
+        qtbot.wait(10)
+        assert tab._running and backend.busy
+        assert backend.cancel_calls == 0
+        assert tab._provider() is LLMProvider.local
+        assert len(backend.started) == 1
+        assert not tab.provider_combo.isEnabled()
+    for dialog in tab.settings_dialogs.values():
+        dialog.close()
+    assert tab._running and backend.busy
+    assert backend.cancel_calls == 0
+    tab.shutdown()
+    backend.busy = False
+
+    # Явный выбор облака в форме «Режим работы» включает облачную форму.
+    backend2 = FakeBackend()
+    tab2 = LocalAITab(lambda: TASK, backend=backend2, key_store=store)
+    qtbot.addWidget(tab2)
+    tab2.show()
+    qtbot.wait(20)
+    tab2.settings_buttons["mode"].click()
+    qtbot.wait(10)
+    mode_dialog = tab2.settings_dialogs["mode"]
+    assert mode_dialog.isVisible()
+    index = tab2.provider_combo.findData(LLMProvider.opencode_go.value)
+    tab2.provider_combo.setCurrentIndex(index)
+    qtbot.wait(10)
+    assert tab2._provider() is LLMProvider.opencode_go
+    assert "OpenCode Go" in tab2.current_mode_label.text()
+    mode_dialog.close()
+    tab2.settings_buttons["cloud"].click()
+    qtbot.wait(10)
+    cloud_dialog = tab2.settings_dialogs["cloud"]
+    assert cloud_dialog.isVisible()
+    assert tab2.cloud_local_hint.isHidden()
+    assert tab2.cloud_box.isVisible() and tab2.cloud_box.isEnabled()
+    assert "OPENCODE_GO_API_KEY" in tab2.api_key_edit.placeholderText()
+    assert tab2.api_key_edit.isEnabled()
+    _assert_no_cloud_warning_banner(tab2)
+    assert tab2.load_models_button.isEnabled() is False
+    assert tab2.save_key_button.isEnabled()
+    assert tab2.check_connection_button.isEnabled() is False
+    assert backend2.started == []
+    assert backend2.cancel_calls == 0
+    cloud_dialog.close()
+    # Переключение провайдеров не возвращает удалённый облачный баннер.
+    deepseek_index = tab2.provider_combo.findData(LLMProvider.deepseek.value)
+    tab2.provider_combo.setCurrentIndex(deepseek_index)
+    qtbot.wait(10)
+    _assert_no_cloud_warning_banner(tab2)
+    local_index = tab2.provider_combo.findData(LLMProvider.local.value)
+    tab2.provider_combo.setCurrentIndex(local_index)
+    qtbot.wait(10)
+    _assert_no_cloud_warning_banner(tab2)
+    assert tab2.cloud_box.isHidden()
+    tab2.shutdown()
