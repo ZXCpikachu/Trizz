@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QThreadPool, QUrl
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, QSize, Qt, QThreadPool, QUrl
 from PySide6.QtGui import QCloseEvent, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
-    QProgressBar,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -46,7 +45,7 @@ from sqlalchemy import Engine
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from triz_dss.answer_widget import Skip, TypedAnswer, boolean_box
+from triz_dss.answer_widget import BooleanAnswer, Skip, TypedAnswer
 from triz_dss.application import deterministic_solver
 from triz_dss.application.knowledge_search import search_knowledge
 from triz_dss.application.local_ai import LLMProvider, TaskCard, TaskContextEdits
@@ -154,6 +153,24 @@ def _load_questions(
     return keys, questions, specs
 
 
+ROUND_HINT = "Ответьте на вопросы и нажмите «Продолжить»."
+
+
+class QuestionLabel(QLabel):
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setText(text)
+        self.setWordWrap(True)
+        self.setObjectName("clarificationQuestion")
+
+    def sizeHint(self) -> QSize:
+        # QFormLayout ограничивает ширину подписи её sizeHint даже над полем.
+        size = super().sizeHint()
+        size.setWidth(self.fontMetrics().horizontalAdvance(self.text()) + 4)
+        return size
+
+
 class MainWindow(QMainWindow):
     def __init__(self, engine: Engine | None = None) -> None:
         super().__init__()
@@ -200,7 +217,7 @@ class MainWindow(QMainWindow):
         self.output.setOpenLinks(False)
         self.output.setOpenExternalLinks(False)
         self.output.anchorClicked.connect(self._result_link)
-        self.answers: dict[str, QComboBox] = {}
+        self.answers: dict[str, BooleanAnswer] = {}
         self.server_form = QFormLayout()
         contradiction_form = QFormLayout()
         weights_form = QFormLayout()
@@ -209,7 +226,7 @@ class MainWindow(QMainWindow):
             form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
             form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.ExpandingFieldsGrow)
         self.overrides: dict[str, QLineEdit] = {}
-        self.custom_answers: dict[str, QComboBox | TypedAnswer] = {}
+        self.custom_answers: dict[str, BooleanAnswer | TypedAnswer] = {}
         self.same_questions: dict[str, str] = {}
         self.custom_form = QFormLayout()
         self.fact_cards: dict[str, FactCard] = {}
@@ -277,9 +294,9 @@ class MainWindow(QMainWindow):
                            ("independent_operations", "Есть независимые операции?"),
                            ("redundant_operations", "Выявлены избыточные операции?"),
                            ("precomputation_possible", "Допустим предварительный расчёт стабильных данных?")):
-            combo = boolean_box()
-            self.answers[key] = combo
-            self.server_form.addRow(label, combo)
+            answer = BooleanAnswer()
+            self.answers[key] = answer
+            self.server_form.addRow(QuestionLabel(label), answer)
         self.improving = QComboBox()
         self.worsening = QComboBox()
         for combo in (self.improving, self.worsening):
@@ -447,8 +464,8 @@ class MainWindow(QMainWindow):
         hint.setWordWrap(True)
         questions_layout.addWidget(hint)
         questions_layout.addLayout(facts_layout)
-        self.history: list[str] = []
-        self.current_question: str | None = None
+        self.history: list[list[str]] = []
+        self.round_keys: list[str] = []
         self.question_meta: dict[str, tuple[str, str]] = {}
         self.server_keys: set[str] = set()
         self.question_card = QFrame()
@@ -465,16 +482,11 @@ class MainWindow(QMainWindow):
         self.question_category.setObjectName("questionCategory")
         question_top.addWidget(self.question_category)
         question_layout.addLayout(question_top)
-        self.question_progress = QProgressBar()
-        self.question_progress.setObjectName("questionProgress")
-        self.question_progress.setTextVisible(False)
-        self.question_progress.setFixedHeight(6)
-        question_layout.addWidget(self.question_progress)
         self.question_reason = QLabel()
         self.question_reason.setObjectName("hint")
         self.question_reason.setWordWrap(True)
         question_layout.addWidget(self.question_reason)
-        for rows in (self.server_form, self.custom_form):
+        for rows in (self.custom_form, self.server_form):
             rows.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
             question_layout.addLayout(rows)
         self.finished = QLabel("Можно вернуться и изменить ответ.")
@@ -482,14 +494,18 @@ class MainWindow(QMainWindow):
         question_layout.addWidget(self.finished)
         navigation = QHBoxLayout()
         self.back_button = QPushButton("Назад")
-        self.back_button.setAccessibleName("Предыдущий вопрос")
+        self.back_button.setAccessibleName("Предыдущий раунд")
         self.back_button.clicked.connect(self._previous_question)
-        self.next_button = QPushButton("Далее")
-        self.next_button.setAccessibleName("Следующий вопрос")
+        self.next_button = QPushButton("Продолжить")
+        self.next_button.setAccessibleName("Отправить ответы раунда и продолжить")
+        self.next_button.setObjectName("primary")
         self.next_button.clicked.connect(self._next_question)
+        self.finish_questions = QPushButton("Завершить досрочно")
+        self.finish_questions.clicked.connect(self.solve_action)
         navigation.addWidget(self.back_button)
         navigation.addWidget(self.next_button)
         question_layout.addLayout(navigation)
+        question_layout.addWidget(self.finish_questions)
         self.question_card.hide()
 
         root = QWidget()
@@ -808,7 +824,9 @@ class MainWindow(QMainWindow):
             self.overrides[key].textChanged.connect(self._clear_custom_questions)
         for key in ("domain", "object"):
             self.overrides[key].textChanged.connect(self._hide_server_questions)
-        for answer_field in (*self.answers.values(), self.improving, self.worsening):
+        for key, answer in self.answers.items():
+            answer.currentIndexChanged.connect(lambda _index, key=key: self._question_changed(key))
+        for answer_field in (self.improving, self.worsening):
             answer_field.currentIndexChanged.connect(self._invalidate_display)
         self.overrides["limits"].setToolTip(
             "Разделяйте условия точкой с запятой. Для пожелания начните с «Желательно»."
@@ -934,7 +952,7 @@ class MainWindow(QMainWindow):
         self._clear_custom_questions()
         self._hide_server_questions()
         self.history.clear()
-        self.current_question = None
+        self.round_keys = []
         self.question_card.hide()
         self.last_result = None
         self.last_deterministic_analysis = None
@@ -1137,7 +1155,7 @@ class MainWindow(QMainWindow):
         self.tabs.setCurrentIndex(0)
         self.background.cancel()
         self.question_card.hide()
-        self.current_question = None
+        self.round_keys = []
         self.output.hide()
         self.details_button.hide()
         problem = self.local_ai.availability_problem()
@@ -1602,7 +1620,7 @@ class MainWindow(QMainWindow):
         self.local_ai.task_changed()
         if self._ai_ui_active():
             self.question_card.hide()
-            self.current_question = None
+            self.round_keys = []
             self.history.clear()
             self.notice.setText("")
         elif not self._is_ai_mode():
@@ -1647,7 +1665,7 @@ class MainWindow(QMainWindow):
         self._update_fact_statuses()
         if self._ai_ui_active():
             self.question_card.hide()
-            self.current_question = None
+            self.round_keys = []
             self.history.clear()
 
     def _update_fact_statuses(self) -> None:
@@ -1749,7 +1767,7 @@ class MainWindow(QMainWindow):
 
     def _clear_custom_questions(self) -> None:
         self.history.clear()
-        self.current_question = None
+        self.round_keys = []
         self.question_card.hide()
         self._remove_custom_rows()
 
@@ -1850,27 +1868,20 @@ class MainWindow(QMainWindow):
                     self.same_questions[key] = shared[signature]
                     continue
                 shared[signature] = key
-            combo: QComboBox | TypedAnswer
+            combo: BooleanAnswer | TypedAnswer
             if key in specs:
                 combo = TypedAnswer(specs[key], previous.get(key))
                 combo.changed.connect(lambda key=key: self._question_changed(key))
             else:
-                combo = boolean_box()
-                if previous.get(key) is not None:
-                    combo.setCurrentIndex(combo.findData(previous[key]))
+                combo = BooleanAnswer(previous.get(key))
                 combo.currentIndexChanged.connect(
                     lambda _index, key=key: self._question_changed(key)
                 )
             self.custom_answers[key] = combo
-            prompt = QLabel()
-            prompt.setTextFormat(Qt.TextFormat.PlainText)
-            prompt.setText(question)
-            prompt.setWordWrap(True)
-            self.custom_form.addRow(prompt, combo)
+            self.custom_form.addRow(QuestionLabel(question), combo)
         self.question_meta = {key: self._question_meta(key) for key in dict(questions)}
         for key in self.server_keys:
             self.question_meta.setdefault(key, self._question_meta(key))
-        self._show_question()
 
     def _question_meta(self, key: str) -> tuple[str, str]:
         if key == "eng_pipe_material":
@@ -1910,27 +1921,45 @@ class MainWindow(QMainWindow):
             self._invalidate_results()
         else:
             self._invalidate_display()
+        if key in self.round_keys:
+            self.notice.setText(ROUND_HINT)
 
-    def _show_question(self) -> None:
+    @property
+    def current_question(self) -> str | None:
+        return self.round_keys[0] if self.round_keys else None
+
+    def _show_question(self, previous: list[str] | None = None, *, finish: bool = False) -> None:
         if self._ai_ui_active():
-            self.current_question = None
+            self.round_keys = []
             self.question_card.hide()
             return
         active = [*self.custom_answers, *(key for key in self.answers if key in self.server_keys)]
-        # Remove answers from branches closed by a correction. A skipped question
-        # stays in history with a None value, so it cannot block later questions.
-        self.history = [key for key in self.history if key in active]
-        self.current_question = next((key for key in active if key not in self.history), None)
+        # При изменении ветки исключаем недоступные вопросы из прошлых раундов.
+        self.history = [[key for key in batch if key in active] for batch in self.history]
+        self.history = [batch for batch in self.history if batch]
+        submitted = {key for batch in self.history for key in batch}
+        pending = [key for key in active if key not in submitted]
+        self.round_keys = previous or pending[:5]
+        if finish and self.round_keys:
+            self.history.append(self.round_keys)
+            self.round_keys = []
         for form, boxes in ((self.server_form, self.answers), (self.custom_form, self.custom_answers)):
             for key, box in boxes.items():
-                form.setRowVisible(box, key == self.current_question)
-        done = self.current_question is None
-        total = len(active)
-        position = active.index(self.current_question) + 1 if self.current_question in active else total
-        category, reason = self.question_meta.get(
-            self.current_question or "", ("Уточнение", "Влияет на подбор решения.")
-        )
-        header = f"Вопрос {position} из {total}"
+                visible = key in self.round_keys
+                form.setRowVisible(box, visible)
+                if visible:
+                    prompt = form.labelForField(box)
+                    if isinstance(prompt, QLabel):
+                        box.setAccessibleName(prompt.text())
+                        prompt.setToolTip(self.question_meta[key][1])
+        done = not self.round_keys
+        categories = {self.question_meta[key][0] for key in self.round_keys}
+        if len(categories) == 1:
+            category, reason = self.question_meta[self.round_keys[0]]
+        else:
+            category = "Уточнения"
+            reason = "Если данных нет, оставьте «Неизвестно»."
+        header = f"Раунд {len(self.history) + 1} · Вопросов: {len(self.round_keys)}"
         if done:
             widgets = {**self.answers, **self.custom_answers}
             missing = sum(widgets[key].currentData() is None for key in active)
@@ -1938,11 +1967,12 @@ class MainWindow(QMainWindow):
         self.question_header.setText(header)
         self.question_category.setText(category)
         self.question_reason.setText(reason)
-        self.question_progress.setRange(0, max(total, 1))
-        self.question_progress.setValue(position if active else total)
+        self.question_reason.setVisible(not done)
+        self.question_category.setVisible(not done)
         self.finished.setVisible(done)
-        self.back_button.setEnabled(bool(self.history))
+        self.back_button.setVisible(bool(self.history))
         self.next_button.setVisible(not done)
+        self.finish_questions.setVisible(not done)
         self.question_card.setVisible(bool(active))
         if active:
             # В детерминированном режиме не должно быть одновременно видимых
@@ -1967,14 +1997,16 @@ class MainWindow(QMainWindow):
             return
         if self.current_question is None or not self._valid_answers():
             return
-        if (
-            self.current_question.startswith("eng_")
-            and self.current_question not in self.asked_clarification_parameters
-        ):
-            self.asked_clarification_parameters.append(self.current_question)
+        if self.background.busy:
+            return
+        engineering = [
+            key for key in self.round_keys
+            if key.startswith("eng_") and key not in self.asked_clarification_parameters
+        ]
+        if engineering:
+            self.asked_clarification_parameters.extend(engineering)
             self.clarification_round = min(2, self.clarification_round + 1)
-        if not self.background.busy:
-            self._start_analysis(advance=True)
+        self._start_analysis(advance=True)
 
     def _previous_question(self) -> None:
         if self._ai_ui_active():
@@ -1984,8 +2016,8 @@ class MainWindow(QMainWindow):
         if self.history:
             if not self._valid_answers():
                 return
-            self.history.pop()
-            self._show_question()
+            self._show_question(self.history.pop())
+            self.notice.setText(ROUND_HINT)
 
     def _toggle_details(self, checked: bool) -> None:
         if self._ai_ui_active():
@@ -2047,7 +2079,7 @@ class MainWindow(QMainWindow):
         if self._ai_ui_active():
             self.local_ai.task_changed()
         self.question_card.hide()
-        self.current_question = None
+        self.round_keys = []
         self.history.clear()
         self.tabs.setCurrentIndex(0)
         self.input.clear()
@@ -2107,7 +2139,9 @@ class MainWindow(QMainWindow):
         self._set_status("Анализ задачи…")
         self.background.start(self._process(advance=advance))
 
-    def _process(self, *, advance: bool = False, solutions: bool = False) -> Steps:
+    def _process(
+        self, *, advance: bool = False, solutions: bool = False, finish: bool = False
+    ) -> Steps:
         if self._ai_ui_active():
             return
         try:
@@ -2143,7 +2177,7 @@ class MainWindow(QMainWindow):
             facts["limits"] = "; ".join(model.constraints)
             self.last_analysis_facts.setdefault("limits", "; ".join(model.constraints))
         self.requirements = task_requirements(session, self.overrides["limits"].text())
-        answered = self.current_question if advance else None
+        answered = self.round_keys if advance else None
         try:
             yield from self._sync_custom_questions(facts)
         except SQLAlchemyError as exc:
@@ -2151,7 +2185,7 @@ class MainWindow(QMainWindow):
             return
         if answered is not None:
             self.history.append(answered)
-            self._show_question()
+        self._show_question(finish=finish)
         if self._ai_ui_active():
             return
         if solutions or (advance and self.current_question is None):
@@ -2232,8 +2266,7 @@ class MainWindow(QMainWindow):
             lines.extend(["", *summarize_task_model(self.last_task_model)])
         self.tabs.setCurrentIndex(0)
         if self.current_question:
-            self.notice.setText("Укажите ответ слева и нажмите «Далее». Можно пропустить вопрос, "
-                                "оставив «Неизвестно», или сформировать решения сразу.")
+            self.notice.setText(ROUND_HINT)
         else:
             self.notice.setText("Проверьте распознанные сведения и нажмите «Сформировать решения».")
         self.output.setPlainText("\n".join(lines))
@@ -2330,17 +2363,16 @@ class MainWindow(QMainWindow):
         if self._ai_ui_active():
             self.notice.setText("В режиме ИИ используйте «Проанализировать задачу».")
             return
-        self.output.show()
-        self.run_solutions()
+        self.run_solutions(finish=True)
 
-    def run_solutions(self) -> None:
+    def run_solutions(self, *, finish: bool = False) -> None:
         if self._is_ai_mode() and not self._legacy_deterministic_view:
             self._enter_legacy_deterministic()
         self.tabs.setCurrentIndex(0)
         self.output.show()
         self._invalidate_display()
         self._set_status("Расчёт решений…")
-        self.background.start(self._process(solutions=True))
+        self.background.start(self._process(solutions=True, finish=finish))
 
     def _solutions(self, session: AnalysisSession, facts: dict[str, object]) -> Steps:
         if self._ai_ui_active():
@@ -2623,7 +2655,7 @@ class MainWindow(QMainWindow):
                 )
             elif self.current_question:
                 parts.append("<h3>Недостаточно данных для выбора решения</h3>"
-                             "<p>Ответьте на вопрос слева и нажмите «Далее».</p>")
+                             f"<p>{ROUND_HINT}</p>")
             else:
                 parts.append("<h3>Подходящих решений пока нет</h3>"
                              "<p>Проверьте объект, цель и область задачи. Возможно, в базе ещё нет "

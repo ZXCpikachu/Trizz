@@ -34,8 +34,8 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
     w.run_analysis()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     for key in "ABCD":
-        assert w.current_question == "custom_rule_" + key
-        answer = w.custom_answers[w.current_question]
+        assert "custom_rule_" + key in w.round_keys
+        answer = w.custom_answers["custom_rule_" + key]
         assert isinstance(answer, TypedAnswer)
         if key == "A":
             answer.entry.setText("есть щель")
@@ -43,21 +43,21 @@ def test_typed_rules_and_shared_answers(qtbot, tmp_path):
             answer.entry.setText("nan")
             w.next_button.click()
             qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
-            assert w.current_question == "custom_rule_B"
+            assert "custom_rule_B" in w.round_keys and not w.history
             answer.entry.setText("2,5")
         if key == "C":
             answer.mode.setCurrentIndex(2)
         if key == "D":
             for i in (0, 1):
                 answer.items.item(i).setCheckState(Qt.CheckState.Checked)
-        w.next_button.click()
-        qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question is None
     assert set(w.last_result.fired_rules) == set("ABCDE")
     w.details_button.click()
     assert "пол, окно" in w.output.toPlainText()
     w.back_button.click()
-    w.custom_answers[w.current_question].mode.setCurrentIndex(1)
+    w.custom_answers["custom_rule_D"].mode.setCurrentIndex(1)
     w.next_button.click()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert set(w.last_result.fired_rules) == set("ABC")
@@ -75,6 +75,10 @@ def test_limits_priority_and_unknown(qtbot):
     w.custom_answers["limit_cost_rub"].entry.setText("50")
     w.custom_answers["limit_duration_s"].entry.setText("0")
     w.answers["repeated_operations"].setCurrentIndex(1)
+    assert len(w.round_keys) == 5
+    w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    assert w.round_keys == list(w.answers)[2:]
     w.answers["independent_operations"].setCurrentIndex(3)
     w.run_solutions()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
@@ -115,14 +119,8 @@ def test_missing_context_unlocks_and_closes_branch(qtbot):
     assert w.current_question == "basic_domain"
     mode = w.custom_answers[w.current_question].mode
     mode.setCurrentIndex(mode.findText("информационные технологии"))
-    w.next_button.click()
-    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
-    assert w.current_question == "basic_object"
-    w.custom_answers[w.current_question].entry.setText("Сервер")
-    w.next_button.click()
-    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
-    assert w.current_question == "basic_goal"
-    w.custom_answers[w.current_question].entry.setText("Повысить производительность")
+    w.custom_answers["basic_object"].entry.setText("Сервер")
+    w.custom_answers["basic_goal"].entry.setText("Повысить производительность")
     w.next_button.click()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.current_question == "repeated_operations"
@@ -130,7 +128,6 @@ def test_missing_context_unlocks_and_closes_branch(qtbot):
     w.run_solutions()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert "cache" in w.solution_choices
-    w.back_button.click()
     w.back_button.click()
     w.custom_answers["basic_object"].entry.setText("Стол")
     w.run_solutions()
@@ -226,10 +223,9 @@ def test_skipped_context_is_not_answered(qtbot):
     w.input.setPlainText("Нужна помощь с задачей")
     w.run_analysis()
     qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
-    for key in ("basic_domain", "basic_object", "basic_goal"):
-        assert w.current_question == key
-        w.next_button.click()
-        qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
+    assert w.round_keys == ["basic_domain", "basic_object", "basic_goal"]
+    w.next_button.click()
+    qtbot.waitUntil(lambda: not w.background.busy, timeout=10000)
     assert w.question_header.text() == "Опрос завершён. Без ответа: 3"
     assert w.unknown_context == ["Область", "Объект", "Цель"]
     assert not w.solution_choices

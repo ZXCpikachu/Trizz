@@ -110,9 +110,8 @@ def test_server_from_input_to_explanation_and_weights(qtbot, tmp_path):
         qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert window.current_question == "repeated_operations"
         window.answers["repeated_operations"].setCurrentIndex(1)
-        for _ in window.answers:
-            window.next_button.click()
-            qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+        window.next_button.click()
+        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
         assert window.current_question is None
         assert "Кеширование" in window.output.toPlainText()
         assert window.table.rowCount() == 40

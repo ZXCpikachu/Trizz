@@ -5,11 +5,16 @@ from enum import Enum
 from typing import Any
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
+    QBoxLayout,
+    QButtonGroup,
     QComboBox,
+    QHBoxLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QRadioButton,
     QVBoxLayout,
     QWidget,
 )
@@ -19,11 +24,50 @@ class Skip(Enum):
     NA = "Не применимо"
 
 
-def boolean_box() -> QComboBox:
-    box = QComboBox()
-    for title, value in (("Неизвестно", None), ("Да", True), ("Нет", False), (Skip.NA.value, Skip.NA)):
-        box.addItem(title, value)
-    return box
+class BooleanAnswer(QWidget):
+    """Независимый выбор для одного условия, включая явный пропуск."""
+
+    currentIndexChanged = Signal(int)
+    values = (None, True, False, Skip.NA)
+
+    def __init__(self, previous: object = None) -> None:
+        super().__init__()
+        self.group = QButtonGroup(self)
+        self.rows = QVBoxLayout(self)
+        self.rows.setContentsMargins(0, 0, 0, 0)
+        self.rows.setSpacing(4)
+        for position, (title, index) in enumerate((
+            ("Да", 1), ("Нет", 2), ("Неизвестно", 0), (Skip.NA.value, 3)
+        )):
+            button = QRadioButton(title)
+            button.setObjectName("answerRadio")
+            self.group.addButton(button, index)
+            if position % 2 == 0:
+                pair = QHBoxLayout()
+                pair.setSpacing(4)
+                self.rows.addLayout(pair)
+            pair.addWidget(button)
+        self.rows.addStretch()
+        self.group.idToggled.connect(self._selection_changed)
+        self.setCurrentIndex(self.values.index(previous) if previous in self.values else 0)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        width = sum(button.sizeHint().width() for button in self.group.buttons()) + 24
+        self.rows.setDirection(
+            QBoxLayout.Direction.LeftToRight if event.size().width() >= width
+            else QBoxLayout.Direction.TopToBottom
+        )
+
+    def _selection_changed(self, index: int, checked: bool) -> None:
+        if checked:
+            self.currentIndexChanged.emit(index)
+
+    def setCurrentIndex(self, index: int) -> None:
+        self.group.button(index).setChecked(True)
+
+    def currentData(self) -> object:
+        return self.values[self.group.checkedId()]
 
 
 class TypedAnswer(QWidget):

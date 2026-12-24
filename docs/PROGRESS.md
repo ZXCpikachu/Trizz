@@ -954,3 +954,9 @@
 
 - `src/triz_dss/main.py` применяет сохранённый режим при запуске. В `src/triz_dss/ui/local_ai.py` свободная высота отдана отчёту под вопросами. В `tests/test_ui.py` проверены повторный запуск, переключение на ИИ и высота отчёта после опроса о направлении потока воды.
 - Linux Qt offscreen, `pytest -q tests/test_ui.py tests/test_ui_redesign.py tests/test_local_ai_gui.py -k 'saved_no_ai or deterministic_questions or pipe or main_window or progress'` — 9 прошли, 48 вне выборки. Реальный рабочий стол, Windows и полный набор тестов не проверялись.
+
+## 24.12.2026 — Одновременный ответ на вопросы в режиме «Без ИИ»
+
+- В `src/triz_dss/main.py`, `src/triz_dss/answer_widget.py` и `src/triz_dss/style.py` добавлены раунды до пяти уточнений, независимые переключатели, возврат к предыдущему раунду и досрочное завершение. Сохранены типы ответов и проверка зависимых веток. Обновлены § 19.1 ТЗ и ADR-029.
+- Исправлены подсказка при изменении порога и тест выбора ответа для трубы. Linux, Qt offscreen, общий запуск прерван сигналом SIGTERM после 77 тестов, затем выполнены две группы `pytest -q tests/test_typed_questions.py tests/test_ui.py tests/test_background.py tests/test_local_ai_rework.py tests/test_xlsx_scenarios.py` и `pytest -q tests/test_field_cases.py tests/test_local_ai_gui.py` — 93 прошли. Изменены первые три файла тестов. После правки ширины подписей прошли 11 целевых тестов. Проверено окно 800, 1024 и 1240 × 700.
+- `graphify update .` выполнен. Для экспорта SVG нет matplotlib. Полный набор тестов, Windows и реальный рабочий стол не проверялись.

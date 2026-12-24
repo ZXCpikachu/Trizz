@@ -83,23 +83,18 @@ def test_fact_cards_show_assumption_confirmed_and_unknown(qtbot):
     assert not window.fact_cards["resources"].isHidden()
 
 
-def test_clarification_wizard_shows_progress_and_reason(qtbot):
+def test_clarification_round_shows_context_and_reasons(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.input.setPlainText("Нужна помощь с задачей")
     window.run_analysis()
     qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question == "basic_domain"
-    assert window.question_header.text() == "Вопрос 1 из 3"
-    assert window.question_category.text() == "Область"
-    assert "сузить" in window.question_reason.text()
+    assert window.question_header.text() == "Раунд 1 · Вопросов: 3"
+    assert window.round_keys == ["basic_domain", "basic_object", "basic_goal"]
     answer = window.custom_answers["basic_domain"]
-    answer.mode.setCurrentIndex(2)
-    window.next_button.click()
-    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
-    assert window.current_question == "basic_object"
-    assert window.question_header.text() == "Вопрос 2 из 3"
-    assert window.question_category.text() == "Объект"
+    assert "сузить" in window.custom_form.labelForField(answer).toolTip()
+    assert all(window.custom_form.isRowVisible(box) for box in window.custom_answers.values())
 
 
 def test_result_cards_offer_evaluate_and_measure_links(qtbot):
@@ -505,27 +500,48 @@ def test_cpu_cooling_confirmations_and_goal_change(qtbot, tmp_path):
     assert not window.last_result.recommendations
 
 
-def test_server_one_at_a_time_skip_back_and_auto_finish(qtbot):
+def test_finish_round_early_and_return(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.mode_combo.setCurrentIndex(window.mode_combo.findData("no_ai"))
+    window.input.setPlainText("Повысить производительность сервера. Бюджет ограничен.")
+    window.analyze_task()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    first = window.round_keys.copy()
+    assert len(first) == 5
+    window.answers["repeated_operations"].group.button(1).click()
+    window.finish_questions.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert not window.round_keys and window.last_result is not None
+    window.back_button.click()
+    assert window.round_keys == first
+    assert window.answers["repeated_operations"].currentData() is True
+
+
+def test_server_round_skip_back_and_auto_finish(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     window.show()
     window.input.setPlainText("Повысить производительность сервера")
     window.run_analysis()
     qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
-    for i, (key, box) in enumerate(window.answers.items()):
-        assert window.current_question == key
-        assert [b for b in window.answers.values() if b.isVisible()] == [box]
-        if i == 0:
-            box.setCurrentIndex(1)
-        window.next_button.click()
-        qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
+    assert window.round_keys == list(window.answers)
+    assert all(box.isVisible() for box in window.answers.values())
+    window.answers["repeated_operations"].group.button(1).click()
+    window.answers["variable_load"].group.button(2).click()
+    assert window.answers["repeated_operations"].currentData() is True
+    assert window.answers["variable_load"].currentData() is False
+    assert window.answers["independent_operations"].currentData() is None
+    window.next_button.click()
+    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
     assert window.current_question is None
     assert "Кеширование" in window.output.toPlainText()
     assert "Расчёт рейтинга" not in window.output.toPlainText()
     window.details_button.click()
     assert "Расчёт рейтинга" in window.output.toPlainText()
     window.back_button.click()
-    assert window.current_question == "precomputation_possible"
+    assert window.round_keys == list(window.answers)
+    assert window.answers["variable_load"].currentData() is False
     window.input.setPlainText("Новая задача")
     assert not window.history and not window.question_card.isVisible()
 
@@ -544,7 +560,7 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
         "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
     ]
     assert window.current_question == "eng_external_access"
-    assert "Вопрос 1 из 3" in window.question_header.text()
+    assert window.round_keys == ["eng_external_access", "eng_pipe_material", "eng_heat_allowed"]
     analysis_text = window.output.toPlainText()
     assert "Объект: труба" in analysis_text and "Среда: вода" in analysis_text
     assert "определить направление потока" in analysis_text
@@ -553,18 +569,12 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
 
     # Доступ снаружи — Да; материал — стальная; локальный нагрев — Да.
     access = window.custom_answers["eng_external_access"]
-    access.setCurrentIndex(access.findData(True))
-    window.next_button.click()
-    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
-    assert window.current_question == "eng_pipe_material"
+    access.group.button(1).click()
     material = window.custom_answers["eng_pipe_material"]
     material.mode.setCurrentIndex(material.mode.findData(True))
     material.entry.setText("стальная")
-    window.next_button.click()
-    qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
-    assert window.current_question == "eng_heat_allowed"
     heat = window.custom_answers["eng_heat_allowed"]
-    heat.setCurrentIndex(heat.findData(True))
+    heat.group.button(1).click()
     window.next_button.click()
     qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
 
@@ -584,7 +594,7 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
     assert set(window.asked_clarification_parameters) == {
         "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
     }
-    assert window.clarification_round == 2
+    assert window.clarification_round == 1
 
 
 def test_saved_no_ai_uses_full_results_height(qtbot, monkeypatch, tmp_path):
@@ -679,7 +689,7 @@ def test_deterministic_questions_in_results_before_solutions_and_clean_restart(q
         1 for widget in window.custom_answers.values()
         if window.custom_form.isRowVisible(widget)
     )
-    assert visible_rows == 1
+    assert visible_rows == 3
     assert window.question_card.isVisible()
 
 

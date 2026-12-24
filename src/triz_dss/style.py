@@ -146,9 +146,6 @@ QRadioButton#answerRadio:checked {{ background: {c['primary_soft']}; color: {c['
 #questionCategory {{ background: {c['primary_soft']}; color: {c['primary']};
                     border-radius: {RADIUS['sm']}px; padding: 2px 8px; font-size: 11px;
                     font-weight: 600; }}
-QProgressBar#questionProgress {{ background: {c['gray_soft']}; border: none;
-                                border-radius: 3px; }}
-QProgressBar#questionProgress::chunk {{ background: {c['primary']}; border-radius: 3px; }}
 #status {{ background: {c['primary_soft']}; color: {c['primary']}; padding: 10px 12px;
           border-radius: {RADIUS['md']}px; font-weight: 600; }}
 #status[tone="warning"] {{ background: {c['yellow_soft']}; color: {c['yellow']}; }}
