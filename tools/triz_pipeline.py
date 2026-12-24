@@ -3688,6 +3688,16 @@ def _pending_method_questions(audit: Mapping[str, Any]) -> list[str]:
             questions.extend(f"Есть ли возможность {action}?" for action in actions.groups())
         else:
             questions.append(text + "?")
+    for step in audit.get("steps", []):
+        if step["status"] == "unknown":
+            action = step["text"].rstrip(" .?")
+            questions.append(f"Выполним ли шаг «{action}» в ваших условиях?")
+    questions.extend([
+        "Доступны ли ресурсы для выполнения этого метода?",
+        "Можно ли независимо проверить результат этого метода?",
+        "Возможна ли пробная проверка метода на объекте?",
+        "Можно ли провести проверку в штатном режиме работы объекта?",
+    ])
     return questions
 
 

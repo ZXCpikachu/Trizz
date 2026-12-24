@@ -1179,3 +1179,15 @@ def test_worker_recovers_missing_application_estimates_during_audit(
     assert result is not None
     assert len(result.methods[0].preliminary_scores) == 8
     assert result.methods[0].preliminary_scores["goal"].value == 0.6
+
+
+def test_pending_questions_prioritize_unknown_steps_before_general_checks() -> None:
+    questions = triz_pipeline._pending_method_questions({
+        "steps": [
+            {"text": "Подключить датчик.", "status": "met"},
+            {"text": "Снять показания.", "status": "unknown"},
+        ]
+    })
+    assert questions[0] == "Выполним ли шаг «Снять показания» в ваших условиях?"
+    assert all("Подключить" not in q for q in questions)
+    assert len(set(questions)) >= 2
