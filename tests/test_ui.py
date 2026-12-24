@@ -533,6 +533,8 @@ def test_server_one_at_a_time_skip_back_and_auto_finish(qtbot):
 def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
+    window.resize(1240, 960)
+    window.show()
     window.input.setPlainText(
         "Как определить направление потока воды внутри трубы, не вскрывая её?"
     )
@@ -567,6 +569,7 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
     qtbot.waitUntil(lambda: not window.background.busy, timeout=10000)
 
     text = window.output.toPlainText()
+    qtbot.waitUntil(lambda: window.output.height() > window.results_page.height() // 2)
     assert "Краткие инженерные решения" in text
     assert "Кандидаты из единого каталога знаний" in text
     assert "Решений по правилам" in text
@@ -582,6 +585,26 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
         "eng_external_access", "eng_pipe_material", "eng_heat_allowed"
     }
     assert window.clarification_round == 2
+
+
+def test_saved_no_ai_uses_full_results_height(qtbot, monkeypatch, tmp_path):
+    from triz_dss.infrastructure import preferences
+    from triz_dss.main import MODE_NO_AI
+
+    monkeypatch.setattr(preferences, "preferences_path", lambda: tmp_path / "preferences.json")
+    preferences.save_analysis_mode(MODE_NO_AI)
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(1240, 960)
+    window.show()
+    qtbot.waitExposed(window)
+    assert window.mode_combo.currentData() == "no_ai"
+    assert window.local_ai.progress_widget.isHidden()
+    assert window.output.isVisible()
+    assert window.output.height() >= window.local_ai.results_widget.viewport().height() - 12
+    window.mode_combo.setCurrentIndex(window.mode_combo.findData("ai"))
+    assert window.output.isHidden()
+    assert window.local_ai.progress_widget.isVisible()
 
 
 def test_deterministic_questions_in_results_before_solutions_and_clean_restart(qtbot):

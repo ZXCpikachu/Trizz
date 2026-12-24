@@ -824,7 +824,7 @@ class MainWindow(QMainWindow):
         self.statusBar().hide()
         self.shortcuts: list[QShortcut] = []
         self._install_shortcuts()
-        self._apply_mode_ui(True)
+        self._apply_mode_ui(self._is_ai_mode())
         self._update_weights_sum()
         self._refresh_knowledge_stats()
 

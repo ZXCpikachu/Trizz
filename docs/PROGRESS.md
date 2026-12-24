@@ -949,3 +949,8 @@
 - В `src/triz_dss/main.py` стартовый размер зависит от рабочей области, панели делят место с учётом высоты, режим различает Qwen и облако, каталог прокручивается. В `src/triz_dss/style.py` усилен контраст подсказок и сокращены отступы навигации. В `tests/test_ui.py` проверены размер окна и компактный каталог.
 - Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_ui.py tests/test_ui_redesign.py tests/test_local_ai_gui.py` — 56 прошли. После коррекции отступов и пропорций повторно прошли 6 тестов главного окна. На виртуальном экране 1366×768 при 100%, 125%, 150% проверены размеры окна и размещение всех четырёх вкладок.
 - `graphify update .` выполнен, экспорт SVG недоступен без matplotlib. Реальный рабочий стол, Windows и полный набор тестов не проверялись.
+
+## 24.12.2026 — Высота отчёта в режиме «Без ИИ»
+
+- `src/triz_dss/main.py` применяет сохранённый режим при запуске. В `src/triz_dss/ui/local_ai.py` свободная высота отдана отчёту под вопросами. В `tests/test_ui.py` проверены повторный запуск, переключение на ИИ и высота отчёта после опроса о направлении потока воды.
+- Linux Qt offscreen, `pytest -q tests/test_ui.py tests/test_ui_redesign.py tests/test_local_ai_gui.py -k 'saved_no_ai or deterministic_questions or pipe or main_window or progress'` — 9 прошли, 48 вне выборки. Реальный рабочий стол, Windows и полный набор тестов не проверялись.

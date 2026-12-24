@@ -981,7 +981,7 @@ class LocalAITab(QWidget):
         result_layout.addWidget(self.rejected_widget)
         self.result_box.hide()
         results_layout.addWidget(self.result_box)
-        results_layout.addStretch(1)
+        results_layout.addStretch()
 
     def embed_question_card(self, widget: QWidget) -> None:
         """Встроить структурированную карточку вопросов перед уточнениями ИИ и решениями."""
@@ -1001,7 +1001,7 @@ class LocalAITab(QWidget):
         index = layout.indexOf(self.result_box)
         if index < 0:
             index = max(layout.count() - 1, 0)
-        layout.insertWidget(index, widget)
+        layout.insertWidget(index, widget, 1)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Resize and watched in (
