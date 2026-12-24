@@ -960,3 +960,8 @@
 - В `src/triz_dss/main.py`, `src/triz_dss/answer_widget.py` и `src/triz_dss/style.py` добавлены раунды до пяти уточнений, независимые переключатели, возврат к предыдущему раунду и досрочное завершение. Сохранены типы ответов и проверка зависимых веток. Обновлены § 19.1 ТЗ и ADR-029.
 - Исправлены подсказка при изменении порога и тест выбора ответа для трубы. Linux, Qt offscreen, общий запуск прерван сигналом SIGTERM после 77 тестов, затем выполнены две группы `pytest -q tests/test_typed_questions.py tests/test_ui.py tests/test_background.py tests/test_local_ai_rework.py tests/test_xlsx_scenarios.py` и `pytest -q tests/test_field_cases.py tests/test_local_ai_gui.py` — 93 прошли. Изменены первые три файла тестов. После правки ширины подписей прошли 11 целевых тестов. Проверено окно 800, 1024 и 1240 × 700.
 - `graphify update .` выполнен. Для экспорта SVG нет matplotlib. Полный набор тестов, Windows и реальный рабочий стол не проверялись.
+
+## 24.12.2026 — Статус применимости в одну строку
+
+- `src/triz_dss/ui/local_ai.py`, `tests/test_ui_redesign.py` — без переноса, при ширине области менее 660 пикселей используются сокращённые подписи. Полные названия есть в подсказках и для экранного диктора.
+- Linux Qt offscreen, `pytest -q tests/test_ui_redesign.py tests/test_local_ai_method_recheck.py` — 28 прошли. Проверено положение кнопки на ширине 356, 400, 560 и 860 пикселей с локальными изменениями повторной проверки. Граф обновлён, SVG недоступен без matplotlib. Windows и реальный рабочий стол не проверялись.

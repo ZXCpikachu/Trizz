@@ -410,6 +410,7 @@ class LocalAITab(QWidget):
         self._feasibility_reasons: dict[str, QLabel] = {}
         self._method_cards: dict[str, QGroupBox] = {}
         self._manual_review_confirmed = False
+        self._recheck_buttons: dict[str, QPushButton] = {}
         self._status_badges: dict[str, QLabel] = {}
         self._method_briefs: dict[str, QLabel] = {}
         self._comparison_rows: list[MethodRating] = []
@@ -822,6 +823,8 @@ class LocalAITab(QWidget):
         results_layout.setSpacing(10)
         self.results_content_layout = results_layout
         self.results_widget.setWidget(self.results_content)
+        self.results_viewport = self.results_widget.viewport()
+        self.results_viewport.installEventFilter(self)
         if self.embedded:
             results_layout.addWidget(self.questions_widget)
         self.result_box = QGroupBox("Результаты ИИ-анализа")
@@ -1009,6 +1012,8 @@ class LocalAITab(QWidget):
             getattr(self, "settings_widget", None),
         ):
             self._reflow_settings_buttons()
+        if event.type() == QEvent.Type.Resize and watched is getattr(self, "results_viewport", None):
+            self._fit_status_rows()
         return super().eventFilter(watched, event)
 
     def _reflow_settings_buttons(self) -> None:
@@ -2517,6 +2522,7 @@ class LocalAITab(QWidget):
         layout.addWidget(details_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(details_widget)
         badge = _plain_label("Статус применимости: проверяется", "statusBadge")
+        badge.setWordWrap(False)
         badge.setProperty("state", "gray")
         layout.addWidget(badge, 0, Qt.AlignmentFlag.AlignLeft)
         self._status_badges[method.id] = badge
@@ -3142,10 +3148,26 @@ class LocalAITab(QWidget):
             title, state = titles[group]
             if row.status is RecommendationStatus.not_recommended and group == "yellow":
                 title = "Не рекомендуется без проверки"
-            badge.setText(f"Статус применимости: {title}")
+            badge.setAccessibleName(f"Статус применимости: {title}")
+            badge.setToolTip(badge.accessibleName())
             badge.setProperty("state", state)
             badge.style().unpolish(badge)
             badge.style().polish(badge)
+        self._fit_status_rows()
+
+    def _fit_status_rows(self) -> None:
+        compact = self.results_viewport.width() < 660
+        for method_id, badge in self._status_badges.items():
+            text = badge.accessibleName()
+            if compact:
+                text = text.removeprefix("Статус применимости: ")
+                if text == "Не рекомендуется без проверки":
+                    text = "Только после проверки"
+            badge.setText(text)
+            button = self._recheck_buttons.get(method_id)
+            if button is not None:
+                button.setText("Уточнить" if compact else "Уточнить применимость")
+                button.setToolTip(button.accessibleName())
 
     def _update_summary_and_table(
         self,

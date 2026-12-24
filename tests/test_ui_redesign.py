@@ -182,7 +182,9 @@ def test_ai_result_summary_cards_table_and_technical_toggle(qtbot: Any) -> None:
 
     for method_id in ("PH-001", "PH-002"):
         badge = tab._status_badges[method_id]
-        assert "Статус применимости" in badge.text()
+        assert not badge.wordWrap()
+        assert "Статус применимости" in badge.accessibleName()
+        assert badge.text() and badge.accessibleName().endswith(badge.text())
         assert not badge.isHidden()
         brief = tab._method_briefs[method_id].text()
         assert "Принцип действия" in brief
@@ -207,6 +209,13 @@ def test_ai_result_summary_cards_table_and_technical_toggle(qtbot: Any) -> None:
         if button.objectName() == "detailToggle"
     ]
     assert toggles and not toggles[0].isChecked()
+    tab.results_widget.setParent(None)
+    qtbot.addWidget(tab.results_widget)
+    tab.results_widget.resize(860, 600)
+    tab.results_widget.show()
+    qtbot.waitUntil(lambda: badge.text() == badge.accessibleName())
+    tab.results_widget.resize(400, 600)
+    qtbot.waitUntil(lambda: badge.text() == badge.toolTip().split(": ", 1)[1])
 
 
 def test_ai_settings_are_grouped_and_show_hardware_warning(
