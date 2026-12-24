@@ -1193,3 +1193,39 @@ def test_pending_questions_prioritize_unknown_steps_before_general_checks() -> N
     assert questions[0] == "Выполним ли шаг «Снять показания» в ваших условиях?"
     assert all("Подключить" not in q for q in questions)
     assert len(set(questions)) >= 2
+
+
+@pytest.mark.parametrize("on_retry", [False, True])
+def test_timeout_keeps_completed_applications_without_resending(tmp_path: Path, on_retry: bool) -> None:
+    ids = ["PH-001", "PH-002"] if on_retry else ["PH-001", "PH-002", "PH-003"]
+    selection, cards, card_map = _mixed_selection(ids)
+
+    def application(prompt: str, group: list[str], attempt: int) -> dict[str, Any]:
+        if attempt == 2 or group == ["PH-003"]:
+            raise triz_pipeline.LLMTimeout("Тайм-аут запроса")
+        return {"applications": [_app_item(i) for i in (group[:1] if on_retry else group)]}
+
+    runner = BatchRunner(application, lambda *_: {})
+    result, meta = triz_pipeline.run_application_stage(
+        TASK_TEXT, ANALYSIS, cards, selection, card_map, runner, tmp_path, allow_partial=True,
+    )
+    assert [item["id"] for item in result["applications"]] == ids[:-1]
+    assert len(runner.calls) == meta["total_attempts"] == 2
+    assert "Тайм-аут" in str(meta["validation_errors"])
+
+
+def test_timeout_in_first_batch_still_checks_other_methods(tmp_path: Path) -> None:
+    selection, cards, card_map = _mixed_selection(["PH-001", "PH-002", "PH-003"])
+
+    def application(prompt: str, group: list[str], attempt: int) -> dict[str, Any]:
+        if "PH-001" in group:
+            raise triz_pipeline.LLMTimeout("Тайм-аут запроса")
+        return {"applications": [_app_item("PH-003")]}
+
+    runner = BatchRunner(application, lambda *_: {})
+    result, meta = triz_pipeline.run_application_stage(
+        TASK_TEXT, ANALYSIS, cards, selection, card_map, runner, tmp_path, allow_partial=True,
+    )
+    assert [item["id"] for item in result["applications"]] == ["PH-003"]
+    assert meta["failed_ids"] == ["PH-001", "PH-002"]
+    assert len(runner.calls) == 2

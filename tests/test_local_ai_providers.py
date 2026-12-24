@@ -1148,3 +1148,17 @@ def test_cloud_retries_truncated_json_once(
     with pytest.raises(triz_pipeline.LLMError, match="обрезан"):
         runner("Верни JSON", stage, 1)
     assert len(fixed.calls) == 1
+
+
+def test_opencode_allows_more_time_for_solutions_only() -> None:
+    opener = FakeOpener(_ok_payload())
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "test-token", opener=opener)
+    for stage in ("analysis", "application", "critique"):
+        runner(prompt="JSON", stage=stage, attempt=1)
+    assert [call["timeout"] for call in opener.calls] == [90, 180, 180]
+
+    slow = FakeOpener(TimeoutError())
+    runner = triz_api_runner.ApiChatRunner("opencode_go", "test-token", opener=slow)
+    with pytest.raises(triz_pipeline.LLMTimeout, match="180 с"):
+        runner(prompt="JSON", stage="application", attempt=1)
+    assert len(slow.calls) == 1

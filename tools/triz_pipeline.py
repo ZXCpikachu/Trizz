@@ -237,6 +237,10 @@ class LLMError(PipelineError):
         self.returncode = returncode
 
 
+class LLMTimeout(LLMError):
+    """Провайдер не ответил в отведённое время. Повтор может списать токены дважды."""
+
+
 class ContextOverflowError(PipelineError, _BudgetContextOverflowError):
     """Переполнение контекста локальной модели с безопасной диагностикой."""
 
@@ -3459,6 +3463,7 @@ def _run_batched_stage(
                 "items": len(group_ids),
             }
         )
+        group_started = time.monotonic()
         try:
             initial_prompt = build_batch_prompt(group_ids)
             raw, elapsed = _run_stage_attempt(
@@ -3483,6 +3488,16 @@ def _run_batched_stage(
                 attempt=1,
             )
         except StageError as exc:
+            if (
+                allow_partial and (accepted or group_index < total_groups)
+                and isinstance(exc.__cause__, LLMTimeout)
+            ):
+                errors.append(str(exc))
+                elapsed_total += time.monotonic() - group_started
+                total_attempts += 1
+                batches += 1
+                index += 1
+                continue
             # Облачный лимит вывода: уменьшаем пакет до одного ID и повторяем,
             # не поднимая лимит выше заданного пользователем.
             if len(group_ids) > 1 and "ответ обрезан по лимиту токенов" in str(exc):
@@ -3535,14 +3550,24 @@ def _run_batched_stage(
                     "retries": len(missing),
                 }
             )
-            raw_retry, retry_elapsed = _run_stage_attempt(
-                stage=stage,
-                prompt=build_retry_prompt(item_id),
-                runner=runner,
-                run_dir=run_dir,
-                artifact_prefix=f"group-{group_index}-item-{retry_index}",
-                attempt=MAX_ITEM_ATTEMPTS,
-            )
+            retry_started = time.monotonic()
+            try:
+                raw_retry, retry_elapsed = _run_stage_attempt(
+                    stage=stage,
+                    prompt=build_retry_prompt(item_id),
+                    runner=runner,
+                    run_dir=run_dir,
+                    artifact_prefix=f"group-{group_index}-item-{retry_index}",
+                    attempt=MAX_ITEM_ATTEMPTS,
+                )
+            except StageError as exc:
+                if not (allow_partial and accepted and isinstance(exc.__cause__, LLMTimeout)):
+                    raise
+                errors.append(str(exc))
+                elapsed_total += time.monotonic() - retry_started
+                total_attempts += 1
+                max_item_attempts = MAX_ITEM_ATTEMPTS
+                break
             total_attempts += 1
             elapsed_total += retry_elapsed
             prompt_tokens_total += int(getattr(runner, "last_prompt_tokens", 0) or 0)

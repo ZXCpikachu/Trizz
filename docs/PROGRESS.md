@@ -995,3 +995,9 @@
 ### 24.12.2026 — Вопросы ИИ при первичном анализе
 
 В `tools/triz_pipeline.py` и `tools/triz_gui_worker.py` изменён первый раунд (ADR-025). В `tests/test_local_ai_*.py` и `tests/test_triz_application_batches.py` обновлены тестовые модели. Воспроизведён пропуск вопросов о засоре трубы, проверены исправление, задача о вентиляторе и идея без каталога. Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -rs tests/test_local_ai*.py tests/test_triz_application_batches.py` — 205 пройдено, 2 пропущено (Qwen и e5). Облачные вызовы имитировались. Graphify обновлён, SVG недоступен без matplotlib.
+
+### 24.12.2026 — Тайм-аут облачного анализа
+
+При подготовке и проверке решений время ожидания по умолчанию увеличено с 90 до 180 с. Зависший запрос повторно не отправляется. При частичном результате сохраняются успешные группы методов.
+
+Изменены `tools/triz_api_runner.py`, `tools/triz_pipeline.py`. Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_local_ai_providers.py tests/test_triz_application_batches.py tests/test_local_ai_question_filter.py` — 73 пройдено. Проверены тайм-ауты первого и последнего пакетов, одиночного повтора, явный лимит и отмена. Без реальных запросов к провайдерам. Graphify обновлён, экспорт SVG недоступен без matplotlib.

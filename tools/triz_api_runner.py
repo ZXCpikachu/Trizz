@@ -65,6 +65,7 @@ CLOUD_MIN_MAX_TOKENS: dict[str, int] = {
 }
 USER_AGENT = "TRIZ-DSS/0.1"
 DEFAULT_TIMEOUT = 90.0
+SOLUTION_TIMEOUT = 180.0
 CHECK_TIMEOUT = 20.0
 MAX_TIMEOUT = 300.0
 DEFAULT_NETWORK_RETRIES = 2
@@ -205,7 +206,7 @@ class ApiChatRunner:
         api_key: str,
         *,
         model: str | None = None,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: float | None = None,
         max_tokens: int | None = None,
         temperature: float = 0.2,
         work_root: Path | None = None,
@@ -222,6 +223,9 @@ class ApiChatRunner:
             raise ValueError("не задан ключ API")
         if not _KEY_FORMAT_RE.fullmatch(key):
             raise ValueError("некорректный формат ключа API")
+        self.solution_timeout = SOLUTION_TIMEOUT if timeout is None else float(timeout)
+        if timeout is None:
+            timeout = DEFAULT_TIMEOUT
         if not 0 < float(timeout) <= MAX_TIMEOUT:
             raise ValueError(f"тайм-аут должен быть в пределах (0, {MAX_TIMEOUT:g}] с")
         if (
@@ -338,7 +342,7 @@ class ApiChatRunner:
                         "Запрос к API остановлен пользователем"
                     )
                 if time.monotonic() >= deadline:
-                    raise triz_pipeline.LLMError(
+                    raise triz_pipeline.LLMTimeout(
                         f"{self.label}: превышен тайм-аут запроса ({timeout:g} с)."
                     )
 
@@ -390,6 +394,11 @@ class ApiChatRunner:
             if outcome[0] != "error":
                 break
             error = outcome[1]
+            reason = error.reason if isinstance(error, urllib.error.URLError) else error
+            if isinstance(reason, TimeoutError):
+                raise triz_pipeline.LLMTimeout(
+                    _network_error_message(self.label, timeout_value, reason)
+                )
             if (
                 retry_index >= retries
                 or not isinstance(error, BaseException)
@@ -460,10 +469,10 @@ class ApiChatRunner:
             raise triz_pipeline.LLMError(f"{label}: сервис вернул пустой ответ.")
         return content.strip()
 
-    def _request_chat(self, body: dict[str, Any]) -> dict[str, Any]:
+    def _request_chat(self, body: dict[str, Any], timeout: float) -> dict[str, Any]:
         """Отправить chat-запрос; при отказе сервиса от response_format повторить без него."""
         try:
-            return self._request_json(body)
+            return self._request_json(body, timeout=timeout)
         except triz_pipeline.LLMError as exc:
             text = str(exc)
             if "response_format" in body and (
@@ -472,7 +481,7 @@ class ApiChatRunner:
                 fallback = {
                     key: value for key, value in body.items() if key != "response_format"
                 }
-                return self._request_json(fallback)
+                return self._request_json(fallback, timeout=timeout)
             raise
 
     def __call__(self, prompt: str, stage: str, attempt: int) -> str:
@@ -481,7 +490,8 @@ class ApiChatRunner:
         max_tokens = self._max_tokens_for(stage)
         body = self._body(prompt, max_tokens)
         started = time.monotonic()
-        payload = self._request_chat(body)
+        timeout = self.solution_timeout if stage in {"application", "critique"} else self.timeout
+        payload = self._request_chat(body, timeout)
         try:
             answer = self._extract_content(payload, self.label)
         except _TruncatedResponse:
@@ -489,7 +499,7 @@ class ApiChatRunner:
                 raise
             max_tokens = max(5000, 2 * max_tokens)
             body["max_tokens"] = max_tokens
-            answer = self._extract_content(self._request_chat(body), self.label)
+            answer = self._extract_content(self._request_chat(body, timeout), self.label)
         elapsed = round(time.monotonic() - started, 3)
         self.calls.append(
             {
