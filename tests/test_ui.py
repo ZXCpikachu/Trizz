@@ -563,6 +563,9 @@ def test_pipe_example_human_questions_and_compact_deterministic_candidates(qtbot
     text = window.output.toPlainText()
     assert "Краткие инженерные решения" in text
     assert "Кандидаты из единого каталога знаний" in text
+    assert "Решений по правилам" in text
+    assert "Кандидатов в каталоге" in text
+    assert "Кандидатов: 5" in window.statusBar().currentMessage()
     assert "Тепловая метка" in text
     assert "Направленное время прохождения ультразвука" in text
     assert "Условно применимо" in text

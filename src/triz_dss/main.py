@@ -2384,13 +2384,21 @@ class MainWindow(QMainWindow):
             if key in self.solution_measurements or key in self.confirmations:
                 self.solution_choices[key] = result.titles.get(key, key)
         self.evaluate_button.setEnabled(bool(self.solution_choices))
-        self.notice.setText(
-            f"Решений: {len(result.recommendations)}   •   Оценено приёмов: {len(result.assessments)}"
+        candidates = (
+            self.last_deterministic_analysis.candidates
+            if self.last_deterministic_analysis is not None
+            else ()
         )
-        self._set_status(
-            f"Решений: {len(result.recommendations)} · "
-            f"Оценено приёмов: {len(result.assessments)}"
-        )
+        fallback_candidates = () if result.recommendations else candidates
+        notice = f"Решений: {len(result.recommendations)}"
+        status = f"Решений: {len(result.recommendations)}"
+        if fallback_candidates:
+            notice += f"   •   Кандидатов: {len(fallback_candidates)}"
+            status += f" · Кандидатов: {len(fallback_candidates)}"
+        notice += f"   •   Оценено приёмов: {len(result.assessments)}"
+        status += f" · Оценено приёмов: {len(result.assessments)}"
+        self.notice.setText(notice)
+        self._set_status(status)
         self.table.setRowCount(len(result.assessments))
         for row, item_score in enumerate(result.assessments):
             primary = (item_score.evidence.get("matrix") == 1.0
@@ -2440,17 +2448,34 @@ class MainWindow(QMainWindow):
             "Расчёт завершён с замечаниями" if self.unknown_context else "Расчёт завершён"
         )
         goal_text = result.context.get("goal") or "не указана"
-        parts.append(
-            f'<table width="100%" cellspacing="0" cellpadding="10" '
-            f'style="background-color:{c["surface_alt"]}; '
-            f'border:1px solid {c["border"]}; margin-bottom:12px;"><tr>'
-            f'<td><b>Цель задачи</b><br>{escape(str(goal_text))}</td>'
-            f'<td><b>Статус расчёта</b><br>{analysis_status}</td>'
-            f'<td><b>Найдено решений</b><br>{len(result.recommendations)}</td></tr><tr>'
-            f'<td><b>Применимо</b><br>{applicable_count}</td>'
-            f'<td><b>Условно применимо</b><br>{conditional_count}</td>'
-            f'<td><b>Неприменимо / исключено</b><br>{excluded_count}</td></tr></table>'
-        )
+        if fallback_candidates:
+            conditional_candidates = sum(
+                1 for item in fallback_candidates if item.status == "conditional"
+            )
+            reference_candidates = len(fallback_candidates) - conditional_candidates
+            parts.append(
+                f'<table width="100%" cellspacing="0" cellpadding="10" '
+                f'style="background-color:{c["surface_alt"]}; '
+                f'border:1px solid {c["border"]}; margin-bottom:12px;"><tr>'
+                f'<td><b>Цель задачи</b><br>{escape(str(goal_text))}</td>'
+                f'<td><b>Статус расчёта</b><br>{analysis_status}</td>'
+                f'<td><b>Решений по правилам</b><br>{len(result.recommendations)}</td></tr><tr>'
+                f'<td><b>Кандидатов в каталоге</b><br>{len(fallback_candidates)}</td>'
+                f'<td><b>Условно применимо</b><br>{conditional_candidates}</td>'
+                f'<td><b>Гипотез / справочных</b><br>{reference_candidates}</td></tr></table>'
+            )
+        else:
+            parts.append(
+                f'<table width="100%" cellspacing="0" cellpadding="10" '
+                f'style="background-color:{c["surface_alt"]}; '
+                f'border:1px solid {c["border"]}; margin-bottom:12px;"><tr>'
+                f'<td><b>Цель задачи</b><br>{escape(str(goal_text))}</td>'
+                f'<td><b>Статус расчёта</b><br>{analysis_status}</td>'
+                f'<td><b>Найдено решений</b><br>{len(result.recommendations)}</td></tr><tr>'
+                f'<td><b>Применимо</b><br>{applicable_count}</td>'
+                f'<td><b>Условно применимо</b><br>{conditional_count}</td>'
+                f'<td><b>Неприменимо / исключено</b><br>{excluded_count}</td></tr></table>'
+            )
         if self.unknown_context:
             parts.append(
                 f'<p style="background-color:{c["yellow_soft"]}; color:{c["yellow"]}; '
