@@ -300,8 +300,12 @@ class CloudFakeBackend(QObject):
         ok: bool,
         message: str,
         models: list[ModelInfo] | None = None,
+        finish: bool = True,
     ) -> None:
-        self.busy = False
+        # finish=False воспроизводит реальный QProcess: ModelsMessage уже пришла,
+        # а worker ещё завершается и backend остаётся busy.
+        if finish:
+            self.busy = False
         provider = self.model_requests[-1][1]["provider"]
         self.models_listed.emit(
             ModelsMessage(
@@ -312,7 +316,8 @@ class CloudFakeBackend(QObject):
                 models=models or [],
             )
         )
-        self.finished.emit()
+        if finish:
+            self.finished.emit()
 
     def emit_check(self, request_id: str, *, ok: bool, message: str) -> None:
         self.busy = False
@@ -668,6 +673,48 @@ def test_gui_loads_models_selects_persists_and_passes_to_requests(
     qtbot.waitUntil(lambda: reopened.model_combo.findData("glm-5.3") >= 0, timeout=5000)
     assert reopened._current_model() == "glm-5.3"
     reopened.shutdown()
+
+
+def test_analysis_click_while_model_list_finishes_starts_cloud_after(
+    qtbot: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("OPENCODE_GO_API_KEY", raising=False)
+    monkeypatch.delenv("DEEPSEEK_API_KEY", raising=False)
+    backend = CloudFakeBackend()
+    tab = LocalAITab(lambda: TASK, backend=backend)
+    qtbot.addWidget(tab)
+    tab.show()
+    _select_provider(tab, LLMProvider.opencode_go)
+    secret = "SECRET_PENDING_MODELS_KEY"
+    tab.api_key_edit.setText(secret)
+    tab.load_models_button.click()
+    assert len(backend.model_requests) == 1
+    request_id, _kwargs = backend.model_requests[0]
+    backend.emit_models(
+        request_id,
+        ok=True,
+        message="Доступно моделей: 1.",
+        models=[ModelInfo(id="deepseek-v4.1-flash", name="DeepSeek V4.1 Flash 1214")],
+        finish=False,
+    )
+    assert not tab._listing_models
+    assert tab._models_in_progress and backend.busy
+
+    tab.start_analysis()
+    assert not backend.starts
+    assert tab._pending_analysis
+    assert "анализ запустится автоматически" in tab.notice.text().lower()
+    assert backend.cancel_calls == 1
+
+    backend.busy = False
+    backend.finished.emit()
+    qtbot.waitUntil(lambda: len(backend.starts) == 1, timeout=5000)
+    assert tab._running and not tab._pending_analysis
+    assert backend.starts[0][2]["provider"] is LLMProvider.opencode_go
+    assert backend.starts[0][2]["api_key"] == secret
+    assert backend.starts[0][2]["model"] == "deepseek-v4.1-flash"
+    assert secret not in tab.notice.text()
+    tab.shutdown()
 
 
 def test_gui_models_error_does_not_leak_key_or_break_default(

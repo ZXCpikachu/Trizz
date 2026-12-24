@@ -370,6 +370,8 @@ class LocalAITab(QWidget):
         self._check_request_id: str | None = None
         self._listing_models = False
         self._models_request_id: str | None = None
+        self._models_in_progress = False
+        self._pending_analysis = False
         self._model_options: dict[LLMProvider, list[dict[str, str]]] = {}
         self._status = RuntimeStatus(available=False, message="Проверка компонентов…")
         self._current_result: LocalAIResult | None = None
@@ -983,6 +985,7 @@ class LocalAITab(QWidget):
         request_id = uuid.uuid4().hex
         self._listing_models = True
         self._models_request_id = request_id
+        self._models_in_progress = True
         self.model_hint.setText("Загрузка списка доступных моделей…")
         self._update_controls()
         try:
@@ -990,6 +993,7 @@ class LocalAITab(QWidget):
         except Exception as exc:  # noqa: BLE001 — ошибка показывается понятно
             self._listing_models = False
             self._models_request_id = None
+            self._models_in_progress = False
             self.model_hint.setText(f"Не удалось запустить загрузку моделей: {exc}")
             self._update_controls()
 
@@ -1146,6 +1150,7 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._listing_models = False
         self._models_request_id = None
+        self._pending_analysis = False
         self._clear_clarification_ui()
         self._clear_result_ui()
         self._key_provider = new_provider
@@ -1338,6 +1343,7 @@ class LocalAITab(QWidget):
     def task_changed(self) -> None:
         """Задача изменена: отменить запуск и сбросить результаты/подтверждения."""
         self._generation += 1
+        self._pending_analysis = False
         was_active = self._running or self._checking
         if was_active:
             try:
@@ -1368,6 +1374,7 @@ class LocalAITab(QWidget):
     def suspend(self) -> None:
         """Изолировать режим: отменить активный запуск и исключить поздние события."""
         self._generation += 1
+        self._pending_analysis = False
         self._request_id = None
         self._request_generation = -1
         self._awaiting_answers = False
@@ -1420,6 +1427,7 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._listing_models = False
         self._models_request_id = None
+        self._pending_analysis = False
         self._request_id = None
 
     # ------------------------------------------------------------------ start/cancel
@@ -1440,12 +1448,31 @@ class LocalAITab(QWidget):
         return edits
 
     def start_analysis(self) -> None:
+        if self._running or self._checking:
+            self.notice.setText("Запрос уже выполняется; параллельный запуск запрещён.")
+            return
         if (
-            self._running
-            or self._checking
-            or self._listing_models
-            or bool(getattr(self.backend, "busy", False))
+            self._listing_models
+            or self._models_in_progress
+            or (
+                self._models_request_id is not None
+                and bool(getattr(self.backend, "busy", False))
+            )
         ):
+            # Автозагрузка списка моделей при старте не должна проглатывать явный
+            # запуск анализа: отменяем список и запускаем анализ после остановки worker.
+            self._pending_analysis = True
+            self._listing_models = False
+            self._models_request_id = None
+            self.notice.setText(
+                "Загрузка списка моделей завершается; анализ запустится автоматически."
+            )
+            try:
+                self.backend.cancel()
+            except Exception:  # noqa: BLE001, S110 — отмена списка не должна ломать запуск
+                pass
+            return
+        if bool(getattr(self.backend, "busy", False)):
             self.notice.setText("Запрос уже выполняется; параллельный запуск запрещён.")
             return
         provider = self._provider()
@@ -2021,6 +2048,13 @@ class LocalAITab(QWidget):
         self._update_progress_steps("отменено")
         self._update_controls()
 
+    def _start_pending_analysis(self) -> None:
+        """Запустить анализ, отложенный на время загрузки списка моделей."""
+        if not self._pending_analysis:
+            return
+        self._pending_analysis = False
+        self.start_analysis()
+
     def _on_finished(self) -> None:
         self._running = False
         self._awaiting_answers = False
@@ -2030,12 +2064,15 @@ class LocalAITab(QWidget):
         self._check_request_id = None
         self._listing_models = False
         self._models_request_id = None
+        self._models_in_progress = False
         self._request_id = None
         self._request_generation = -1
         self._clarification = None
         self.clarification_box.hide()
         self._refresh_availability()
         self._update_controls()
+        if self._pending_analysis:
+            QTimer.singleShot(0, self._start_pending_analysis)
 
     # ------------------------------------------------------------------ state reset
     def _reset_all_state(self) -> None:
