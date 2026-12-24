@@ -549,6 +549,32 @@ def _all_met_raw(
     return {"requirement_checks": checks, "step_checks": step_checks, "rationale": {}}
 
 
+def test_catalog_risk_denial_is_evidence_only_for_the_exact_risk() -> None:
+    context = _simple_context()
+    context.requirements[1] = context.requirements[1].model_copy(update={
+        "origin": RequirementOrigin.catalog_contraindication,
+        "text": "Газовые пробки искажают сигнал.",
+    })
+    denial = EvidenceRecord(
+        id="EV-003", source=EvidenceSource.user_answer, authoritative=True,
+        text="Вопрос: Газовые пробки искажают сигнал?; ответ: Нет",
+        polarity=AnswerPolarity.denies, ref="answer_2",
+    )
+    context.evidence.append(denial)
+    raw = _all_met_raw(context, {"REQ-002": {"evidence_ids": ["EV-003"]}})
+    assert resolve_feasibility_audit(context, raw, verdict="supported").status is FeasibilityStatus.applicable
+    for question in ("Газовые пробки не искажают сигнал?", "Есть помехи от насоса?"):
+        context.evidence[-1] = denial.model_copy(update={"text": f"Вопрос: {question}; ответ: Нет"})
+        audit = resolve_feasibility_audit(context, raw, verdict="supported")
+        assert audit.status is FeasibilityStatus.conditional
+    context.evidence[-1] = denial
+    context.evidence.append(denial.model_copy(update={
+        "id": "EV-004", "polarity": AnswerPolarity.supports,
+        "text": "Вопрос: Газовые пробки искажают сигнал?; ответ: Да",
+    }))
+    assert resolve_feasibility_audit(context, raw, verdict="supported").status is not FeasibilityStatus.applicable
+
+
 def test_false_missing_evidence_and_incomplete_audit_become_unknown() -> None:
     context = _simple_context()
     cases: list[dict[str, Any]] = []
@@ -731,6 +757,24 @@ def _full_scores(ids: list[str], value: float) -> dict[str, dict[str, float]]:
     return {method_id: {criterion: value for criterion in CRITERIA} for method_id in ids}
 
 
+def test_score_threshold_is_inclusive_and_never_overrides_exclusions() -> None:
+    method = _methods_for_rating()[-1]
+    scores = _full_scores([method.id], 0.75)
+    scores[method.id].update(resources=0.25, complexity=0.25, risks=0.25)
+    for goal, promoted in [(0.74, False), (0.75, True), (0.76, True)]:
+        scores[method.id]["goal"] = goal
+        row = build_method_ratings([method], {}, scores)[0]
+        assert row.applicable_by_score is promoted
+        expected = FeasibilityStatus.applicable if promoted else FeasibilityStatus.conditional
+        assert row.feasibility_status is expected
+        assert determine_winner([row])[0] is None
+    assert method.feasibility.status is FeasibilityStatus.conditional
+    denied = build_method_ratings([method], {method.id: ConstraintStatus.violated}, scores)[0]
+    assert denied.status is RecommendationStatus.excluded and not denied.applicable_by_score
+    red = method.model_copy(update={"verdict": "not_applicable"})
+    assert build_method_ratings([red], {}, scores)[0].status is RecommendationStatus.excluded
+
+
 def test_rating_puts_red_out_yellow_separate_and_winner_only_green() -> None:
     methods = _methods_for_rating()
     red = methods[0].model_copy(
@@ -764,7 +808,7 @@ def test_rating_puts_red_out_yellow_separate_and_winner_only_green() -> None:
     # При равных баллах победитель не определяется из-за равенства.
     winner, winner_text = determine_winner(rows)
     assert winner is None and "равные баллы" in winner_text
-    # Даже максимальный балл жёлтого/красного не даёт победы.
+    # Максимальная оценка каждого поля даёт 85 баллов с учётом затрат.
     scores["PH-002"] = {key: 1.0 for key in scores["PH-002"]}
     scores["PH-003"] = {key: 1.0 for key in scores["PH-003"]}
     scores["IDEA-001"] = {key: 0.9 for key in scores["IDEA-001"]}

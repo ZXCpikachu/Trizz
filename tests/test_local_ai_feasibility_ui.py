@@ -135,6 +135,37 @@ def _card_text(tab: Any, method_id: str) -> str:
     return "\n".join([*labels, *titles])
 
 
+def test_initial_score_promotes_conditional_card_and_tracks_edits(qtbot: Any) -> None:
+    from test_local_ai_gui import FakeBackend
+
+    from triz_dss.application.local_ai import PreliminaryEstimate
+    from triz_dss.ui.local_ai import LocalAITab
+
+    result = _result_with_three_statuses()
+    values = {k: 0.75 for k in CRITERIA}
+    values.update(resources=0.25, complexity=0.25, risks=0.25)
+    result.methods[1] = result.methods[1].model_copy(update={
+        "preliminary_scores": {k: PreliminaryEstimate(value=v) for k, v in values.items()}
+    })
+    backend = FakeBackend()
+    backend.auto_clarify = False
+    tab = LocalAITab(lambda: TASK, backend=backend)
+    qtbot.addWidget(tab)
+    tab.start_analysis()
+    backend.emit_result(backend.started[-1][0], result)
+    assert tab._status_badges["PH-002"].property("state") == "green"
+    assert tab._feasibility_headers["PH-002"].text() == "Применимо"
+    assert "по баллу" in tab._feasibility_reasons["PH-002"].text()
+    assert tab.summary_values["applicable"].text() == "2"
+    assert tab.summary_values["conditional"].text() == "0"
+    tab._criteria_spins["PH-002"]["goal"].setValue(0.74)
+    assert tab._status_badges["PH-002"].property("state") == "yellow"
+    assert tab.summary_values["conditional"].text() == "1"
+    tab._criteria_spins["PH-002"]["goal"].setValue(0.75)
+    tab._constraint_combos["PH-002"].setCurrentIndex(2)
+    assert tab._feasibility_headers["PH-002"].text() == "Неприменимо"
+
+
 def test_ui_headers_colors_evidence_rejected_and_manual_override(qtbot: Any) -> None:
     from test_local_ai_gui import FakeBackend
 
@@ -201,7 +232,7 @@ def test_ui_headers_colors_evidence_rejected_and_manual_override(qtbot: Any) -> 
     assert "IDEA-001" not in tab.result_warning.text()
 
     # Оценки заданы, чтобы проверить победителя и отсутствие победы у жёлтого.
-    for method_id, value in (("PH-001", 0.9), ("PH-002", 1.0), ("IDEA-001", 1.0)):
+    for method_id, value in (("PH-001", 0.9), ("PH-002", 0.7), ("IDEA-001", 1.0)):
         for criterion in CRITERIA:
             tab._criteria_spins[method_id][criterion].setValue(value)
     tab._constraint_combos["PH-001"].setCurrentIndex(1)  # соблюдены

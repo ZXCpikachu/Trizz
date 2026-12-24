@@ -399,6 +399,7 @@ class LocalAITab(QWidget):
         self._round_index = 0
         self._round_answers: dict[tuple[str, str], str] = {}
         self._answer_history: list[str] = []
+        self._initial_answers: list[AnswerItem] = []
         self._confirmed_checks: dict[str, list[QCheckBox]] = {}
         self._confirmed_labels: dict[str, QLabel] = {}
         self._constraint_combos: dict[str, QComboBox] = {}
@@ -2146,6 +2147,9 @@ class LocalAITab(QWidget):
         self._awaiting_answers = False
         if answer_lines:
             self._answer_history.extend(answer_lines)
+            self._initial_answers.extend(
+                item for group in groups for item in group.answers if item.answer
+            )
         self._clear_rendered_questions()
         self.clarification_box.hide()
         self._update_controls()
@@ -2174,7 +2178,9 @@ class LocalAITab(QWidget):
                 "Результат устарел: текст задачи изменился во время анализа. Повторите запуск."
             )
             return
+        answers = self._initial_answers
         self._reset_all_state()
+        self._initial_answers = answers
         self._clarification_closed = True
         self._current_result = result
         if self.task_card_handler is not None:
@@ -2194,12 +2200,8 @@ class LocalAITab(QWidget):
             for method in result.methods
             if method.feasibility is not None
         ]
-        has_applicable = any(
-            audit.status is FeasibilityStatus.applicable for audit in audits
-        )
-        has_conditional = any(
-            audit.status is FeasibilityStatus.conditional for audit in audits
-        )
+        has_applicable = any(self._row_group(row) == "green" for row in self._comparison_rows)
+        has_conditional = any(self._row_group(row) == "yellow" for row in self._comparison_rows)
         if result.selection_fallback:
             self.stage_label.setText(
                 "Анализ завершён с предупреждением: использован предыдущий выбор "
@@ -2336,6 +2338,7 @@ class LocalAITab(QWidget):
         self._answer_choices = []
         self._round_answers = {}
         self._answer_history = []
+        self._initial_answers = []
         self._round_index = 0
         self._last_clarification_round = 0
         self._submitting_round = False
@@ -2574,7 +2577,7 @@ class LocalAITab(QWidget):
             reason_label = _plain_label(
                 _strip_model_ids(f"Главная причина: {method.feasibility.main_reason}")
             )
-            details_layout.addWidget(reason_label)
+            layout.insertWidget(layout.indexOf(brief), reason_label)
             self._feasibility_reasons[method.id] = reason_label
 
         solution_layout.addWidget(
@@ -2959,6 +2962,8 @@ class LocalAITab(QWidget):
         self._recompute_rating()
 
     def _row_group(self, row: MethodRating) -> str:
+        if row.applicable_by_score:
+            return "green"
         if (
             row.status is RecommendationStatus.excluded
             or row.feasibility_status is FeasibilityStatus.not_applicable
@@ -2991,6 +2996,9 @@ class LocalAITab(QWidget):
         ):
             status = FeasibilityStatus.not_applicable
             reason = method.feasibility.main_reason
+        elif row.applicable_by_score:
+            status = FeasibilityStatus.applicable
+            reason = row.recommendation
         elif (
             method.feasibility.status is FeasibilityStatus.conditional
             or method.verdict == "conditional"
@@ -3200,7 +3208,11 @@ class LocalAITab(QWidget):
             f"Отклонено/неприменимо: {red}" if red else "Все варианты в сравнении"
         )
         self.summary_values["applicable"].setText(str(green))
-        self.summary_notes["applicable"].setText("Проверены ограничения" if green else "Нет применимых")
+        by_score = sum(row.applicable_by_score for row in rows)
+        self.summary_notes["applicable"].setText(
+            f"Из них по баллу: {by_score}" if by_score else
+            "Проверены ограничения" if green else "Нет применимых"
+        )
         self.summary_values["conditional"].setText(str(yellow))
         self.summary_notes["conditional"].setText(
             "Требуют уточнения условий" if yellow else "Нет условных"
@@ -3339,7 +3351,7 @@ class LocalAITab(QWidget):
             score_text = f"{row.rating.score:.1f}"
             if not row.complete:
                 score_text += " (неполный)"
-        status = _STATUS_TITLES[row.status]
+        status = "по баллу" if row.applicable_by_score else _STATUS_TITLES[row.status]
         return (
             f"{row.name} — балл {score_text} из 100; "
             f"полнота {row.rating.completeness * 100:.0f}%; "

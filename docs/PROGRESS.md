@@ -976,3 +976,8 @@
 
 - В `src/triz_dss/style.py` текст полосы загрузки стал тёмным и полужирным, заливка светлее. Контраст с заливкой 7,31 к 1, с фоном 12,54 к 1.
 - Linux Qt offscreen, визуально проверены значения 0–5, включая границу заливки внутри текста. `pytest -q tests/test_ui_redesign.py` — 13 прошли. Реальный рабочий стол и Windows не проверялись.
+
+### 24.12.2026 — Оценка применимости от 75 баллов
+
+- В `application/local_ai.py` и `ui/local_ai.py` синхронизированы карточки, сортировка и сводка (§19.2, ADR-025). В рабочей копии уточнения учитывают основной опрос и сохраняют возможность дальнейшей проверки. В `application/feasibility.py` прямое отрицание конкретного риска учитывается при отсутствии противоречий.
+- Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q` по 10 связанным модулям, включая `test_local_ai_feasibility_ui.py`, `test_triz_feasibility_audit.py` и локальный `test_local_ai_method_recheck.py` — 124 пройдено. Реальные модели и Windows не проверялись. Graphify обновлён, экспорт SVG недоступен без matplotlib.

@@ -61,6 +61,7 @@ PROVIDER_DEFAULT_MODELS: dict[LLMProvider, str] = {
 }
 MODEL_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,199}$")
 
+APPLICABILITY_THRESHOLD = 75.0
 CRITERIA: tuple[str, ...] = tuple(DEFAULT_WEIGHTS)
 CRITERIA_LABELS: dict[str, str] = {
     "goal": "Соответствие цели",
@@ -1015,6 +1016,8 @@ def build_answer_summary(
         if audit is None:
             pending = True
             continue
+        if row.applicable_by_score:
+            return f"{method.name} — {explain_audit_refs(method, row.recommendation)}"
         if row.status is RecommendationStatus.conditional:
             reason = (
                 audit.main_reason
@@ -1068,6 +1071,13 @@ def build_answer_summary(
         return "Все представленные варианты отклонены.\n" + "\n".join(rejected)
     return "Проверенных вариантов пока нет."
 
+    @property
+    def applicable_by_score(self) -> bool:
+        return (
+            self.status is RecommendationStatus.conditional
+            and self.feasibility_status is FeasibilityStatus.applicable
+        )
+
 
 def build_method_ratings(
     methods: Sequence[MethodResult],
@@ -1088,6 +1098,21 @@ def build_method_ratings(
             criteria_scores[criterion] = None if value is None else float(value)
         rating = rank(criteria_scores, DEFAULT_WEIGHTS)
         complete = all(criteria_scores[name] is not None for name in CRITERIA)
+        feasibility = method.feasibility.status if method.feasibility else None
+        # Балл определяет группу в интерфейсе, но не подменяет аудит и допуск к победе.
+        if status is RecommendationStatus.conditional:
+            feasibility = FeasibilityStatus.conditional
+            if rating.score is not None and round(rating.score, 6) >= APPLICABILITY_THRESHOLD:
+                feasibility = FeasibilityStatus.applicable
+                reason = (
+                    method.feasibility.main_reason
+                    if method.feasibility and method.feasibility.status is FeasibilityStatus.conditional
+                    else method.critique
+                )
+                recommendation = (
+                    f"Применимо по баллу ({rating.score:.1f} из 100). "
+                    f"Требуется проверка условий. {reason}"
+                )
         rows.append(
             MethodRating(
                 method_id=method.id,
@@ -1097,9 +1122,7 @@ def build_method_ratings(
                 recommendation=recommendation,
                 complete=complete,
                 origin=method.origin,
-                feasibility_status=(
-                    method.feasibility.status if method.feasibility is not None else None
-                ),
+                feasibility_status=feasibility,
             )
         )
     return sort_method_ratings(rows)
@@ -1114,6 +1137,8 @@ _STATUS_ORDER = {
 
 
 def _rating_group(row: MethodRating) -> int:
+    if row.applicable_by_score:
+        return 0
     if row.feasibility_status is None:
         if row.status is RecommendationStatus.recommended:
             return 0

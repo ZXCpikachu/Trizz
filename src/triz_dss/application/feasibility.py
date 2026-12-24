@@ -1042,6 +1042,19 @@ def resolve_feasibility_audit(
         if req_status is RequirementStatus.met:
             if not explanation:
                 req_status = RequirementStatus.unknown
+            elif req.origin is RequirementOrigin.catalog_contraindication:
+                # Отрицание снимает только тот риск, о котором прямо спрашивали.
+                denied = any(
+                    ev.authoritative
+                    and ev.source is EvidenceSource.user_answer
+                    and ev.polarity is AnswerPolarity.denies
+                    and ev.text.partition("; ответ:")[0].removeprefix("Вопрос: ").casefold().strip(" .?!")
+                    == req.text.casefold().strip(" .?!")
+                    for ev in valid_ev
+                )
+                if not denied or any(_confirmed_risk(req.text, ev) for ev in context.evidence):
+                    req_status = RequirementStatus.unknown
+                    explanation = "Нет однозначного подтверждения отсутствия этого фактора."
             else:
                 authoritative_support = any(
                     ev.authoritative
@@ -1079,22 +1092,6 @@ def resolve_feasibility_audit(
             if not (confirmed or confirmed_prohibition):
                 req_status = RequirementStatus.unknown
                 explanation = "Нарушение не подтверждено исходными данными или ответами."
-        if (
-            req.origin is RequirementOrigin.catalog_contraindication
-            and req_status is RequirementStatus.met
-            and not any(
-                ev.authoritative
-                and ev.polarity is AnswerPolarity.denies
-                and _same_condition(
-                    req.text,
-                    ev.text.partition("; ответ:")[0].removeprefix("Вопрос: "),
-                )
-                for ev in valid_ev
-            )
-        ):
-            # Сама ссылка на шаг не доказывает отсутствие внешнего фактора.
-            req_status = RequirementStatus.unknown
-            explanation = "Нет подтверждения отсутствия этого фактора."
         checks.append(
             base_req.model_copy(
                 update={
