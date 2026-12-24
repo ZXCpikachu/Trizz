@@ -1879,11 +1879,12 @@ def _parse_critique_fields(
         item.get("verification"), f"{where}.verification", errors, min_items=1
     )
     extra = {}
-    if rescore:
+    if rescore or item.get("preliminary_estimates"):
         raw = item.get("preliminary_estimates")
         estimates = _validate_preliminary_scores(raw, f"{where}.preliminary_estimates", errors)
-        if set(estimates) != set(ESTIMATE_CRITERIA) or any(
-            "value" not in raw[key] for key in estimates
+        if rescore and (
+            set(estimates) != set(ESTIMATE_CRITERIA)
+            or any("value" not in raw[key] for key in estimates)
         ):
             errors.append(f"{where}.preliminary_estimates: нужны все 8 оценок с value и rationale")
         extra["preliminary_scores"] = estimates
@@ -2354,7 +2355,7 @@ def build_application_prompt(
 - Если ответ «Нет» опровергает условие или делает шаг несовместимым, исключи или адаптируй шаг и отрази это в steps, hypotheses или data_gaps; не переноси опровергнутое в confirmed; покажи влияние ответов.
 - В первом шаге проверь неизвестную предпосылку, далее — действие и наблюдаемый эффект; известный запрет не проси подтвердить повторно.
 
-Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность; названия карточек не добавляй.
+Числовые оценки дай только в preliminary_estimates. Оцени соответствие цели и принципу по описанию решения. Не выдумывай результаты измерений и итоговый балл; названия карточек не добавляй.
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
@@ -2404,7 +2405,7 @@ def build_application_retry_prompt(
 - Объясни, как соблюдены запреты; не считай неизвестные свойства/доступ/контакт подтверждёнными (внешние электроды или датчики на поверхности не доказывают контакт с рабочей средой или доступ внутрь); недоказанное — в hypotheses/data_gaps/limitations/risks.
 - Если ответ «Нет» опровергает условие, адаптируй шаг или исключи его и отрази влияние ответов.
 
-Не выдумывай числовые оценки, баллы, проценты, вероятности и уверенность. Названия карточки не добавляй. ID бери только "{item_id}".
+Числовые оценки дай только в preliminary_estimates. Оцени соответствие цели и принципу по описанию решения. Не выдумывай результаты измерений и итоговый балл. Названия карточки не добавляй. ID бери только "{item_id}".
 
 {ANSWER_SEMANTICS_RULES}{fallback_note}
 
@@ -2550,7 +2551,8 @@ def _critique_score_rules(rescore: bool) -> str:
     return (
         "Заново оцени этот же метод с учётом всех ответов пользователя и аудита. "
         "В preliminary_estimates обязательны все 8 критериев. Для каждого value от 0 до 1 "
-        "или null при нехватке данных и краткое обоснование rationale по фактам. "
+        "и краткое обоснование rationale по фактам. Оцени соответствие цели и принципу "
+        "по описанию решения. null допустим только для действительно неизвестного критерия. "
         "Чем выше goal, constraints, principle, feasibility, effectiveness, тем лучше. "
         "Для resources, complexity, risks оцени затраты, сложность и риск напрямую "
         "(1 — максимум). Не инвертируй их и не вычисляй итоговый балл."
@@ -3670,6 +3672,25 @@ def _build_feasibility_contexts(
     return contexts
 
 
+def _pending_method_questions(audit: Mapping[str, Any]) -> list[str]:
+    """Уточнять только неизвестные условия самого метода из последнего аудита."""
+    questions = []
+    for check in audit.get("requirements", []):
+        if check["status"] != "unknown" or check["origin"] not in {
+            "catalog_condition", "catalog_contraindication", "model_prerequisite",
+        }:
+            continue
+        text = check["text"].rstrip(" .?")
+        actions = re.fullmatch(
+            r"Есть возможность (\w+ть .+?) и (\w+ть .+)", text, re.IGNORECASE
+        )
+        if actions:
+            questions.extend(f"Есть ли возможность {action}?" for action in actions.groups())
+        else:
+            questions.append(text + "?")
+    return questions
+
+
 def run_critique_stage(
     effective_task: str,
     analysis: dict[str, Any],
@@ -3724,6 +3745,15 @@ def run_critique_stage(
     local_compact = bool(getattr(runner, "local_context_limited", False))
     critique_batch_size = 1 if local_compact else CRITIQUE_BATCH_SIZE
 
+    # Если применение не дало ни одного числа, запросить оценки при аудите.
+    unscored = {
+        item["id"] for item in applications["applications"]
+        if not any(
+            estimate.get("value") is not None
+            for estimate in (item.get("preliminary_estimates") or {}).values()
+        )
+    }
+
     def local_prompt(item_id: str, *, retry: bool) -> str:
         levels = [1] if retry else [0, 1]
         preflight = getattr(runner, "preflight_prompt", None)
@@ -3740,7 +3770,7 @@ def run_critique_stage(
                 item_id,
                 feasibility_context=contexts.get(item_id),
                 selection_fallback=selection_fallback,
-                rescore=rescore,
+                rescore=rescore or item_id in unscored,
                 level=level,
                 retry=retry,
             )
@@ -3784,7 +3814,7 @@ def run_critique_stage(
             _filter_selection(selection, group_ids),
             _filter_applications(applications, group_ids),
             selection_fallback=selection_fallback,
-            rescore=rescore,
+            rescore=rescore or not unscored.isdisjoint(group_ids),
             feasibility_contexts=group_contexts,
         )
 
@@ -3799,7 +3829,7 @@ def run_critique_stage(
             _filter_applications(applications, [item_id]),
             item_id,
             selection_fallback=selection_fallback,
-            rescore=rescore,
+            rescore=rescore or item_id in unscored,
             feasibility_context=contexts.get(item_id),
         )
 

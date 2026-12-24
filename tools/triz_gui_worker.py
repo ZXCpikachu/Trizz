@@ -1742,7 +1742,11 @@ class WorkerSession:
                 "card_checks": [],
             }
             preliminary: dict[str, PreliminaryEstimate] = {}
-            for criterion, estimate in (app.get("preliminary_estimates") or {}).items():
+            estimates = dict(app.get("preliminary_estimates") or {})
+            for key, value in crit.get("preliminary_scores", {}).items():
+                if estimates.get(key, {}).get("value") is None:
+                    estimates[key] = value
+            for criterion, estimate in estimates.items():
                 if criterion not in CRITERIA or not isinstance(estimate, dict):
                     continue
                 preliminary[criterion] = PreliminaryEstimate(

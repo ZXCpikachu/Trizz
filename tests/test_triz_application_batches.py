@@ -1156,3 +1156,26 @@ def test_application_reports_normalized_triz_principles() -> None:
         {"selected": [{"id": "PH-001", "reason": "Подходит.", "questions": []}]},
     )
     assert "triz_principles" in prompt and "Дробление" in prompt
+
+
+def test_worker_recovers_missing_application_estimates_during_audit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def critique(prompt: str, ids: list[str], attempt: int) -> dict[str, Any]:
+        assert "В preliminary_estimates обязательны все 8" in prompt
+        scores = {
+            key: {"value": 0.6, "rationale": "По описанию метода"}
+            for key in triz_pipeline.ESTIMATE_CRITERIA
+        }
+        return {"critiques": [_crit_item(cid, preliminary_estimates=scores) for cid in ids]}
+
+    runner = WorkerBatchRunner(
+        app_handler=lambda prompt, ids, attempt: {
+            "applications": [_app_item(cid, preliminary_estimates={}) for cid in ids]
+        },
+        crit_handler=critique,
+    )
+    _, result = _run_worker(tmp_path, monkeypatch, runner)
+    assert result is not None
+    assert len(result.methods[0].preliminary_scores) == 8
+    assert result.methods[0].preliminary_scores["goal"].value == 0.6
