@@ -59,6 +59,7 @@ from triz_context_budget import (
 )
 from triz_context_budget import ContextOverflowError as _BudgetContextOverflowError
 
+from triz_dss.application.clarification import is_design_detail, parameter_key
 from triz_dss.application.context_manager import (
     ContextManager,
     ContextOperation,
@@ -70,6 +71,8 @@ from triz_dss.application.feasibility import (
     build_feasibility_context,
     resolve_feasibility_audit,
 )
+
+from triz_dss.engine.task_model import extract_explicit_facts
 
 DEFAULT_LLAMA_CLI = (
     PROJECT_ROOT / ".local-ai" / "llama.cpp" / "b13580-cuda-12.4" / "llama-cli.exe"
@@ -83,6 +86,7 @@ DEFAULT_MODEL_DIR = triz_search.DEFAULT_MODEL_DIR
 
 STAGE_MAX_TOKENS = {
     "analysis": 700,
+    "initial_questions": 600,
     "selection": 800,
     "application": 1800,
     "critique": 2600,
@@ -2103,17 +2107,75 @@ def build_analysis_prompt(task_text: str) -> str:
 {task_text}
 
 Схема ответа:
-{{"facts": ["только явно данные факты"], "unknowns": ["чего не хватает"], "goal": "цель одной фразой", "search_queries": ["3–6 поисковых формулировок на русском"], "task_card": {{"domain": "", "object": "", "goal": "", "conditions": [], "constraints": [], "resources": [], "technical_contradiction": "", "physical_contradiction": "", "ideal_result": "", "unknowns": []}}}}
+{{"facts": ["только явно данные факты"], "unknowns": ["Первый закрытый вопрос?", "Второй закрытый вопрос?"], "goal": "цель одной фразой", "search_queries": ["3–6 поисковых формулировок на русском"], "task_card": {{"domain": "", "object": "", "goal": "", "conditions": [], "constraints": [], "resources": [], "technical_contradiction": "", "physical_contradiction": "", "ideal_result": "", "unknowns": []}}}}
 
 Требования:
 - facts — только прямо из условия и уточнений; не додумывай параметры, материалы, среду, доступ.
-- unknowns — каких данных не хватает для выбора способа и проверки.
+- unknowns — сформулируй от 2 до 5 разных уточняющих вопросов именно по задаче. Спрашивай о неизвестных условиях, от которых зависит выбор решения. Учитывай уже данные факты, запреты и ответы. Один вопрос — одно условие, ответ «Да» или «Нет», в конце «?». Без отрицаний, «или», «либо» и объединения через «и».
 - task_card — только явно следующее из условия, уточнений и правок пользователя; условия, ограничения, ресурсы — списками; неизвестное не выдумывай. goal — полезная функция; technical_contradiction — что улучшаем и что ухудшается; physical_contradiction — противоположные требования к одному свойству; ideal_result — желаемый результат без вреда и лишних ресурсов (не факт).
 - search_queries — синонимы, физические явления, измерительные методы; без конкретных ответов и ID.
 - Повторный разбор: перенеси ответы (Да — подтверждённое условие, Нет — опровергнутое, пропуск — неизвестно) в facts; опровергнутое не считай подтверждённым.
 - facts и unknowns — до 5 кратких пунктов каждый; не добавляй числовые оценки, вероятности, баллы и лишние поля.
 
 {ANSWER_SEMANTICS_RULES}"""
+
+
+def initial_questions(
+    task: str, analysis: dict[str, Any], existing: list[str], runner: RunnerProtocol, run_dir: Path,
+) -> list[str]:
+    """Дополнить первый раунд вопросами модели, не подставляя готовые ответы."""
+    needed = 2 - len(existing)
+    if needed <= 0:
+        return []
+    known = extract_explicit_facts(task)
+    questions: list[str] = []
+    seen = {parameter_key(q) for q in existing}
+
+    def collect(items: list[str]) -> None:
+        for question in items:
+            key = parameter_key(question)
+            if (
+                not key or key in seen or key in known or is_design_detail(question)
+                or _selection_question_errors(question, "questions")
+            ):
+                continue
+            seen.add(key)
+            questions.append(question)
+            if len(questions) == needed:
+                break
+
+    collect(analysis["unknowns"])
+    if len(questions) < needed:
+        prompt = f"""Сформулируй 2–5 разных уточняющих вопросов для выбора решения задачи.
+Задача пользователя:
+{task}
+Цель: {analysis["goal"]}
+Уже учтённые вопросы, не повторяй: {_prompt_json(existing + questions)}
+Не спрашивай о том, что пользователь уже указал. Не предлагай решения.
+{SELECTION_QUESTION_RULES}
+Верни только JSON вида {{"questions": ["...?", "...?"]}}. /no_think"""
+
+        def validate(data: dict[str, Any]) -> dict[str, Any]:
+            errors: list[str] = []
+            _check_forbidden(data, errors)
+            raw = _string_list(data.get("questions"), "questions", errors)
+            if errors:
+                raise ValidationError("; ".join(errors))
+            collect(raw)
+            if len(questions) < needed:
+                raise ValidationError("Нужны разные закрытые вопросы о ещё неизвестных условиях.")
+            return {"questions": questions}
+
+        try:
+            run_stage_json(
+                stage="initial_questions", prompt=prompt, validator=validate,
+                runner=runner, run_dir=run_dir,
+            )
+        except StageError as exc:
+            # Сохраняем пригодные вопросы при ошибке формата, ошибки вызова передаём выше.
+            if len(exc.validation_errors) != exc.attempts:
+                raise
+    return questions
 
 
 def _selection_cards_short(issued_cards: list[dict[str, Any]]) -> str:

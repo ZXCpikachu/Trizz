@@ -701,11 +701,10 @@ class WorkerSession:
         *,
         explicit_text: str | None = None,
     ) -> None:
-        """Сначала разрешение на действие, затем проверка физических условий."""
+        """Добавить обязательные вопросы о разрешениях к вопросам модели."""
         selected = {item["id"] for item in selection["selected"]}
         permission_source = explicit_text if explicit_text is not None else task
         priority: list[ClarificationMethod] = []
-        checks: list[ClarificationMethod] = []
         for card in issued:
             record = card.get("record", {})
             permission = record.get("permission_question")
@@ -722,14 +721,9 @@ class WorkerSession:
                 or _heat_permission_state(permission_source) is None
             ) and not is_design_detail(permission) and not self._clarification().should_skip(permission):
                 priority.append(self._clarification_method(item, permission))
-            if card["id"] in selected:
-                for q in record.get("check_questions", []):
-                    if is_design_detail(q) or self._clarification().should_skip(q):
-                        continue
-                    checks.append(self._clarification_method(item, q))
         seen = set(self._asked_questions)
         ordered = []
-        for candidate in [*priority, *self._pending_questions, *checks]:
+        for candidate in [*priority, *self._pending_questions]:
             q = candidate.questions[0]
             key = self._question_key(q)
             if key and key not in seen:
@@ -1047,28 +1041,29 @@ class WorkerSession:
                     m for m in self._pending_questions
                     if not permission_question(m.questions[0], effective_task)
                 ]
-            if not self._pending_questions:
-                if round_no == 1:
-                    clarification_skipped = True
-                    self._emit_progress(
-                        "clarification",
-                        StageState.done,
-                        "Пригодных закрытых вопросов нет: ожидание уточнений пропущено, "
-                        "анализ продолжается с пометкой",
-                    )
-                else:
-                    self._emit_progress(
-                        "clarification",
-                        StageState.done,
-                        "Уточнений больше не требуется: анализ продолжается",
-                    )
-                break
             clarification_methods = self._take_question_batch(round_no)
+            if round_no == 1:
+                existing = [q for method in clarification_methods for q in method.questions]
+                if len(existing) < 2:
+                    self._emit_progress(
+                        "clarification", StageState.running, "Подготовка вопросов по задаче"
+                    )
+                extra = triz_pipeline.initial_questions(
+                    effective_task, analysis, existing, runner, tmp_dir
+                )
+                if extra:
+                    if not clarification_methods:
+                        clarification_methods.append(
+                            self._clarification_method(selection["selected"][0], extra.pop(0))
+                        )
+                    clarification_methods[0].questions.extend(extra)
+                clarification_skipped = not clarification_methods
             if not clarification_methods:
                 self._emit_progress(
                     "clarification",
                     StageState.done,
-                    "Уточнений больше не требуется: анализ продолжается",
+                    "ИИ не сформировал подходящих вопросов. Анализ продолжится без уточнений."
+                    if clarification_skipped else "Уточнений больше не требуется: анализ продолжается",
                 )
                 break
             expected = {

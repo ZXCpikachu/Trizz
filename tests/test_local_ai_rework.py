@@ -762,6 +762,8 @@ class MultiRoundRunner:
         if "Дополнительные независимые идеи" in prompt:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, prompt))
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             facts = ["в трубе течёт вода"]
             if "Уточнения пользователя" in prompt:
@@ -920,7 +922,7 @@ def test_worker_dynamic_rounds_dedupe_max_five_and_prior_answers(
     assert all(c.max_rounds == 2 for c in clarifications)
     first_questions = [c.methods[0].questions for c in clarifications]
     # Вопрос 1 не повторяется во втором раунде, хотя модель вернула его снова.
-    assert first_questions[0] == ["Труба стальная?"]
+    assert first_questions[0] == ["Труба стальная?", "Возможна установка датчиков?"]
     assert first_questions[1] == ["Есть доступ к поверхности?"]
     assert len({tuple(q) for q in first_questions}) == 2
     result = next(m for m in messages if isinstance(m, ResultMessage)).result
@@ -964,7 +966,7 @@ class EmptyCatalogIdeaRunner:
             return json.dumps(
                 {
                     "facts": ["факт модели", "снятый факт"],
-                    "unknowns": ["неизвестно модели"],
+                    "unknowns": ["Труба заполнена водой?", "Возможна установка датчиков?"],
                     "goal": "цель модели",
                     "search_queries": ["направление потока в трубе"],
                     "task_card": {
@@ -1059,7 +1061,7 @@ class EmptyCatalogIdeaRunner:
         raise AssertionError(f"неожиданная стадия: {stage}")
 
 
-def test_worker_empty_catalog_model_idea_edits_priority_and_no_questions(
+def test_worker_empty_catalog_model_idea_edits_priority_and_initial_questions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     messages: list[Any] = []
@@ -1087,9 +1089,15 @@ def test_worker_empty_catalog_model_idea_edits_priority_and_no_questions(
         tmp_root=tmp_root,
         check_local_resources=False,
     )
-    session.run()  # вопросов нет: ожидание уточнений не блокирует запуск
+    def capture(message: Any) -> None:
+        messages.append(message)
+        if isinstance(message, triz_gui_worker.ClarificationMessage):
+            assert session.provide_continue(finish=True)
+
+    monkeypatch.setattr(triz_gui_worker, "emit_model", capture)
+    session.run()
     assert not any(isinstance(m, triz_gui_worker.ErrorMessage) for m in messages)
-    assert not any(isinstance(m, ClarificationMessage) for m in messages)
+    assert any(isinstance(m, ClarificationMessage) for m in messages)
     task_cards = [m for m in messages if isinstance(m, TaskCardMessage)]
     assert task_cards
     card = task_cards[-1].task_card
@@ -1098,7 +1106,7 @@ def test_worker_empty_catalog_model_idea_edits_priority_and_no_questions(
     assert card.constraints == ["не вскрывать"]
     assert card.conditions == ["условие модели"]
     result = next(m for m in messages if isinstance(m, ResultMessage)).result
-    assert result.clarification_skipped is True
+    assert result.clarification_skipped is False
     assert result.answers_used is False
     assert result.retrieval.issued_ids == []
     assert result.retrieval.mode == "lexical"
@@ -1119,8 +1127,7 @@ def test_worker_empty_catalog_model_idea_edits_priority_and_no_questions(
     assert any(
         isinstance(m, ProgressMessage)
         and m.stage.value == "clarification"
-        and m.state.value == "done"
-        and "Пригодных закрытых вопросов нет" in m.message
+        and m.state.value == "waiting"
         for m in messages
     )
     analysis_prompt = next(prompt for stage, prompt in runner.prompts if stage == "analysis")

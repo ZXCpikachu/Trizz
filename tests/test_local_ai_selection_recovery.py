@@ -321,6 +321,8 @@ class RecoveryRunner:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, attempt, prompt))
         self.stage_calls[stage] += 1
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             return json.dumps(_analysis(), ensure_ascii=False)
         if stage == "selection":
@@ -440,6 +442,12 @@ def _run_worker(
         tmp_root=tmp_root,
         check_local_resources=False,
     )
+    def capture(message: Any) -> None:
+        messages.append(message)
+        if isinstance(message, triz_gui_worker.ClarificationMessage):
+            assert session.provide_continue(finish=True)
+
+    monkeypatch.setattr(triz_gui_worker, "emit_model", capture)
     session.run()
     result_messages = [m for m in messages if isinstance(m, ResultMessage)]
     result = result_messages[0].result if result_messages else None

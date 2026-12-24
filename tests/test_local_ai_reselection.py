@@ -69,6 +69,8 @@ class ReselectionRunner:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, prompt))
         self.stage_calls[stage] += 1
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             if ANSWER_MARKER in prompt:
                 return json.dumps(
@@ -437,7 +439,7 @@ def test_worker_primary_open_question_gets_corrective_retry_in_gui_flow(
         (m for m in messages if isinstance(m, ClarificationMessage)), None
     )
     assert isinstance(clarification, ClarificationMessage)
-    assert clarification.methods[0].questions == ["Труба стальная?"]
+    assert clarification.methods[0].questions == ["Труба стальная?", "Возможна установка датчиков?"]
     selection_prompts = runner.prompts_for("selection")
     assert len(selection_prompts) == 3  # 2 первичных (повтор после ошибки) + 1 повторный
     retry_prompt = selection_prompts[1]

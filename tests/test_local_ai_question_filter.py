@@ -22,6 +22,7 @@ for _path in (TESTS, ROOT / "tools", ROOT / "src", ROOT / ".deps"):
 
 import triz_catalog
 import triz_gui_worker
+import triz_pipeline
 from local_ai_helpers import TASK, make_result
 
 from triz_dss.application.local_ai import (
@@ -33,7 +34,6 @@ from triz_dss.application.local_ai import (
     ErrorMessage,
     LocalAIResult,
     MethodResult,
-    ProgressMessage,
     ResultMessage,
     validate_catalog_references,
 )
@@ -102,6 +102,12 @@ class QuestionFilterRunner:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, prompt))
         self.stage_calls[stage] += 1
+        if stage == "initial_questions":
+            questions = (
+                ["Есть ли доступ к наружной поверхности трубы?", "Сохраняется ли поток через участок с засором?"]
+                if "засора" in prompt else ["Вентилятор закреплён жёстко?", "Шум усиливается при разгоне?"]
+            )
+            return json.dumps({"questions": questions}, ensure_ascii=False)
         if stage == "analysis":
             return json.dumps(self._analysis_payload(), ensure_ascii=False)
         if stage == "application":
@@ -239,12 +245,13 @@ def _run_session(
     *,
     answer_questions: dict[str, str] | None = None,
     expect_clarification: bool = True,
+    task: str = TASK,
 ) -> tuple[list[Any], Any]:
     cards = triz_catalog.build_cards()
     tmp_root = tmp_path / "tmp"
     request = AnalyzeRequest(
         id=f"req-{runner.mode}",
-        task=TASK,
+        task=task,
         retrieval_mode="lexical",
         max_cards=5,
         max_methods=4,
@@ -349,26 +356,22 @@ def test_worker_mixed_questions_shows_only_usable_groups_and_keeps_all_methods(
     assert runner.issued_ids[3] in result.retrieval.issued_ids
 
 
-def test_worker_all_bad_primary_retries_once_then_skips_waiting_with_note(
+def test_worker_all_bad_primary_retries_once_then_asks_initial_questions(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     runner = QuestionFilterRunner("all_bad_primary")
     messages, cards = _run_session(
-        tmp_path, monkeypatch, runner, expect_clarification=False
+        tmp_path, monkeypatch, runner, task="Как уменьшить шум вентилятора?"
     )
-    assert not any(isinstance(m, ClarificationMessage) for m in messages)
+    rounds = [m for m in messages if isinstance(m, ClarificationMessage)]
+    assert [m.round for m in rounds] == [1]
+    questions = rounds[0].methods[0].questions
+    assert len(set(questions)) == 2
+    assert all("труб" not in q.lower() for q in questions)
     assert not any(isinstance(m, ErrorMessage) for m in messages)
-    assert runner.stage_calls["selection"] == 2  # один корректирующий повтор
-    progress = [
-        m
-        for m in messages
-        if isinstance(m, ProgressMessage) and m.stage.value == "clarification"
-    ]
-    assert progress and progress[-1].state.value == "done"
-    assert "пригодных закрытых вопросов нет" in progress[-1].message.lower()
-    assert "пропущено" in progress[-1].message.lower()
+    assert runner.stage_calls["selection"] == 2
     result = next(m for m in messages if isinstance(m, ResultMessage)).result
-    assert result.clarification_skipped is True
+    assert not result.clarification_skipped
     assert result.answers_used is False
     assert result.selection_fallback is False
     assert [m.id for m in result.methods] == runner.issued_ids
@@ -456,3 +459,39 @@ def test_contract_allows_empty_questions_only_in_final_methods() -> None:
     parsed = LocalAIResult.model_validate(data)
     assert parsed.methods[0].questions == []
     assert parsed.clarification_skipped is True
+
+
+def test_pipe_blockage_gets_initial_questions_without_usable_model_questions(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    messages, _ = _run_session(
+        tmp_path, monkeypatch, QuestionFilterRunner("all_bad_primary"),
+        task="Как определить точное расположение засора внутри длинной металлической трубы, не разбирая её?",
+    )
+    rounds = [m for m in messages if isinstance(m, ClarificationMessage)]
+    assert [m.round for m in rounds] == [1]
+    questions = [q for method in rounds[0].methods for q in method.questions]
+    assert "Есть ли доступ к наружной поверхности трубы?" in questions
+    assert "Сохраняется ли поток через участок с засором?" in questions
+    assert not any("материал" in q or "сталь" in q for q in questions)
+    result = next(m.result for m in messages if isinstance(m, ResultMessage))
+    assert not result.clarification_skipped
+
+
+def test_initial_questions_retry_only_missing_facts(tmp_path: Path) -> None:
+    task = "Найти засор металлической трубы."
+    access = "Есть ли доступ к наружной поверхности трубы?"
+    flow = "Сохраняется ли поток через участок с засором?"
+    analysis = {"goal": "Найти засор", "unknowns": [access, "Труба металлическая?"]}
+    calls = []
+
+    def runner(prompt: str, stage: str, attempt: int) -> str:
+        calls.append(stage)
+        assert task in prompt and access in prompt
+        return json.dumps({"questions": [access if attempt == 1 else flow]})
+
+    assert triz_pipeline.initial_questions(task, analysis, [], runner, tmp_path) == [access, flow]
+    assert calls == ["initial_questions", "initial_questions"]
+    analysis["unknowns"] = [access, flow]
+    assert triz_pipeline.initial_questions(task, analysis, [], runner, tmp_path) == [access, flow]
+    assert len(calls) == 2

@@ -68,6 +68,8 @@ class CloudQuestionRunner:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, prompt))
         self.stage_calls[stage] += 1
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             return json.dumps(
                 {

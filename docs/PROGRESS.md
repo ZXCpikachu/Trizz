@@ -991,3 +991,7 @@
 
 - `tools/triz_pipeline.py` дополняет короткий список вопросами об условиях, шагах, ресурсах и проверке результата без нового вызова модели. В рабочей копии ADR-041 обновлены запрос и подсказка `src/triz_dss/ui/local_ai.py`. При исчерпании вопросов повторы не добавляются.
 - Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q` по 11 модулям, включая `tests/test_triz_application_batches.py` и локальный `tests/test_local_ai_method_recheck.py` — 141 пройден. Проверены пустой ответ, один вопрос и два последовательных раунда без повторов. Реальные модели и Windows не проверялись. Graphify обновлён, SVG недоступен без matplotlib.
+
+### 24.12.2026 — Вопросы ИИ при первичном анализе
+
+В `tools/triz_pipeline.py` и `tools/triz_gui_worker.py` изменён первый раунд (ADR-025). В `tests/test_local_ai_*.py` и `tests/test_triz_application_batches.py` обновлены тестовые модели. Воспроизведён пропуск вопросов о засоре трубы, проверены исправление, задача о вентиляторе и идея без каталога. Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -rs tests/test_local_ai*.py tests/test_triz_application_batches.py` — 205 пройдено, 2 пропущено (Qwen и e5). Облачные вызовы имитировались. Graphify обновлён, SVG недоступен без matplotlib.

@@ -104,6 +104,8 @@ class AlternativesRunner:
             )
             return json.dumps({"ideas": ideas}, ensure_ascii=False)
         self.prompts.append((stage, attempt, prompt))
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             return json.dumps(ANALYSIS, ensure_ascii=False)
         if stage == "selection":

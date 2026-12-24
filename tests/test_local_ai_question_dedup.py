@@ -74,6 +74,8 @@ class DedupRunner:
             return json.dumps({"ideas": []}, ensure_ascii=False)
         self.prompts.append((stage, prompt))
         self.stage_calls[stage] += 1
+        if stage == "initial_questions":
+            return json.dumps({"questions": ["Возможна установка датчиков?", "Допустима остановка потока?"]})
         if stage == "analysis":
             return json.dumps(self._analysis_payload(), ensure_ascii=False)
         if stage == "application":
@@ -393,7 +395,7 @@ def test_worker_question_state_resets_for_new_task_and_stops_without_more_questi
         # Новый запуск снова показывает тот же вопрос и не тянет лишние раунды.
         assert len(clarifications) == 1
         assert clarifications[0].round == 1
-        assert clarifications[0].methods[0].questions == [Q_ACCESS]
+        assert clarifications[0].methods[0].questions == [Q_ACCESS, "Возможна установка датчиков?"]
         assert runner.stage_calls["selection"] == 1
         result = next(m for m in messages if isinstance(m, ResultMessage)).result
         assert result.answers_used is False
