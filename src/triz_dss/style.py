@@ -31,7 +31,7 @@ COLORS: Final[dict[str, str]] = {
     "border_strong": "#bcccdc",
     "text": "#102a43",
     "text_secondary": "#486581",
-    "text_muted": "#627d98",
+    "text_muted": "#486581",
     "primary": "#0f766e",
     "primary_hover": "#0b5e57",
     "primary_pressed": "#094c46",
@@ -91,7 +91,7 @@ QToolTip {{ background: {c['banner']}; color: {c['banner_text']}; border: none;
 /* ---------- Служебные кнопки рабочей области ---------- */
 #sidebarToggle {{ background: {c['surface']}; color: {c['primary']};
                   border: 1px solid {c['border']}; border-radius: {RADIUS['sm']}px;
-                  padding: 3px 10px; margin: 2px; font-size: 12px; font-weight: 600; }}
+                  padding: 3px 4px; margin: 2px; font-size: 12px; font-weight: 600; }}
 #sidebarToggle:hover {{ background: {c['primary_soft']}; border-color: {c['border_strong']}; }}
 #sidebarToggle:pressed {{ background: {c['gray_soft']}; }}
 
@@ -295,6 +295,7 @@ QRadioButton::indicator:disabled {{ image: url("__RADIO_OFF_DISABLED__"); }}
 QTabWidget {{ background: transparent; }}
 QTabWidget::pane {{ top: -1px; background: {c['surface']}; }}
 QTabBar {{ background: transparent; qproperty-drawBase: 0; }}
+QTabBar#workspaceBar::tab {{ padding: 8px 4px; font-size: 13px; }}
 QTabBar::tab {{ background: transparent; color: {c['text_secondary']}; padding: 8px 13px;
                margin-right: 3px; border-radius: {RADIUS['md']}px; }}
 QTabBar::tab:selected {{ background: {c['primary_soft']}; color: {c['primary']}; font-weight: 600; }}

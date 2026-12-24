@@ -943,3 +943,9 @@
 - **Тесты.** Адаптированы `tests/test_ui_redesign.py`, `tests/test_local_ai_cloud_infra_gui.py`, `tests/test_local_ai_credentials.py`: проверяется отсутствие `cloud_warning` и текстов баннера при переключении локального/облачных режимов и открытии форм.
 - **Проверки.** `PYTHONPATH=src:.deps QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_ui_redesign.py tests/test_local_ai_cloud_infra_gui.py tests/test_local_ai_credentials.py tests/test_local_ai_cloud_questions.py tests/test_local_ai_gui.py tests/test_local_ai_rework.py tests/test_ui.py tests/test_triz_strategy.py` — **98 passed**. `graphify update .` — успешно (3811 узлов, 11388 рёбер, 169 сообществ).
 - **Ограничения.** Полный прогон и живые сетевые/Windows-проверки после этого изменения не запускались; Ruff/mypy отсутствуют в окружении, `graphify export svg` недоступен без `matplotlib`. Коммит не создавался.
+
+## 24.12.2026 — Главное окно на небольших экранах Linux
+
+- В `src/triz_dss/main.py` стартовый размер зависит от рабочей области, панели делят место с учётом высоты, режим различает Qwen и облако, каталог прокручивается. В `src/triz_dss/style.py` усилен контраст подсказок и сокращены отступы навигации. В `tests/test_ui.py` проверены размер окна и компактный каталог.
+- Linux, `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_ui.py tests/test_ui_redesign.py tests/test_local_ai_gui.py` — 56 прошли. После коррекции отступов и пропорций повторно прошли 6 тестов главного окна. На виртуальном экране 1366×768 при 100%, 125%, 150% проверены размеры окна и размещение всех четырёх вкладок.
+- `graphify update .` выполнен, экспорт SVG недоступен без matplotlib. Реальный рабочий стол, Windows и полный набор тестов не проверялись.

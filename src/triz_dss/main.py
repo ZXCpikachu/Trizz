@@ -185,8 +185,8 @@ class MainWindow(QMainWindow):
         self.numeric_requirements: tuple[Requirement, ...] = ()
         self.excluded_solution_messages: list[str] = []
         self.setWindowTitle("TRIZ DSS — Анализ задачи")
-        self.resize(1360, 880)
-        self.setMinimumSize(1024, 700)
+        available = self.screen().availableGeometry()
+        self.resize(min(1360, available.width() - 24), min(880, available.height() - 56))
         self.input = QTextEdit()
         self.input.setMinimumHeight(88)
         self.input.setMaximumHeight(150)
@@ -424,10 +424,10 @@ class MainWindow(QMainWindow):
         actions.addStretch(1)
         task_layout.addLayout(actions)
         mode_row = QHBoxLayout()
-        mode_row.addWidget(QLabel("Режим анализа:"))
+        mode_row.addWidget(QLabel("Режим:"))
         self.mode_combo = QComboBox()
-        self.mode_combo.addItem("ИИ-анализ (локальный Qwen по умолчанию)", "ai")
-        self.mode_combo.addItem("Без ИИ (детерминированный расчёт)", "no_ai")
+        self.mode_combo.addItem("ИИ · Qwen", "ai")
+        self.mode_combo.addItem("Без ИИ", "no_ai")
         self.mode_combo.setCurrentIndex(0)
         try:
             saved_mode = load_preferences().analysis_mode
@@ -507,7 +507,7 @@ class MainWindow(QMainWindow):
         layout.addWidget(self.splitter, 1)
         left_panel = QWidget()
         left_panel.setObjectName("leftPanel")
-        left_panel.setMinimumWidth(300)
+        left_panel.setMinimumWidth(340)
         self.left_panel = left_panel
         self._sidebar_collapsed = False
         self._sidebar_sizes = [470, 770]
@@ -530,8 +530,8 @@ class MainWindow(QMainWindow):
         scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         scroll.setWidgetResizable(True)
         scroll.setWidget(facts_page)
-        left.addWidget(task_group)
-        left.addWidget(scroll, 1)
+        left.addWidget(task_group, 3)
+        left.addWidget(scroll, 4)
         action_bar = QFrame()
         action_bar.setObjectName("actionBar")
         action_layout = QVBoxLayout(action_bar)
@@ -678,6 +678,8 @@ class MainWindow(QMainWindow):
                 else None
             ),
         )
+        self.local_ai.provider_combo.currentIndexChanged.connect(self._update_ai_label)
+        self._update_ai_label()
         self.ai_progress_holder.addWidget(self.local_ai.progress_widget)
         self.ai_results_holder.addWidget(self.local_ai.results_widget)
         # Вопросы и решения находятся в одной прокручиваемой области «Результатов»:
@@ -748,7 +750,11 @@ class MainWindow(QMainWindow):
         catalog_layout.addLayout(catalog_actions)
         catalog_layout.addStretch(1)
         catalog_page.installEventFilter(self)
-        self.knowledge_tabs.addTab(catalog_page, "Каталог и знания")
+        catalog_scroll = QScrollArea()
+        catalog_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        catalog_scroll.setWidgetResizable(True)
+        catalog_scroll.setWidget(catalog_page)
+        self.knowledge_tabs.addTab(catalog_scroll, "Каталог и знания")
         settings_scroll = QScrollArea()
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setWidgetResizable(True)
@@ -769,9 +775,10 @@ class MainWindow(QMainWindow):
         self.sidebar_toggle.clicked.connect(self._toggle_sidebar)
         self.tabs = QTabWidget()
         self.tabs.setObjectName("workspaceTabs")
+        self.tabs.tabBar().setObjectName("workspaceBar")
         self.tabs.setAccessibleName("Разделы рабочей области")
         self.tabs.setDocumentMode(True)
-        self.tabs.setMinimumWidth(520)
+        self.tabs.setMinimumWidth(400)
         self.results_page = results
         self.tabs.addTab(results, "Результаты")
         self.local_ai.question_ready.connect(self._show_ai_questions)
@@ -785,7 +792,7 @@ class MainWindow(QMainWindow):
         self.splitter.addWidget(self.tabs)
         self.splitter.setStretchFactor(0, 0)
         self.splitter.setStretchFactor(1, 1)
-        self.splitter.setSizes([470, 770])
+        self.splitter.setSizes([min(470, max(340, self.width() - 600)), 770])
         self._refresh_domains()
         self._hide_server_questions()
         self.domain_choice.activated.connect(self._domain_selected)
@@ -877,6 +884,10 @@ class MainWindow(QMainWindow):
             self.left_panel.show()
             self.sidebar_toggle.setText("Скрыть панель")
             self.splitter.setSizes(self._sidebar_sizes or [470, 770])
+
+    def _update_ai_label(self) -> None:
+        local = self.local_ai.provider_combo.currentData() == LLMProvider.local.value
+        self.mode_combo.setItemText(0, "ИИ · Qwen" if local else "ИИ · облако")
 
     def _is_ai_mode(self) -> bool:
         return bool(self.mode_combo.currentData() != "no_ai")

@@ -13,11 +13,24 @@ from triz_dss.infrastructure.seed import (
 from triz_dss.main import MainWindow
 
 
+def test_compact_workspace(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.resize(900, 520)
+    window.show()
+    window.tabs.setCurrentIndex(3)
+    qtbot.waitExposed(window)
+    assert window.width() == 900 and window.height() == 520
+    assert window.mode_combo.width() >= window.mode_combo.sizeHint().width()
+    assert window.catalog_page.height() >= window.catalog_page.minimumSizeHint().height()
+
+
 def test_workspace_shell_has_splitter_status_and_shortcuts(qtbot):
     window = MainWindow()
     qtbot.addWidget(window)
     assert window.splitter.count() == 2
-    assert window.minimumWidth() >= 1024
+    assert window.width() <= window.screen().availableGeometry().width()
+    assert window.height() <= window.screen().availableGeometry().height()
     assert window.tabs.tabText(0) == "Результаты"
     assert window.statusBar().currentMessage() == ""
     assert window.input.accessibleName() == "Текст задачи"
